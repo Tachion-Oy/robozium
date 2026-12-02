@@ -81,6 +81,8 @@ class EnvironmentSuggestion(BaseModel):
     value: str
     secret: bool
     source: str
+    # The folder the example file is in: in an import, the skill or tool.
+    folder: str
 
 
 class EnvironmentImport(BaseModel):

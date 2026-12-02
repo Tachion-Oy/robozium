@@ -711,8 +711,8 @@ def test_a_variable_in_two_example_files_is_suggested_once(client):
     }) | {"robozium.json": catalog(tools=["pkg"], skills=[], env=["env.example", "pkg/env.example"])}
     response = upload(client, files)
     assert response.status_code == 200, response.text
-    assert [(row["name"], row["value"]) for row in response.json()["suggestions"]] == [
-        ("SHARED", "first"), ("OWN", ""),
+    assert [(row["name"], row["value"], row["folder"]) for row in response.json()["suggestions"]] == [
+        ("SHARED", "first", "bundle"), ("OWN", "", "pkg"),
     ]
 
 

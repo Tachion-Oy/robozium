@@ -162,7 +162,7 @@ test("a save refused as a conflict closes the dialog instead of asking for the p
 test("a save that the backend accepted is reported as saved even when reading the settings after it fails", async ({ desktop: { page }, backend }) => {
 	let fail = false
 	let saved = false
-	const suggestions = [{ name: "SUGGESTED", value: "x", secret: false, source: "tool" }]
+	const suggestions = [{ name: "SUGGESTED", value: "x", secret: false, source: "tool", folder: "tool" }]
 	backend.handlers.set("GET /credentials/environment", response => fail
 		? json(response, { detail: "Unavailable" }, 503)
 		: json(response, environment(saved ? { revision: "r2", entries: [entry("A", "2")], suggestions } : { entries: [entry("A", "1")], suggestions })))
@@ -245,12 +245,13 @@ test("Delete asks first, and Keep leaves the variable as it was", async ({ deskt
 })
 
 test("variables without a value are marked until one is applied", async ({ desktop: { page }, backend }) => {
-	const suggestions = [{ name: "NEEDED", value: "", secret: true, source: "tool" }]
+	const suggestions = [{ name: "NEEDED", value: "", secret: true, source: "tool", folder: "search" }]
 	backend.handlers.set("GET /credentials/environment", response => json(response,
 		environment({ entries: [entry("FILLED", "1"), entry("BLANK", ""), entry("API_KEY", null, true)], suggestions })))
 	await openEnvironment(page, backend)
 	const variable = (name: string) => panel(page).getByLabel(`Current value for ${name}`).locator("..")
 	await expect(panel(page).getByLabel("Current value for NEEDED")).toHaveText("Not set")
+	await expect(variable("NEEDED")).toContainText("NEEDED [search]")
 	await expect(variable("NEEDED")).toHaveAttribute("data-missing", "")
 	await expect(panel(page).getByLabel("Current value for BLANK")).toHaveText("Empty")
 	await expect(variable("BLANK")).toHaveAttribute("data-missing", "")
@@ -367,7 +368,7 @@ test("importing a folder uploads the files its catalog lists under their relativ
 	// The catalog is read before the upload starts, so the request may arrive after the busy state.
 	await expect.poll(() => pending).toBeDefined()
 	status.restart = true
-	json(pending!, { imported, suggestions: [{ name: "LOCAL_TOOL_KEY", value: "", secret: false, source: "local_tool" }] })
+	json(pending!, { imported, suggestions: [{ name: "LOCAL_TOOL_KEY", value: "", secret: false, source: "local_tool", folder: "local_tool" }] })
 	await expect(page.getByRole("status", { name: "Importing local_tool…" })).toHaveCount(0)
 	await expect(panel(page).locator(".agent-hud__busy-content").first()).not.toHaveAttribute("inert")
 	await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText("Tool local_tool found and imported. Available after restart.")

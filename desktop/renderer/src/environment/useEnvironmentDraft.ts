@@ -165,11 +165,8 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	const currentEntries = edited ? replaceEntry(entries, editor) : entries
 	const dirty = Boolean(view && !sameEnvironmentEntries(currentEntries, view.entries))
 	const needsPassword = Boolean(view?.requires_password || currentEntries.some(entry => entry.secret))
-	const sources = (name: string) => [...new Set([
-		...(view?.suggestions.some(item => item.name === name && item.source === "Application") ? ["required"] : []),
-		...(view?.imports ?? []).filter(item => item.variables.includes(name))
-			.flatMap(item => item.capabilities.map(capability => capability.name)),
-	])]
+	const sources = (name: string) => [...new Set((view?.suggestions ?? []).filter(item => item.name === name)
+		.map(item => item.source === "Application" ? "required" : item.folder))]
 	const variables = new Map<string, EnvironmentVariable>()
 	for (const suggestion of view?.suggestions ?? []) {
 		if (variables.has(suggestion.name)) continue
