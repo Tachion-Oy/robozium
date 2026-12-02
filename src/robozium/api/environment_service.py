@@ -318,6 +318,7 @@ class EnvironmentService:
                     value=value or "",
                     secret=secret,
                     source=source,
+                    folder=path.parent.name,
                 )
             )
         return suggestions

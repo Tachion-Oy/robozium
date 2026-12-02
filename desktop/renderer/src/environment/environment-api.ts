@@ -13,7 +13,7 @@ export interface EnvironmentEntry {
 	configured: boolean
 	overridden: boolean
 }
-export interface EnvironmentSuggestion { name: string; value: string; secret: boolean; source: string }
+export interface EnvironmentSuggestion { name: string; value: string; secret: boolean; source: string; folder: string }
 export interface EnvironmentImport {
 	name: string
 	capabilities: CapabilityView[]
@@ -44,7 +44,7 @@ const EnvironmentEntry: z.ZodType<EnvironmentEntry> = z.object({
 	name: z.string(), value: z.string().nullable(), secret: z.boolean(), configured: z.boolean(), overridden: z.boolean(),
 })
 const EnvironmentSuggestion: z.ZodType<EnvironmentSuggestion> = z.object({
-	name: z.string(), value: z.string(), secret: z.boolean(), source: z.string(),
+	name: z.string(), value: z.string(), secret: z.boolean(), source: z.string(), folder: z.string(),
 })
 const EnvironmentImport: z.ZodType<EnvironmentImport> = z.object({
 	name: z.string(), capabilities: z.array(CapabilityView), variables: z.array(z.string()), active: z.boolean(),
