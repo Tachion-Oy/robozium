@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.18 - 2026-12-02
+
+- The Environment panel labels a suggested setting with the folder its example
+  file is in: `SPOTIFY_CLIENT_ID [spotify]`. A setting from an imported folder
+  with several skills showed every skill and tool of that folder.
+
 ## 0.6.17 - 2026-12-02
 
 - RoboZ 0.24.0. It adds a ready dependency resource for an HTTP API behind a
