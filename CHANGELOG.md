@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.17 - 2026-12-02
+
+- RoboZ 0.24.0. It adds a ready dependency resource for an HTTP API behind a
+  key; Robozium's behavior does not change.
+
 ## 0.6.16 - 2026-11-25
 
 - The dark theme's text is easier to read. The text in the Agent and User
