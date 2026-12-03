@@ -19,13 +19,15 @@ import { EnvironmentSaveForm } from "./EnvironmentSaveForm"
 import { EnvironmentVariableEditor } from "./EnvironmentVariableEditor"
 import { EnvironmentVariableList } from "./EnvironmentVariableList"
 
-export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRestart }: {
+export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRestart, running, onCancelRuns }: {
 	draft: EnvironmentDraft
 	mutations: EnvironmentMutations
 	hub: HubFolder
 	/** The backend refuses new runs and Check dependencies until Restart app. */
 	restartRequired: boolean
 	onRestart: () => Promise<void>
+	running: number
+	onCancelRuns: () => void
 }) {
 	const { view, editor, editable, loadFailed, loadError } = draft
 	// A read that finishes quickly shows no loading toast at all.
@@ -54,7 +56,7 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 			<HudBusy window busy={importing !== undefined} label={importing ? `Importing ${importing}…` : "Importing…"} className="flex min-h-0 flex-1 flex-col gap-4">
 				{loading && slowLoad && <Toast tone="info" title="Environment" message="Loading settings…" />}
 				{loadError !== null && <Toast tone="error" title="Could not load settings" message={loadError} actions={[{ label: "Retry", onClick: draft.retry }]} />}
-				{draft.editingPaused && <Toast tone="info" title="Editing paused" message="Cancel all runs and background work before editing." />}
+				{draft.editingPaused && <Toast tone="info" title="Runs are active" message="Saving asks to cancel them first. Imports, the key file and Reset wait until they stop." />}
 				<h2 className="text-center">Environment</h2>
 				<div className="agent-hud__table-scroll min-h-0 flex-1 overflow-auto px-3 [scrollbar-gutter:stable]">
 					<div className="agent-hud__sections pb-4">
@@ -63,7 +65,7 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 							{/* Opening stays available during runs; changing the folder waits for them. */}
 							<EnvironmentHubFolder hub={hub} disabled={!editable || editor !== null} />
 						</section>
-						<fieldset disabled={!editable} className="agent-hud__sections">
+						<fieldset disabled={!draft.canEdit} className="agent-hud__sections">
 							<section aria-label="Key file" className="agent-hud__panel agent-hud__section">
 								<h3 className="agent-hud__section-heading"><HudBadge>Key file</HudBadge></h3>
 								<EnvironmentKeyFileImport
@@ -96,7 +98,7 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 										<EnvironmentVariableEditor
 											entry={editor.entry}
 											original={editor.original}
-											disabled={!editable}
+											disabled={!draft.canEdit}
 											onChange={draft.updateEditor}
 											onApply={draft.applyEditor}
 											onCancel={draft.closeEditor}
@@ -109,6 +111,9 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 				</div>
 				<EnvironmentSaveForm
 					editable={editable}
+					paused={draft.editingPaused}
+					running={running}
+					onCancelRuns={onCancelRuns}
 					dirty={draft.dirty}
 					pending={mutations.saving}
 					needsPassword={draft.needsPassword}
