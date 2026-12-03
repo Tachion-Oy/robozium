@@ -716,6 +716,24 @@ def test_a_variable_in_two_example_files_is_suggested_once(client):
     ]
 
 
+def test_a_value_a_tool_offers_is_suggested_until_the_user_saves(tmp_path, monkeypatch):
+    write_config(tmp_path)
+    monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(tmp_path / ".env.encrypt"))
+    (tmp_path / ".env.example").write_text("SERVICE_TOKEN=\n")
+    hub = load_hub(start=tmp_path)
+    client = TestClient(create_app(deployment=hub))
+    hub.definition.offer_setting("SERVICE_TOKEN", "from-login")
+    hub.definition.offer_setting("UNLISTED", "ignored")
+    [suggestion] = client.get(URL).json()["suggestions"]
+    assert (suggestion["name"], suggestion["value"], suggestion["from_tool"]) == (
+        "SERVICE_TOKEN", "from-login", True,
+    )
+    entries = [{"name": "SERVICE_TOKEN", "value": "from-login", "secret": True}]
+    assert save(client, entries, "password").status_code == 200
+    [suggestion] = client.get(URL).json()["suggestions"]
+    assert (suggestion["value"], suggestion["from_tool"]) == ("", False)
+
+
 def test_a_broken_package_keeps_its_folder_example_settings(client, tmp_path):
     assert upload(client).status_code == 200
     (tmp_path / "local/imports/bundle/skills/guide/__init__.py").unlink()

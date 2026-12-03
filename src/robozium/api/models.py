@@ -83,6 +83,8 @@ class EnvironmentSuggestion(BaseModel):
     source: str
     # The folder the example file is in: in an import, the skill or tool.
     folder: str
+    # The value came from a tool during this session; it replaces a saved one.
+    from_tool: bool = False
 
 
 class EnvironmentImport(BaseModel):

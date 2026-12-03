@@ -162,7 +162,7 @@ test("a save refused as a conflict closes the dialog instead of asking for the p
 test("a save that the backend accepted is reported as saved even when reading the settings after it fails", async ({ desktop: { page }, backend }) => {
 	let fail = false
 	let saved = false
-	const suggestions = [{ name: "SUGGESTED", value: "x", secret: false, source: "tool", folder: "tool" }]
+	const suggestions = [{ name: "SUGGESTED", value: "x", secret: false, source: "tool", folder: "tool", from_tool: false }]
 	backend.handlers.set("GET /credentials/environment", response => fail
 		? json(response, { detail: "Unavailable" }, 503)
 		: json(response, environment(saved ? { revision: "r2", entries: [entry("A", "2")], suggestions } : { entries: [entry("A", "1")], suggestions })))
@@ -244,8 +244,24 @@ test("Delete asks first, and Keep leaves the variable as it was", async ({ deskt
 	expect(saves(backend)).toHaveLength(0)
 })
 
+test("a value a tool hands over replaces the saved one and is saved with the password", async ({ desktop: { page }, backend }) => {
+	const suggestions = [{ name: "LOGIN_TOKEN", value: "renewed", secret: true, source: "music", folder: "music", from_tool: true }]
+	backend.handlers.set("GET /credentials/environment", response => json(response,
+		environment({ requires_password: true, entries: [entry("LOGIN_TOKEN", null, true)], suggestions })))
+	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
+	await openEnvironment(page, backend)
+	await saveForm(page).getByRole("button", { name: "Encrypt and save" }).click()
+	const prompt = page.getByRole("dialog", { name: "Encrypt and save" })
+	await prompt.getByLabel("Encryption password").fill("test password")
+	await prompt.getByRole("button", { name: "Encrypt and save" }).click()
+	await expect(prompt).toHaveCount(0)
+	expect(saves(backend).map(request => request.body)).toEqual([{
+		revision: "r1", entries: [{ name: "LOGIN_TOKEN", value: "renewed", secret: true }], password: "test password",
+	}])
+})
+
 test("variables without a value are marked until one is applied", async ({ desktop: { page }, backend }) => {
-	const suggestions = [{ name: "NEEDED", value: "", secret: true, source: "tool", folder: "search" }]
+	const suggestions = [{ name: "NEEDED", value: "", secret: true, source: "tool", folder: "search", from_tool: false }]
 	backend.handlers.set("GET /credentials/environment", response => json(response,
 		environment({ entries: [entry("FILLED", "1"), entry("BLANK", ""), entry("API_KEY", null, true)], suggestions })))
 	await openEnvironment(page, backend)
@@ -368,7 +384,7 @@ test("importing a folder uploads the files its catalog lists under their relativ
 	// The catalog is read before the upload starts, so the request may arrive after the busy state.
 	await expect.poll(() => pending).toBeDefined()
 	status.restart = true
-	json(pending!, { imported, suggestions: [{ name: "LOCAL_TOOL_KEY", value: "", secret: false, source: "local_tool", folder: "local_tool" }] })
+	json(pending!, { imported, suggestions: [{ name: "LOCAL_TOOL_KEY", value: "", secret: false, source: "local_tool", folder: "local_tool", from_tool: false }] })
 	await expect(page.getByRole("status", { name: "Importing local_tool…" })).toHaveCount(0)
 	await expect(panel(page).locator(".agent-hud__busy-content").first()).not.toHaveAttribute("inert")
 	await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText("Tool local_tool found and imported. Available after restart.")
