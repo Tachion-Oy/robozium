@@ -58,7 +58,6 @@ test("while runs are active a variable can be changed, and saving cancels them f
 	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
 	await openEnvironment(page, backend)
 	await expect(toast(page, "Runs are active")).toContainText("Saving asks to cancel them first.")
-	// What acts on the backend at once stays closed.
 	await expect(saveForm(page).getByRole("button", { name: "Reset environment" })).toBeDisabled()
 	await expect(panel(page).getByRole("button", { name: "Browse folder" })).toBeDisabled()
 	await panel(page).getByRole("button", { name: "Change A" }).click()

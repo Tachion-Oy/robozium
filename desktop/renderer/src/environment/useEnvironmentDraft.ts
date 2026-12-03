@@ -55,9 +55,7 @@ function entryError({ entry, original, originalName }: Editor, entries: Environm
 export interface EnvironmentDraft {
 	view: EnvironmentView | null
 	editable: boolean
-	/** The variables can be edited; unlike `editable`, also while runs are active, since edits stay here until saved. */
 	canEdit: boolean
-	/** A current reading says runs or background work block saving; the panel says so in a toast. */
 	editingPaused: boolean
 	loadFailed: boolean
 	/** Why the last read failed; the panel shows it in a toast with Retry. */

@@ -40,7 +40,6 @@ import type { BackendOperations } from "../backend/BackendStartup"
 import { Toast } from "../feedback/Toast"
 
 const noEvents: readonly RunRecord[] = []
-/** Projects whose runs or background work block an Environment save. */
 const BUSY_STATUSES: ReadonlySet<ProjectStatus> = new Set([ProjectStatus.Running, ProjectStatus.AwaitingUserInput, ProjectStatus.Syncing])
 
 interface AppProps {
@@ -123,7 +122,6 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		return () => clearInterval(timer)
 	}, [modelRunId, modelLabel, tick])
 	// Current Runs and the open log list the live runs as the overview does.
-	// Environment counts them to offer cancelling before a save.
 	const listing = screen === "projects" || screen === "run" || screen === "environment" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
 	const busyProjects = projectQuery.rows.filter(row => BUSY_STATUSES.has(row.status)).map(row => row.slug)

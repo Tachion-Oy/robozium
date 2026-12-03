@@ -8,9 +8,7 @@ import { PasswordDialog } from "../hud/PasswordDialog"
 
 type EnvironmentSaveFormProps = {
 	editable: boolean
-	/** Runs or background work block the save; it then offers to cancel them first. */
 	paused: boolean
-	/** How many projects a cancel would stop. */
 	running: number
 	dirty: boolean
 	pending: boolean
@@ -18,7 +16,6 @@ type EnvironmentSaveFormProps = {
 	confirmPassword: boolean
 	canReset: boolean
 	onValidate: () => boolean
-	/** Asks every running project to cancel; a refusal shows its own toast. */
 	onCancelRuns: () => void
 	/** Saves and reports the outcome itself; the form only waits for it. */
 	onSave: (password: string) => Promise<unknown>
@@ -31,7 +28,6 @@ export function EnvironmentSaveForm({
 }: EnvironmentSaveFormProps) {
 	const [asking, setAsking] = useState(false)
 	const [resetting, setResetting] = useState(false)
-	// Asked whether to cancel the runs, then waiting for them to stop before the save goes on.
 	const [cancelling, setCancelling] = useState<"asked" | "waiting" | null>(null)
 	const label = needsPassword ? "Encrypt and save" : "Save"
 	const canSave = dirty && (editable || paused)
@@ -50,7 +46,6 @@ export function EnvironmentSaveForm({
 		if (cancelling !== "waiting" || !editable) return
 		setCancelling(null)
 		proceed()
-	// Once, when the runs have stopped.
 	}, [cancelling, editable])
 	// The dialog closes whether or not the save succeeds: a failure's reason shows as a toast,
 	// which an open modal dialog would hide, and the edits stay for another try.

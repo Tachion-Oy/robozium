@@ -26,7 +26,6 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 	/** The backend refuses new runs and Check dependencies until Restart app. */
 	restartRequired: boolean
 	onRestart: () => Promise<void>
-	/** How many projects have runs or background work, and the way to cancel them all. */
 	running: number
 	onCancelRuns: () => void
 }) {

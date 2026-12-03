@@ -59,7 +59,6 @@ test("the overview shows backend statuses and polls every three seconds only whi
 	await page.clock.fastForward(3000)
 	await expect.poll(() => listings(backend)).toBe(before + 2)
 	await expect(row(page, "dormant-project")).toBeVisible()
-	// Environment lists the projects too, to offer cancelling them before a save.
 	await view(page, "Dependencies")
 	const hidden = listings(backend)
 	await page.clock.fastForward(10_000)
