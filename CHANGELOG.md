@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.6.19 - 2026-12-03
+
+- A tool can hand a setting, such as a login token, to Environment. It waits
+  there as a masked row until you choose **Encrypt and save**. The backend
+  keeps the value in memory, and no API reply carries it. Agents get the host
+  attribute `offer_setting` for this, beside `downloads_dir` and
+  `tool_data_dir`.
+- Settings can be edited in Environment while runs are active. Saving asks
+  first: **Cancel N running projects and save** or **Keep running**. Importing
+  and removing a folder, the key file, Reset and the hub folder stay disabled
+  during runs.
+
 ## 0.6.18 - 2026-12-02
 
 - The Environment panel labels a suggested setting with the folder its example
