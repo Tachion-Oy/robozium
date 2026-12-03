@@ -27,7 +27,7 @@ export interface EnvironmentView {
 	entries: EnvironmentEntry[]
 	overrides: string[]
 	requires_password: boolean
-	editable: boolean
+	idle: boolean
 	suggestions: EnvironmentSuggestion[]
 	example_errors: string[]
 	imports: EnvironmentImport[]
@@ -55,7 +55,7 @@ const EnvironmentView: z.ZodType<EnvironmentView> = z.object({
 	entries: z.array(EnvironmentEntry),
 	overrides: z.array(z.string()),
 	requires_password: z.boolean(),
-	editable: z.boolean(),
+	idle: z.boolean(),
 	suggestions: z.array(EnvironmentSuggestion),
 	example_errors: z.array(z.string()),
 	imports: z.array(EnvironmentImport),

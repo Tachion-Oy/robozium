@@ -10,7 +10,7 @@ type Entry = { name: string; value: string | null; secret: boolean; configured: 
 const entry = (name: string, value: string | null, secret = false): Entry =>
 	({ name, value, secret, configured: true, overridden: false })
 const environment = (overrides: Record<string, unknown> = {}) => ({
-	revision: "r1", entries: [] as Entry[], overrides: [], requires_password: false, editable: true,
+	revision: "r1", entries: [] as Entry[], overrides: [], requires_password: false, idle: true,
 	suggestions: [], example_errors: [], imports: [], ...overrides,
 })
 const panel = (page: Page) => page.getByRole("region", { name: "Environment settings" })
@@ -51,7 +51,7 @@ test("a failed load offers Retry in a toast, then the variables show with secret
 })
 
 test("while runs are active a variable is still saved, and the key file, imports and Reset wait", async ({ desktop: { page }, backend }) => {
-	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ editable: false, entries: [entry("A", "1")] })))
+	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ idle: false, entries: [entry("A", "1")] })))
 	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
 	await openEnvironment(page, backend)
 	await expect(toast(page, "Runs are active")).toContainText("Cancel all runs and background work to change the hub folder, key file, tools and skills, or to reset.")
@@ -70,15 +70,15 @@ test("while runs are active a variable is still saved, and the key file, imports
 })
 
 test("returning after the work stopped shows no Runs are active toast from the earlier reading", async ({ desktop: { page }, backend }) => {
-	let editable = false
+	let idle = false
 	let pending: ServerResponse | undefined
-	const answer = (response: ServerResponse) => json(response, environment({ editable, entries: [entry("A", "1")] }))
+	const answer = (response: ServerResponse) => json(response, environment({ idle, entries: [entry("A", "1")] }))
 	backend.handlers.set("GET /credentials/environment", answer)
 	await openEnvironment(page, backend)
 	await expect(toast(page, "Runs are active")).toBeVisible()
 	await view(page, "Runs Overview")
 	// The work stops while another screen shows, and the first reading on return is slow.
-	editable = true
+	idle = true
 	backend.handlers.set("GET /credentials/environment", response => { pending = response })
 	await view(page, "Environment")
 	await expect.poll(() => pending).toBeDefined()

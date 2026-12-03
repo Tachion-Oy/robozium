@@ -91,7 +91,7 @@ class EnvironmentService:
         suggestions, imported, errors = self._read_examples()
         return EnvironmentView(
             revision=sha256(text.encode("utf-8")).hexdigest(),
-            editable=self._editable(),
+            idle=self._idle(),
             entries=entries,
             overrides=sorted(overrides),
             requires_password=any(entry.secret for entry in entries),
@@ -320,7 +320,7 @@ class EnvironmentService:
             )
         return suggestions
 
-    def _editable(self) -> bool:
+    def _idle(self) -> bool:
         try:
             with self._projects.stopped_runs():
                 return True

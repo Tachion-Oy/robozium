@@ -96,7 +96,8 @@ class EnvironmentImport(BaseModel):
 
 class EnvironmentView(BaseModel):
     revision: str
-    editable: bool
+    # No run or background work is active; the key file, imports and reset need that.
+    idle: bool
     entries: list[EnvironmentEntryView]
     overrides: list[str]
     requires_password: bool
