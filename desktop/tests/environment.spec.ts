@@ -11,7 +11,7 @@ const entry = (name: string, value: string | null, secret = false): Entry =>
 	({ name, value, secret, configured: true, overridden: false })
 const environment = (overrides: Record<string, unknown> = {}) => ({
 	revision: "r1", entries: [] as Entry[], overrides: [], requires_password: false, editable: true,
-	suggestions: [], example_errors: [], imports: [], ...overrides,
+	offered: {}, suggestions: [], example_errors: [], imports: [], ...overrides,
 })
 const panel = (page: Page) => page.getByRole("region", { name: "Environment settings" })
 const editor = (page: Page) => page.getByRole("form", { name: "Variable editor" })
@@ -242,6 +242,61 @@ test("Delete asks first, and Keep leaves the variable as it was", async ({ deskt
 	await expect(panel(page).getByLabel("Current value for API_KEY")).toHaveCount(0)
 	await expect(saveForm(page).getByRole("button", { name: "Save" })).toBeEnabled()
 	expect(saves(backend)).toHaveLength(0)
+})
+
+test("an offered setting is saved over the saved one by name, without a value", async ({ desktop: { page }, backend }) => {
+	backend.handlers.set("GET /credentials/environment", response => json(response, environment({
+		requires_password: true, entries: [entry("LOGIN_TOKEN", null, true)],
+		offered: { LOGIN_TOKEN: 1 },
+	})))
+	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
+	await openEnvironment(page, backend)
+	await saveForm(page).getByRole("button", { name: "Encrypt and save" }).click()
+	const prompt = page.getByRole("dialog", { name: "Encrypt and save" })
+	await prompt.getByLabel("Encryption password").fill("test password")
+	await prompt.getByRole("button", { name: "Encrypt and save" }).click()
+	await expect(prompt).toHaveCount(0)
+	expect(saves(backend).map(request => request.body)).toEqual([{
+		revision: "r1", entries: [{ name: "LOGIN_TOKEN", value: null, secret: true }], password: "test password",
+	}])
+})
+
+test("an offered setting can be given a typed value before it is saved", async ({ desktop: { page }, backend }) => {
+	backend.handlers.set("GET /credentials/environment", response => json(response, environment({
+		requires_password: true, offered: { LOGIN_TOKEN: 1 },
+	})))
+	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
+	await openEnvironment(page, backend)
+	await panel(page).getByRole("button", { name: "Change LOGIN_TOKEN" }).click()
+	await editor(page).getByLabel("Value for LOGIN_TOKEN").fill("typed")
+	await editor(page).getByRole("switch", { name: "Secret" }).click()
+	await editor(page).getByRole("button", { name: "Apply" }).click()
+	await expect(panel(page).getByLabel("Current value for LOGIN_TOKEN")).toHaveText("typed")
+	await saveForm(page).getByRole("button", { name: "Encrypt and save" }).click()
+	const prompt = page.getByRole("dialog", { name: "Encrypt and save" })
+	await prompt.getByLabel("Encryption password").fill("test password")
+	await prompt.getByRole("button", { name: "Encrypt and save" }).click()
+	await expect(prompt).toHaveCount(0)
+	expect(saves(backend).map(request => request.body)).toEqual([{
+		revision: "r1", entries: [{ name: "LOGIN_TOKEN", value: "typed", secret: false }], password: "test password",
+	}])
+})
+
+test("a deleted offered setting stays away until it is offered again", async ({ desktop: { page }, backend }) => {
+	let current = environment({ offered: { LOGIN_TOKEN: 1 } })
+	backend.handlers.set("GET /credentials/environment", response => json(response, current))
+	await page.clock.install()
+	await openEnvironment(page, backend)
+	await panel(page).getByRole("button", { name: "Delete LOGIN_TOKEN" }).click()
+	await panel(page).getByRole("button", { name: "Confirm deleting LOGIN_TOKEN" }).click()
+	await expect(panel(page).getByLabel("Current value for LOGIN_TOKEN")).toHaveCount(0)
+	current = environment({ entries: [entry("OTHER", "read again")], offered: { LOGIN_TOKEN: 1 } })
+	await page.clock.fastForward(2001)
+	await expect(panel(page).getByLabel("Current value for OTHER")).toHaveText("read again")
+	await expect(panel(page).getByLabel("Current value for LOGIN_TOKEN")).toHaveCount(0)
+	current = environment({ entries: [entry("OTHER", "read again")], offered: { LOGIN_TOKEN: 2 } })
+	await page.clock.fastForward(2001)
+	await expect(panel(page).getByLabel("Current value for LOGIN_TOKEN")).toHaveText("●●●●●●●●")
 })
 
 test("variables without a value are marked until one is applied", async ({ desktop: { page }, backend }) => {

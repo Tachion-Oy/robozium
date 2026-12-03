@@ -141,6 +141,13 @@ class Hub:
             tuple(value for values in self.local_packages.capabilities.values() for value in values)
             if additional_capabilities is None else tuple(additional_capabilities)
         )
+        self.offered_settings: dict[str, str] = {}
+        self.offer_counts: dict[str, int] = {}
+
+    def offer_setting(self, name: str, value: str) -> None:
+        """Hold a setting a tool obtained until the user saves it in Environment."""
+        self.offered_settings[name] = value
+        self.offer_counts[name] = self.offer_counts.get(name, 0) + 1
 
     def project(self, name: str) -> Project:
         """Derive a shared project without creating directories."""
@@ -179,6 +186,9 @@ class Hub:
         RoboZ's ``required_attributes`` when they save files for the run.
         ``tool_data_dir`` is the one they declare when they keep something of
         their own between runs; each uses a subfolder named after itself.
+        ``offer_setting`` takes the name and value of a setting they obtained,
+        such as a login token; it stays unsaved until the user saves it in
+        Environment.
         """
         if sandbox.scope is not None and sandbox.scope != project_slug:
             raise ValueError("deployment project must match the sandbox scope")
@@ -191,6 +201,7 @@ class Hub:
         root.set_attributes(
             downloads_dir=downloads_dir,
             tool_data_dir=self.tool_data_dir(sandbox),
+            offer_setting=self.offer_setting,
         )
         return root
 
