@@ -13,6 +13,7 @@ from roboz.endpoints import decrypt_env_values, encrypt_env_values, serialize_en
 
 from robozium.api import environment_service
 from robozium.api.app import create_app
+from robozium.api.credentials import load_environment_files
 from robozium.api.errors import RestartRequiredError
 from robozium.hub.utils import load_hub
 
@@ -390,11 +391,12 @@ def test_retained_secret_requires_explicit_replacement_to_become_public(
     assert dotenv_values(path) == {"TOKEN": ""}
 
 
-def test_queued_run_blocks_saving_and_import(client):
+def test_queued_run_blocks_the_key_file_import_and_reset_but_not_a_save(client):
     client.post("/projects", json={"name": "busy"})
     client.post("/run/create", json={"project": "busy"})
     assert client.get(URL).json()["editable"] is False
-    assert save(client, []).status_code == 409
+    assert save(client, [{"name": "SETTING", "value": "during-run"}]).status_code == 200
+    assert os.environ["SETTING"] == "during-run"
     assert replace_file(client, key_file({"TOKEN": "synthetic"})).status_code == 409
     assert upload(client).status_code == 409
     assert client.delete(URL).status_code == 409
@@ -437,8 +439,9 @@ def test_reset_forgets_cached_secrets_and_accepts_a_new_password(
         == 200
     )
     ciphertext = dotenv_values(tmp_path / ".env.encrypt")[name + "_ENCRYPTED"]
+    # A restarted process holds the ciphertext the desktop passes in, and no unlocked value.
+    monkeypatch.delenv(name)
     monkeypatch.setenv(name + "_ENCRYPTED", ciphertext)
-    # The desktop also passes ciphertext into the process at startup.
     restarted = TestClient(create_app(deployment=load_hub(start=tmp_path)))
     if unlocked:
         assert (
@@ -773,13 +776,12 @@ def test_changes_that_apply_on_restart_lock_runs_and_dependency_checks(client, t
     assert client.delete(URL + "/imports/bundle").status_code == 200
 
 
-@pytest.mark.parametrize("write", ["save", "key_file", "reset", "import", "remove"])
+@pytest.mark.parametrize("write", ["key_file", "reset", "import", "remove"])
 def test_each_change_that_applies_on_restart_sets_the_lock(client, tmp_path, write):
     if write == "remove":
         assert upload(client).status_code == 200
         client.app.state.loaded_credentials.restart_required = False
     response = {
-        "save": lambda: save(client, [{"name": "SETTING", "value": "value"}]),
         "key_file": lambda: replace_file(client, key_file({"TOKEN": "synthetic"})),
         "reset": lambda: client.delete(URL),
         "import": lambda: upload(client),
@@ -787,6 +789,74 @@ def test_each_change_that_applies_on_restart_sets_the_lock(client, tmp_path, wri
     }[write]()
     assert response.status_code == 200, response.text
     assert client.get("/credentials").json()["restart_required"] is True
+
+
+def test_a_save_replaces_what_the_process_held_from_the_settings(client):
+    first = [
+        {"name": "KEPT", "value": "one"},
+        {"name": "DROPPED", "value": "gone-next"},
+        {"name": "TOKEN", "value": "first-secret", "secret": True},
+    ]
+    assert save(client, first, "password").status_code == 200
+    assert (os.environ["KEPT"], os.environ["DROPPED"], os.environ["TOKEN"]) == (
+        "one",
+        "gone-next",
+        "first-secret",
+    )
+    second = [
+        {"name": "KEPT", "value": "two"},
+        {"name": "TOKEN", "value": "now-public", "secret": False},
+        {"name": "ADDED", "value": "new-secret", "secret": True},
+    ]
+    assert save(client, second, "password").status_code == 200
+    assert os.environ["KEPT"] == "two"
+    assert "DROPPED" not in os.environ
+    assert os.environ["TOKEN"] == "now-public"
+    assert "TOKEN_ENCRYPTED" not in os.environ
+    assert os.environ["ADDED"] == "new-secret"
+    assert client.get("/credentials").json()["restart_required"] is False
+    # Locking forgets the secret and keeps the settings that are not secret.
+    assert client.post("/credentials/clear").json()["locked"] is True
+    assert "ADDED" not in os.environ
+    assert os.environ["TOKEN"] == "now-public"
+
+
+def test_a_save_leaves_values_the_container_or_the_manual_file_set(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("CONTAINER_SET", "from-container")
+    (tmp_path / ".env").write_text("TOKEN=manual\n")
+    # As at startup: the manual .env is in the process before any save.
+    load_environment_files()
+    entries = [
+        {"name": "CONTAINER_SET", "value": "saved"},
+        {"name": "TOKEN", "value": "saved-secret", "secret": True},
+    ]
+    assert save(client, entries, "password").status_code == 200
+    assert os.environ["CONTAINER_SET"] == "from-container"
+    assert os.environ["TOKEN"] == "manual"
+
+
+def test_a_save_unlocks_locked_secrets_and_a_wrong_password_changes_nothing(
+    tmp_path, monkeypatch
+):
+    write_config(tmp_path)
+    path = tmp_path / ".env.encrypt"
+    monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(path))
+    path.write_bytes(key_file({"OLD": "old-secret"}))
+    # As after a restart: the process holds the ciphertext and no unlocked value.
+    load_environment_files()
+    client = TestClient(create_app(deployment=load_hub(start=tmp_path)))
+    assert client.get("/credentials").json()["locked"] is True
+    entries = [
+        {"name": "OLD", "secret": True},
+        {"name": "NEW", "value": "new-secret", "secret": True},
+    ]
+    assert save(client, entries, "wrong").status_code == 400
+    assert "OLD" not in os.environ and "NEW" not in os.environ
+    assert save(client, entries, "password").status_code == 200
+    assert (os.environ["OLD"], os.environ["NEW"]) == ("old-secret", "new-secret")
+    assert client.get("/credentials").json()["locked"] is False
 
 
 def test_a_refused_change_leaves_the_app_unlocked(client):

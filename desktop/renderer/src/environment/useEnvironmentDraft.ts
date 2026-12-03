@@ -54,9 +54,12 @@ function entryError({ entry, original, originalName }: Editor, entries: Environm
 
 export interface EnvironmentDraft {
 	view: EnvironmentView | null
+	/** Variables can be edited and saved, also while runs are active. */
 	editable: boolean
-	/** A current reading says runs or background work block editing; the panel shows the Editing paused toast. */
-	editingPaused: boolean
+	/** No run or background work is active, which the hub folder, key file, imports and Reset wait for. */
+	idle: boolean
+	/** A current reading says runs or background work are active; the panel shows the Runs are active toast. */
+	runsActive: boolean
 	loadFailed: boolean
 	/** Why the last read failed; the panel shows it in a toast with Retry. */
 	loadError: string | null
@@ -146,8 +149,9 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 		lastLoadError.current = ""
 	}, [client])
 
-	const editable = Boolean(view?.editable && !writes.pending && !loadFailed)
-	const editingPaused = view !== null && !viewIsStale && !view.editable
+	const editable = Boolean(view && !writes.pending && !loadFailed)
+	const idle = Boolean(editable && view?.editable)
+	const runsActive = view !== null && !viewIsStale && !view.editable
 	const canReset = !writes.pending && (view?.editable ?? loadFailed)
 	const newEntry = (name = "", value = "", secret = false): EnvironmentEntry => ({
 		name, value, secret, configured: false,
@@ -231,7 +235,7 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	}
 
 	return {
-		view, editable, editingPaused, loadFailed, loadError, canReset,
+		view, editable, idle, runsActive, loadFailed, loadError, canReset,
 		editor, currentEntries, dirty, needsPassword,
 		variables: [...variables.values()],
 		openEditor, closeEditor, updateEditor, applyEditor, removeVariable,

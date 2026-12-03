@@ -342,7 +342,9 @@ Saving replaces the
 saved file once: secrets need an encryption password, confirmed the first time.
 A refused save, for example after the settings changed elsewhere, keeps the edits.
 **Reset environment** asks first, then deletes the saved settings and secrets.
-Editing is unavailable while runs or background work are active. Unsaved edits
+Variables can be saved while runs are active, and a saved value is in use at
+once, without a restart. The hub folder, the key file, imports and **Reset
+environment** wait until runs and background work are cancelled. Unsaved edits
 survive leaving the screen.
 
 **Key file** adopts an existing `.env.encrypt`, for example from another
@@ -357,11 +359,11 @@ Dropping a folder on the import row, or **Browse folder**, imports the tools
 and skills listed in its `robozium.json`; only the listed packages and example
 files are read and uploaded, each with its path inside the folder, so a dropped
 checkout's `.venv` or `.git` is never opened; their variables join the list, and
-it is available after a restart. Saved settings, imports and resets apply after
-**Restart app**, which stops the backend and starts the app again on Runs
+it is available after a restart. Imports, a replaced key file and resets apply
+after **Restart app**, which stops the backend and starts the app again on Runs
 Overview, where the app asks for the password of encrypted secrets. Until then
 the HUD stays on Environment and the backend refuses new runs and Check
-dependencies, so a run never mixes new settings or descriptions with code already
+dependencies, so a run never mixes new descriptions with code already
 loaded; more settings and imports remain possible. With unsaved edits, Restart
 app first asks in the HUD whether to discard them.
 

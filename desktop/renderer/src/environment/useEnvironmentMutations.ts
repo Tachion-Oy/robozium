@@ -117,7 +117,7 @@ export function useEnvironmentMutations(
 		}
 		showNotificationToast({
 			tone: "success", title: "Settings saved",
-			message: "Use Restart app in Environment, then enter your password.",
+			message: "Your changes are in use.",
 		})
 		return true
 	}, failure("Could not save settings", "Could not save settings"))

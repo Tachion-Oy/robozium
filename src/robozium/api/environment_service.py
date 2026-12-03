@@ -46,7 +46,8 @@ _COMMENTED_ASSIGNMENT = re.compile(r"\s*#\s*([A-Za-z_][A-Za-z0-9_]*[ \t]*=.*)")
 class EnvironmentService:
     """Own settings persistence and confirmed import labels for one API process.
 
-    Writes share the project service's stopped-run guard. Package files are the
+    A settings save applies at once, also during runs. The key file, reset and
+    imports share the project service's stopped-run guard. Package files are the
     source of truth; only their discovered labels are retained until restart.
     """
 
@@ -99,14 +100,14 @@ class EnvironmentService:
             imports=imported,
         )
 
-    def save(self, edit: EnvironmentEdit) -> bool:
-        """Validate and encrypt a complete replacement, then atomically commit it.
+    def save(self, edit: EnvironmentEdit) -> None:
+        """Validate and encrypt a complete replacement, commit it atomically and put it to use.
 
-        The save that completes first-start setup also loads the settings into
-        this process, since no run has started yet; it returns True. Later saves
-        apply after a restart.
+        This process gets the new values at once, so a save needs neither stopped
+        runs nor a restart. It also unlocks locked secrets: their password was
+        just given.
         """
-        with self._projects.stopped_runs():
+        with self._credentials.lock:
             original = self._read_text(self._path)
             if edit.revision != sha256(original.encode("utf-8")).hexdigest():
                 raise EnvironmentConflictError(
@@ -124,19 +125,15 @@ class EnvironmentService:
             if len(output) > env.MAX_ENV_BYTES:
                 raise ValueError("Environment file is too large")
             self._replace_settings(original, output)
-            if not self._credentials.setup_required:
-                self._credentials.restart_required = True
-                return False
-            self._credentials.load(edit.password)
+            self._credentials.replace({**stored, **previous}, {**encrypted, **values})
             self._credentials.setup_required = False
-            return True
 
     def replace_file(self, revision: str, content: bytes, password: str | None) -> bool:
         """Adopt a whole saved-settings file, such as one kept from another install.
 
         The password must open its secrets, so a file that cannot be unlocked is
-        never adopted. Like ``save``, completing first-start setup loads it into
-        this process and returns True; otherwise it applies after a restart.
+        never adopted. Completing first-start setup loads it into this process
+        and returns True; otherwise it applies after a restart.
         """
         if len(content) > env.MAX_ENV_BYTES:
             raise ValueError("Environment file is too large")
@@ -152,7 +149,7 @@ class EnvironmentService:
                     f"{base} is controlled by the application. Remove it from the file."
                 )
         decrypt_env_values(stored, password=password)
-        with self._projects.stopped_runs():
+        with self._projects.stopped_runs(), self._credentials.lock:
             original = self._read_text(self._path)
             if revision != sha256(original.encode("utf-8")).hexdigest():
                 raise EnvironmentConflictError(
