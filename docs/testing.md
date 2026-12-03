@@ -498,8 +498,8 @@ both themes at 1260×780 and at 640×420 with 125% zoom; captures are attached.
 
 `desktop/tests/environment.spec.ts` covers a failed load with Retry and masked
 secrets, a variable saved while runs are active with the key file, imports and
-Reset disabled, no Runs are active toast from an earlier reading on return,
-validation of a new secret, the
+Reset disabled, a save made while a restart is pending saying so, no Runs are
+active toast from an earlier reading on return, validation of a new secret, the
 encryption password and its confirmation with the exact save body, a refused
 save keeping edits that polling does not overwrite, edits surviving a screen
 change and Escape closing the editor, the two-step reset, and both themes at
