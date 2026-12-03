@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from hashlib import sha256
 from io import StringIO
@@ -92,9 +93,7 @@ class EnvironmentService:
             revision=sha256(text.encode("utf-8")).hexdigest(),
             editable=self._editable(),
             entries=entries,
-            offered={
-                name: self._hub.offer_counts[name] for name in self._hub.offered_settings
-            },
+            offered=Counter(name for name, _ in self._hub.offered_settings),
             overrides=sorted(overrides),
             requires_password=any(entry.secret for entry in entries),
             suggestions=suggestions,
@@ -118,7 +117,7 @@ class EnvironmentService:
             stored = self._parse_values(original)
             previous = decrypt_env_values(stored, password=edit.password)
             values = self._validated_values(
-                edit.entries, stored, previous, self._hub.offered_settings
+                edit.entries, stored, previous, dict(self._hub.offered_settings)
             )
             encrypted = encrypt_env_values(
                 values,
