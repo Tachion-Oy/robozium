@@ -28,7 +28,7 @@ function sameEnvironmentEntries(left: EnvironmentEntry[], right: EnvironmentEntr
 	return left.every(entry => {
 		const other = previous.get(entry.name)
 		previous.delete(entry.name)
-		return other !== undefined && entry.value === other.value && entry.secret === other.secret
+		return other !== undefined && entry.value === other.value && entry.secret === other.secret && entry.configured === other.configured
 	})
 }
 
@@ -99,6 +99,7 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	const [viewIsStale, setViewIsStale] = useState(false)
 	const dirtyRef = useRef(false)
 	const editingRef = useRef(false)
+	const seenOffered = useRef(new Map<string, number>())
 	// The write checks read refs, so the first render's functions stay current.
 	const writesRef = useRef(writes)
 
@@ -116,6 +117,13 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 				const preserve = dirtyRef.current || editingRef.current
 				setView(previous => preserve && previous ? { ...next, entries: previous.entries, revision: previous.revision } : next)
 				if (!preserve) setChangedEntries(next.entries)
+				const arrived = Object.keys(next.offered).filter(name => seenOffered.current.get(name) !== next.offered[name])
+				seenOffered.current = new Map(Object.entries(next.offered))
+				if (arrived.length > 0) {
+					const rows = arrived.map(name => ({ name, value: null, secret: true, configured: false, overridden: next.overrides.includes(name) }))
+					setChangedEntries(previous => [...new Map([...previous, ...rows].map(entry => [entry.name, entry])).values()])
+					dirtyRef.current = true
+				}
 				setViewIsStale(false)
 				setLoadError(null)
 				const message = next.example_errors.join("\n")

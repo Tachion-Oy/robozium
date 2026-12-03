@@ -98,6 +98,7 @@ class EnvironmentView(BaseModel):
     revision: str
     editable: bool
     entries: list[EnvironmentEntryView]
+    offered: dict[str, int]
     overrides: list[str]
     requires_password: bool
     suggestions: list[EnvironmentSuggestion]

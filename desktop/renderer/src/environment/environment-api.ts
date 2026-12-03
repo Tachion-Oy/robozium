@@ -25,6 +25,7 @@ export interface EnvironmentImport {
 export interface EnvironmentView {
 	revision: string
 	entries: EnvironmentEntry[]
+	offered: Record<string, number>
 	overrides: string[]
 	requires_password: boolean
 	editable: boolean
@@ -53,6 +54,7 @@ const EnvironmentImport: z.ZodType<EnvironmentImport> = z.object({
 const EnvironmentView: z.ZodType<EnvironmentView> = z.object({
 	revision: z.string(),
 	entries: z.array(EnvironmentEntry),
+	offered: z.record(z.string(), z.number()),
 	overrides: z.array(z.string()),
 	requires_password: z.boolean(),
 	editable: z.boolean(),

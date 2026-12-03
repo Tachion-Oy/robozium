@@ -329,6 +329,34 @@ def test_encrypted_edit_stale_save_and_manual_override(client, tmp_path):
     assert (tmp_path / ".env").read_text() == "TOKEN=manual-private\n"
 
 
+def test_a_setting_a_tool_offers_is_saved_by_name_and_its_value_is_never_sent(
+    tmp_path, monkeypatch
+):
+    write_config(tmp_path)
+    monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(tmp_path / ".env.encrypt"))
+    hub = load_hub(start=tmp_path)
+    client = TestClient(create_app(deployment=hub))
+    old = [{"name": "TOKEN", "value": "old-token", "secret": True}]
+    assert save(client, old, "password").status_code == 200
+    hub.definition.offer_setting("TOKEN", "first-token")
+    hub.definition.offer_setting("TOKEN", "renewed-token")
+    hub.definition.offer_setting("LOGIN", "fresh-login")
+    rows = [{"name": "TOKEN", "secret": True}, {"name": "LOGIN", "secret": True}]
+    offered = {"TOKEN": 2, "LOGIN": 1}
+    assert client.get(URL).json()["offered"] == offered
+    assert "-token" not in client.get(URL).text
+    assert "fresh-login" not in client.get(URL).text
+    assert save(client, rows, "wrong").status_code == 400
+    public = [rows[0], {"name": "LOGIN", "secret": False}]
+    assert save(client, public, "password").status_code == 400
+    assert client.get(URL).json()["offered"] == offered
+    assert save(client, rows, "password").status_code == 200
+    assert client.get(URL).json()["offered"] == {}
+    assert decrypt_env_values(
+        dotenv_values(tmp_path / ".env.encrypt"), password="password"
+    ) == {"TOKEN": "renewed-token", "LOGIN": "fresh-login"}
+
+
 @pytest.mark.parametrize(
     "entries, error",
     [
