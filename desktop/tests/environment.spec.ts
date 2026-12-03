@@ -4,7 +4,7 @@ import { chmod, mkdir, symlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { test, json, view } from "./run-fixture"
 import { captureNative, setNativeViewport, toast, viewTrigger } from "./native"
-import type { Backend } from "./selection-fixture"
+import { project, type Backend } from "./selection-fixture"
 
 type Entry = { name: string; value: string | null; secret: boolean; configured: boolean; overridden: boolean }
 const entry = (name: string, value: string | null, secret = false): Entry =>
@@ -50,12 +50,26 @@ test("a failed load offers Retry in a toast, then the variables show with secret
 	await expect(panel(page)).toContainText("Manual .env overrides: API_KEY.")
 })
 
-test("editing is unavailable while runs or background work are active", async ({ desktop: { page }, backend }) => {
-	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ editable: false, entries: [entry("A", "1")] })))
+test("while runs are active a variable can be changed, and saving cancels them first", async ({ desktop: { page }, backend }) => {
+	let editable = false
+	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ editable, entries: [entry("A", "1")] })))
+	backend.handlers.set("GET /projects", response => json(response, [project("busy", { status: "running", run_id: "r" }), project("idle")]))
+	backend.handlers.set("POST /projects/busy/cancel", response => { editable = true; json(response, { ok: true }) })
+	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
 	await openEnvironment(page, backend)
-	await expect(toast(page, "Editing paused")).toContainText("Cancel all runs and background work before editing.")
-	await expect(panel(page).getByRole("button", { name: "Add variable" })).toBeDisabled()
+	await expect(toast(page, "Runs are active")).toContainText("Saving asks to cancel them first.")
+	// What acts on the backend at once stays closed.
 	await expect(saveForm(page).getByRole("button", { name: "Reset environment" })).toBeDisabled()
+	await expect(panel(page).getByRole("button", { name: "Browse folder" })).toBeDisabled()
+	await panel(page).getByRole("button", { name: "Change A" }).click()
+	await editor(page).getByLabel("Value for A").fill("2")
+	await editor(page).getByRole("button", { name: "Apply" }).click()
+	await saveForm(page).getByRole("button", { name: "Save", exact: true }).click()
+	expect(saves(backend)).toHaveLength(0)
+	await saveForm(page).getByRole("button", { name: "Cancel 1 running project and save" }).click()
+	await expect(page.getByRole("status").filter({ hasText: "Settings saved" })).toBeVisible()
+	expect(backend.requests.filter(request => request.path.endsWith("/cancel")).map(request => request.path)).toEqual(["/projects/busy/cancel"])
+	expect(saves(backend).map(request => request.body)).toEqual([{ revision: "r1", entries: [{ name: "A", value: "2", secret: false }], password: null }])
 })
 
 test("returning after the work stopped shows no paused toast from the earlier reading", async ({ desktop: { page }, backend }) => {
@@ -64,18 +78,18 @@ test("returning after the work stopped shows no paused toast from the earlier re
 	const answer = (response: ServerResponse) => json(response, environment({ editable, entries: [entry("A", "1")] }))
 	backend.handlers.set("GET /credentials/environment", answer)
 	await openEnvironment(page, backend)
-	await expect(toast(page, "Editing paused")).toBeVisible()
+	await expect(toast(page, "Runs are active")).toBeVisible()
 	await view(page, "Runs Overview")
 	// The work stops while another screen shows, and the first reading on return is slow.
 	editable = true
 	backend.handlers.set("GET /credentials/environment", response => { pending = response })
 	await view(page, "Environment")
 	await expect.poll(() => pending).toBeDefined()
-	await expect(toast(page, "Editing paused")).toHaveCount(0)
+	await expect(toast(page, "Runs are active")).toHaveCount(0)
 	backend.handlers.set("GET /credentials/environment", answer)
 	answer(pending!)
 	await expect(panel(page).getByRole("button", { name: "Add variable" })).toBeEnabled()
-	await expect(toast(page, "Editing paused")).toHaveCount(0)
+	await expect(toast(page, "Runs are active")).toHaveCount(0)
 })
 
 test("a new secret is validated, encrypted with a confirmed password and saved once", async ({ desktop: { page }, backend }) => {

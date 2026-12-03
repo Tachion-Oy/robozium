@@ -15,6 +15,7 @@ import { CapabilitySelector } from "../projects/CapabilitySelector"
 import { initialHudNavigation, reduceHudNavigation, screenOptions, visibleScreen, type HudLimits, type HudScreen } from "../../app/hud-navigation"
 import type { DesktopApiClient } from "../../api/client"
 import { useModels } from "../../models/useModels"
+import { ProjectStatus } from "../../projects/project-rows"
 import { useProjectQuery } from "../../projects/useProjectQuery"
 import { useProjectMutations } from "../../projects/useProjectMutations"
 import { useCapabilities } from "../../capabilities/useCapabilities"
@@ -39,6 +40,8 @@ import type { BackendOperations } from "../backend/BackendStartup"
 import { Toast } from "../feedback/Toast"
 
 const noEvents: readonly RunRecord[] = []
+/** Projects whose runs or background work block an Environment save. */
+const BUSY_STATUSES: ReadonlySet<ProjectStatus> = new Set([ProjectStatus.Running, ProjectStatus.AwaitingUserInput, ProjectStatus.Syncing])
 
 interface AppProps {
 	client: DesktopApiClient
@@ -120,8 +123,10 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		return () => clearInterval(timer)
 	}, [modelRunId, modelLabel, tick])
 	// Current Runs and the open log list the live runs as the overview does.
-	const listing = screen === "projects" || screen === "run" || messageLog.open
+	// Environment counts them to offer cancelling before a save.
+	const listing = screen === "projects" || screen === "run" || screen === "environment" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
+	const busyProjects = projectQuery.rows.filter(row => BUSY_STATUSES.has(row.status)).map(row => row.slug)
 	const capabilities = useCapabilities(client, navigation.launch?.project ?? null, screen === "launch")
 	// Each write's outcome goes to the draft declared below; it runs only after both exist.
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
@@ -210,7 +215,8 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 			case "dependencies":
 				return <DependencyPanel dependencies={dependencies} />
 			case "environment":
-				return <EnvironmentPanel draft={environmentDraft} mutations={environmentMutations} hub={hubFolder} restartRequired={restartRequired} onRestart={backend.restartApp} />
+				return <EnvironmentPanel draft={environmentDraft} mutations={environmentMutations} hub={hubFolder} restartRequired={restartRequired} onRestart={backend.restartApp}
+					running={busyProjects.length} onCancelRuns={() => { for (const slug of busyProjects) void projectMutations.cancel(slug) }} />
 		}
 	}
 
