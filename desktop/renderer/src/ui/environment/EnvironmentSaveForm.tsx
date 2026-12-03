@@ -2,21 +2,18 @@
 // and the encryption password is entered in the password dialog instead of inline fields.
 // Save, the restart controls the panel passes in, and Reset share one row; Reset acts
 // on its click and reports in a toast, so the buttons never move.
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
+import { useState, type ReactNode, type SubmitEvent } from "react"
 import { HudButton } from "../hud/HudButton"
 import { PasswordDialog } from "../hud/PasswordDialog"
 
 type EnvironmentSaveFormProps = {
 	editable: boolean
-	runsActive: boolean
-	running: number
 	dirty: boolean
 	pending: boolean
 	needsPassword: boolean
 	confirmPassword: boolean
 	canReset: boolean
 	onValidate: () => boolean
-	onCancelRuns: () => void
 	/** Saves and reports the outcome itself; the form only waits for it. */
 	onSave: (password: string) => Promise<unknown>
 	onReset: () => Promise<boolean>
@@ -24,34 +21,19 @@ type EnvironmentSaveFormProps = {
 }
 
 export function EnvironmentSaveForm({
-	editable, runsActive, running, dirty, pending, needsPassword, confirmPassword, canReset, onValidate, onCancelRuns, onSave, onReset, children,
+	editable, dirty, pending, needsPassword, confirmPassword, canReset, onValidate, onSave, onReset, children,
 }: EnvironmentSaveFormProps) {
 	const [asking, setAsking] = useState(false)
 	const [resetting, setResetting] = useState(false)
-	const [cancelStep, setCancelStep] = useState<"confirming" | "stopping" | null>(null)
 	const label = needsPassword ? "Encrypt and save" : "Save"
-	const canSave = dirty && (editable || runsActive)
-	const runsStopped = cancelStep === "stopping" && editable
+	const canSave = editable && dirty
 
-	const saveOrAskPassword = () => {
-		if (needsPassword) setAsking(true)
-		else void onSave("")
-	}
 	const submit = (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		if (!canSave || !onValidate()) return
-		if (runsActive) setCancelStep("confirming")
-		else saveOrAskPassword()
+		if (needsPassword) setAsking(true)
+		else void onSave("")
 	}
-	const cancelRunsThenSave = () => {
-		setCancelStep("stopping")
-		onCancelRuns()
-	}
-	useEffect(() => {
-		if (!runsStopped) return
-		setCancelStep(null)
-		saveOrAskPassword()
-	}, [runsStopped])
 	// The dialog closes whether or not the save succeeds: a failure's reason shows as a toast,
 	// which an open modal dialog would hide, and the edits stay for another try.
 	const save = async (password: string) => {
@@ -77,16 +59,9 @@ export function EnvironmentSaveForm({
 				className="agent-hud__environment-save flex shrink-0 flex-col gap-3 pt-4"
 				onSubmit={submit}>
 				<div className="flex flex-wrap items-center gap-3">
-					{cancelStep === null ? (
-						<HudButton type="submit" variant="success" pending={pending} disabled={!canSave}>
-							{pending ? "Saving…" : label}
-						</HudButton>
-					) : <>
-						<HudButton variant="danger-confirm" pending={cancelStep === "stopping"} onClick={cancelRunsThenSave}>
-							{cancelStep === "stopping" ? "Cancelling…" : `Cancel ${running} running project${running === 1 ? "" : "s"} and save`}
-						</HudButton>
-						<HudButton variant="warning" onClick={() => setCancelStep(null)}>Keep running</HudButton>
-					</>}
+					<HudButton type="submit" variant="success" pending={pending} disabled={!canSave}>
+						{pending ? "Saving…" : label}
+					</HudButton>
 					{children}
 					<HudButton variant="danger" pending={resetting} disabled={!canReset} onClick={() => void reset()}>Reset environment</HudButton>
 				</div>
