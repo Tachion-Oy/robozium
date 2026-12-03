@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.6.19 - 2026-12-03
+
+- A variable or secret saved in **Environment** is in use at once. The app no
+  longer locks until **Restart app** after a save, and the password is not
+  asked again: a save unlocks the secrets with the password it was given. The
+  next tool call reads the new value.
+- Variables can be saved while runs are active. The hub folder, the key file,
+  tool and skill imports and **Reset environment** still wait for runs to stop
+  and apply after **Restart app**; a toast names them while runs are active.
+- Dependencies are checked again after every save, so a saved key shows as
+  available without **Check Now**.
+- RoboZ 0.25.0. A model key changed in **Environment** is used by the next
+  request; before, the first key stayed until a restart.
+- Imported tools must be written for RoboZ 0.25, whose `HttpServiceDependency`
+  takes `api_key=EnvironmentVariable(...)`. A Robozify folder imported before
+  this release is listed as broken and none of its skills are offered. Remove
+  it in **Environment**, import the current Robozify, and restart.
+
 ## 0.6.18 - 2026-12-02
 
 - The Environment panel labels a suggested setting with the folder its example
