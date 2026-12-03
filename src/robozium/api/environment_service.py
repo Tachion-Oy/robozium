@@ -89,7 +89,6 @@ class EnvironmentService:
         entries = self._masked_entries(values, overrides)
         suggestions, imported, errors = self._read_examples()
         pending = self._hub.pending_settings
-        # Only a setting that an example file lists can be offered by a tool.
         for suggestion in suggestions:
             if suggestion.name in pending:
                 suggestion.value, suggestion.from_tool = pending[suggestion.name], True
@@ -129,7 +128,6 @@ class EnvironmentService:
             if len(output) > env.MAX_ENV_BYTES:
                 raise ValueError("Environment file is too large")
             self._replace_settings(original, output)
-            # The user saved or dropped them; left pending, they would show as unsaved again.
             self._hub.pending_settings.clear()
             if not self._credentials.setup_required:
                 self._credentials.restart_required = True

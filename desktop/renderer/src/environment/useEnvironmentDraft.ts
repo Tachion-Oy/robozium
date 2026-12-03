@@ -155,7 +155,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	})
 	const assigned = new Map(changedEntries.map(entry => [entry.name, entry]))
 	for (const suggestion of view?.suggestions ?? []) {
-		// A value a tool handed over, such as a renewed login token, replaces the saved one.
 		if (suggestion.value !== "" && (suggestion.from_tool || !assigned.has(suggestion.name))
 			&& !hiddenSuggestions.has(suggestion.name) && !view?.overrides.includes(suggestion.name)) {
 			assigned.set(suggestion.name, newEntry(suggestion.name, suggestion.value, suggestion.secret))

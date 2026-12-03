@@ -141,7 +141,6 @@ class Hub:
             tuple(value for values in self.local_packages.capabilities.values() for value in values)
             if additional_capabilities is None else tuple(additional_capabilities)
         )
-        # Values tools hand to Environment, by setting name; kept in memory until the user saves.
         self.pending_settings: dict[str, str] = {}
 
     def project(self, name: str) -> Project:
