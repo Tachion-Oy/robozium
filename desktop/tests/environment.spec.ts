@@ -69,6 +69,19 @@ test("while runs are active a variable is still saved, and the key file, imports
 	}])
 })
 
+test("a save while a restart is already pending says the restart is still needed", async ({ desktop: { page }, backend }) => {
+	credentials(backend).restart = true
+	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ entries: [entry("A", "1")] })))
+	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
+	// A pending restart keeps the HUD on Environment, so the overview never shows.
+	await backend.open({ awaitOverview: false })
+	await expect(panel(page)).toBeVisible()
+	await panel(page).getByRole("button", { name: "Delete A" }).click()
+	await panel(page).getByRole("button", { name: "Confirm deleting A" }).click()
+	await saveForm(page).getByRole("button", { name: "Save" }).click()
+	await expect(page.getByRole("status").filter({ hasText: "Settings saved" })).toContainText("Restart the app to apply all your changes.")
+})
+
 test("returning after the work stopped shows no Runs are active toast from the earlier reading", async ({ desktop: { page }, backend }) => {
 	let idle = false
 	let pending: ServerResponse | undefined

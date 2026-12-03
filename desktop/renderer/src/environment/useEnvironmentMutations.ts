@@ -117,7 +117,8 @@ export function useEnvironmentMutations(
 		}
 		showNotificationToast({
 			tone: "success", title: "Settings saved",
-			message: "Your changes are in use.",
+			// A pending restart comes from an import, a key file or a reset; those are not in use yet.
+			message: restartRequired ? "Restart the app to apply all your changes." : "Your changes are in use.",
 		})
 		return true
 	}, failure("Could not save settings", "Could not save settings"))
