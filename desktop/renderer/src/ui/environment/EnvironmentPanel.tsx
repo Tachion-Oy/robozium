@@ -111,7 +111,7 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 				</div>
 				<EnvironmentSaveForm
 					editable={editable}
-					paused={draft.editingPaused}
+					runsActive={draft.editingPaused}
 					running={running}
 					onCancelRuns={onCancelRuns}
 					dirty={draft.dirty}
