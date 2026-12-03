@@ -141,13 +141,11 @@ class Hub:
             tuple(value for values in self.local_packages.capabilities.values() for value in values)
             if additional_capabilities is None else tuple(additional_capabilities)
         )
-        self.offered_settings: dict[str, str] = {}
-        self.offer_counts: dict[str, int] = {}
+        self.offered_settings: list[tuple[str, str]] = []
 
     def offer_setting(self, name: str, value: str) -> None:
         """Hold a setting a tool obtained until the user saves it in Environment."""
-        self.offered_settings[name] = value
-        self.offer_counts[name] = self.offer_counts.get(name, 0) + 1
+        self.offered_settings.append((name, value))
 
     def project(self, name: str) -> Project:
         """Derive a shared project without creating directories."""
