@@ -346,7 +346,7 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	]
 	backend.handlers.set("GET /projects", response => json(response, listing))
 	backend.handlers.set("GET /credentials/environment", response => json(response, {
-		revision: "r1", entries: [], overrides: [], requires_password: false, editable: true, offered: {}, suggestions: [], example_errors: [], imports: [],
+		revision: "r1", entries: [], overrides: [], requires_password: false, editable: true, suggestions: [], example_errors: [], imports: [],
 	}))
 	const first = prepareRun(backend, "run-first", "first-project")
 	const second = prepareRun(backend, "run-second", "second-project")

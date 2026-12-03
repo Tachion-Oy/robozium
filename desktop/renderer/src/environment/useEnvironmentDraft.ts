@@ -28,7 +28,7 @@ function sameEnvironmentEntries(left: EnvironmentEntry[], right: EnvironmentEntr
 	return left.every(entry => {
 		const other = previous.get(entry.name)
 		previous.delete(entry.name)
-		return other !== undefined && entry.value === other.value && entry.secret === other.secret && entry.configured === other.configured
+		return other !== undefined && entry.value === other.value && entry.secret === other.secret
 	})
 }
 
@@ -55,7 +55,7 @@ function entryError({ entry, original, originalName }: Editor, entries: Environm
 export interface EnvironmentDraft {
 	view: EnvironmentView | null
 	editable: boolean
-	canEdit: boolean
+	/** A current reading says runs or background work block editing; the panel shows the Editing paused toast. */
 	editingPaused: boolean
 	loadFailed: boolean
 	/** Why the last read failed; the panel shows it in a toast with Retry. */
@@ -99,7 +99,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	const [viewIsStale, setViewIsStale] = useState(false)
 	const dirtyRef = useRef(false)
 	const editingRef = useRef(false)
-	const seenOffered = useRef(new Map<string, number>())
 	// The write checks read refs, so the first render's functions stay current.
 	const writesRef = useRef(writes)
 
@@ -117,13 +116,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 				const preserve = dirtyRef.current || editingRef.current
 				setView(previous => preserve && previous ? { ...next, entries: previous.entries, revision: previous.revision } : next)
 				if (!preserve) setChangedEntries(next.entries)
-				const arrived = Object.keys(next.offered).filter(name => seenOffered.current.get(name) !== next.offered[name])
-				seenOffered.current = new Map(Object.entries(next.offered))
-				if (arrived.length > 0) {
-					const rows = arrived.map(name => ({ name, value: null, secret: true, configured: false, overridden: next.overrides.includes(name) }))
-					setChangedEntries(previous => [...new Map([...previous, ...rows].map(entry => [entry.name, entry])).values()])
-					dirtyRef.current = true
-				}
 				setViewIsStale(false)
 				setLoadError(null)
 				const message = next.example_errors.join("\n")
@@ -155,7 +147,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	}, [client])
 
 	const editable = Boolean(view?.editable && !writes.pending && !loadFailed)
-	const canEdit = Boolean(view && !writes.pending && !loadFailed)
 	const editingPaused = view !== null && !viewIsStale && !view.editable
 	const canReset = !writes.pending && (view?.editable ?? loadFailed)
 	const newEntry = (name = "", value = "", secret = false): EnvironmentEntry => ({
@@ -190,7 +181,7 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	for (const entry of entries) variables.set(entry.name, { entry, assigned: true, sources: sources(entry.name) })
 
 	const change = (next: EnvironmentEntry[]) => {
-		if (!canEdit) return
+		if (!editable) return
 		dirtyRef.current = !sameEnvironmentEntries(next, view?.entries ?? [])
 		setChangedEntries(next)
 	}
@@ -198,11 +189,11 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 		setEditor(null)
 	}
 	const openEditor = (entry = newEntry()) => {
-		if (!canEdit) return
+		if (!editable) return
 		setEditor({ originalName: assigned.has(entry.name) ? entry.name : null, original: entry, entry })
 	}
 	const updateEditor = (entry: EnvironmentEntry) => {
-		if (!editor || !canEdit) return
+		if (!editor || !editable) return
 		setEditor({
 			...editor,
 			entry: { ...entry, overridden: view?.overrides.includes(entry.name) ?? false },
@@ -217,13 +208,13 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 		setHiddenSuggestions(previous => new Set([...previous].filter(name => !names.has(name))))
 	}
 	const applyEditor = () => {
-		if (!editor || !canEdit || !validateEditor()) return
+		if (!editor || !editable || !validateEditor()) return
 		change(replaceEntry(entries, editor))
 		revealSuggestions(new Set([editor.entry.name]))
 		closeEditor()
 	}
 	const removeVariable = (name: string) => {
-		if (!canEdit) return
+		if (!editable) return
 		if (assigned.has(name)) change(entries.filter(entry => entry.name !== name))
 		setHiddenSuggestions(previous => new Set(previous).add(name))
 		if (editor?.original.name === name) closeEditor()
@@ -240,7 +231,7 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	}
 
 	return {
-		view, editable, canEdit, editingPaused, loadFailed, loadError, canReset,
+		view, editable, editingPaused, loadFailed, loadError, canReset,
 		editor, currentEntries, dirty, needsPassword,
 		variables: [...variables.values()],
 		openEditor, closeEditor, updateEditor, applyEditor, removeVariable,

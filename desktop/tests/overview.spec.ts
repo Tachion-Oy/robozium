@@ -59,7 +59,7 @@ test("the overview shows backend statuses and polls every three seconds only whi
 	await page.clock.fastForward(3000)
 	await expect.poll(() => listings(backend)).toBe(before + 2)
 	await expect(row(page, "dormant-project")).toBeVisible()
-	await view(page, "Dependencies")
+	await view(page, "Environment")
 	const hidden = listings(backend)
 	await page.clock.fastForward(10_000)
 	expect(listings(backend)).toBe(hidden)

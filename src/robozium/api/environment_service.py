@@ -3,7 +3,6 @@
 import os
 import re
 import shutil
-from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from hashlib import sha256
 from io import StringIO
@@ -93,7 +92,6 @@ class EnvironmentService:
             revision=sha256(text.encode("utf-8")).hexdigest(),
             editable=self._editable(),
             entries=entries,
-            offered=Counter(name for name, _ in self._hub.offered_settings),
             overrides=sorted(overrides),
             requires_password=any(entry.secret for entry in entries),
             suggestions=suggestions,
@@ -116,9 +114,7 @@ class EnvironmentService:
                 )
             stored = self._parse_values(original)
             previous = decrypt_env_values(stored, password=edit.password)
-            values = self._validated_values(
-                edit.entries, stored, previous, dict(self._hub.offered_settings)
-            )
+            values = self._validated_values(edit.entries, stored, previous)
             encrypted = encrypt_env_values(
                 values,
                 secret_names={entry.name for entry in edit.entries if entry.secret},
@@ -128,7 +124,6 @@ class EnvironmentService:
             if len(output) > env.MAX_ENV_BYTES:
                 raise ValueError("Environment file is too large")
             self._replace_settings(original, output)
-            self._hub.offered_settings.clear()
             if not self._credentials.setup_required:
                 self._credentials.restart_required = True
                 return False
@@ -340,7 +335,6 @@ class EnvironmentService:
         entries: Sequence[EnvironmentEntry],
         stored: Mapping[str, str | None],
         previous: Mapping[str, str | None],
-        offered: Mapping[str, str],
     ) -> dict[str, str | None]:
         """Resolve omitted values and reject edits that violate environment policy."""
         values: dict[str, str | None] = {}
@@ -354,11 +348,11 @@ class EnvironmentService:
             if (
                 entry.value is None
                 and not entry.secret
-                and (entry.name + ENCRYPTED_SUFFIX in stored or entry.name in offered)
+                and entry.name + ENCRYPTED_SUFFIX in stored
             ):
                 raise ValueError("Enter a replacement value to make a secret public")
-            held = offered.get(entry.name, previous.get(entry.name))
-            values[entry.name] = entry.value if entry.value is not None else held
+            value = entry.value if entry.value is not None else previous.get(entry.name)
+            values[entry.name] = value
         return values
 
     def _replace_settings(self, original: str, output: bytes) -> None:
