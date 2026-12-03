@@ -394,7 +394,7 @@ def test_retained_secret_requires_explicit_replacement_to_become_public(
 def test_queued_run_blocks_the_key_file_import_and_reset_but_not_a_save(client):
     client.post("/projects", json={"name": "busy"})
     client.post("/run/create", json={"project": "busy"})
-    assert client.get(URL).json()["editable"] is False
+    assert client.get(URL).json()["idle"] is False
     assert save(client, [{"name": "SETTING", "value": "during-run"}]).status_code == 200
     assert os.environ["SETTING"] == "during-run"
     assert replace_file(client, key_file({"TOKEN": "synthetic"})).status_code == 409

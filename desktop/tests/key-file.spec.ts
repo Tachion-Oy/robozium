@@ -4,7 +4,7 @@ import type { Backend } from "./selection-fixture"
 import { toast } from "./native"
 
 const environment = (overrides: Record<string, unknown> = {}) => ({
-	revision: "r1", entries: [] as unknown[], overrides: [], requires_password: false, editable: true,
+	revision: "r1", entries: [] as unknown[], overrides: [], requires_password: false, idle: true,
 	suggestions: [], example_errors: [], imports: [], ...overrides,
 })
 const saved = { name: "OPENROUTER_API_KEY", value: null, secret: true, configured: true, overridden: false }

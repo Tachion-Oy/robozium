@@ -86,7 +86,7 @@ function previewHandlers(): Map<string, Handler> {
 		// As the mock backend: an empty monitor and environment, so their views load.
 		["GET /admin/dependencies", response => json(response, [])],
 		["GET /credentials/environment", response => json(response, {
-			revision: "r1", entries: [], overrides: [], requires_password: false, editable: true,
+			revision: "r1", entries: [], overrides: [], requires_password: false, idle: true,
 			suggestions: [], example_errors: [], imports: [],
 		})],
 		["POST /run/create", response => {

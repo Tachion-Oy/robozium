@@ -150,9 +150,9 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	}, [client])
 
 	const editable = Boolean(view && !writes.pending && !loadFailed)
-	const idle = Boolean(editable && view?.editable)
-	const runsActive = view !== null && !viewIsStale && !view.editable
-	const canReset = !writes.pending && (view?.editable ?? loadFailed)
+	const idle = Boolean(editable && view?.idle)
+	const runsActive = view !== null && !viewIsStale && !view.idle
+	const canReset = !writes.pending && (view?.idle ?? loadFailed)
 	const newEntry = (name = "", value = "", secret = false): EnvironmentEntry => ({
 		name, value, secret, configured: false,
 		overridden: view?.overrides.includes(name) ?? false,
