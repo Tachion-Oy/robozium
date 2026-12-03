@@ -595,7 +595,7 @@ test("a setting saved in Environment is stored by the backend and shown after re
 	await closeWindow(app)
 })
 
-test("a secret saved in Environment applies after Restart app and a reset removes it", async ({ runtime }) => {
+test("a secret saved in Environment is in use at once, is asked for after Restart app, and a reset removes it", async ({ runtime }) => {
 	const marker = path.join(runtime.directory, "relaunched")
 	/** Playwright cannot follow a relaunched process; record the request, wait for a clean exit, then start again. */
 	const restartApp = async (app: ElectronApplication, page: Page) => {
@@ -625,18 +625,24 @@ test("a secret saved in Environment applies after Restart app and a reset remove
 		await prompt.getByLabel("Encryption password").fill("restart-test-password")
 		await prompt.getByLabel("Confirm password").fill("restart-test-password")
 		await prompt.getByRole("button", { name: "Encrypt and save" }).click()
-		await expect(toast(page, "Restart required")).toContainText("Restart to apply")
+		await expect(page.getByRole("status").filter({ hasText: "Settings saved" })).toContainText("Your changes are in use.")
+		await expect(toast(page, "Restart required")).toHaveCount(0)
 	})
-	await test.step("Restart app, then unlock and launch", async () => {
+	await test.step("A run starts at once: no restart and no password", async () => {
+		await chooseView(page, "Runs Overview")
+		await createAndLaunch(page, "Saved secrets")
+		await expect(page.getByRole("status", { name: "Run status" })).toContainText("saved-secrets")
+		await expect(unlock(page)).toHaveCount(0)
+		await chooseView(page, "Runs Overview")
+		await page.locator(".agent-hud__project-row", { hasText: "saved-secrets" }).getByRole("button", { name: "Cancel", exact: true }).click()
+		await expect(page.locator(".agent-hud__project-row", { hasText: "saved-secrets" })).toContainText("DORMANT", { timeout: 30_000 })
+	})
+	await test.step("Restart app, then the password opens the saved secret", async () => {
+		await chooseView(page, "Environment")
 		;({ app, page } = await restartApp(app, page))
 		await unlock(page).getByLabel("Password").fill("restart-test-password")
 		await unlock(page).getByLabel("Password").press("Enter")
 		await expect(unlock(page)).toHaveCount(0)
-		await createAndLaunch(page, "Restarted secrets")
-		await expect(page.getByRole("status", { name: "Run status" })).toContainText("restarted-secrets")
-		await chooseView(page, "Runs Overview")
-		await page.locator(".agent-hud__project-row", { hasText: "restarted-secrets" }).getByRole("button", { name: "Cancel", exact: true }).click()
-		await expect(page.locator(".agent-hud__project-row", { hasText: "restarted-secrets" })).toContainText("DORMANT", { timeout: 30_000 })
 	})
 	await test.step("Reset the environment and restart without secrets", async () => {
 		await chooseView(page, "Environment")

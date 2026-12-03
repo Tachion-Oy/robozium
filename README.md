@@ -129,9 +129,9 @@ stay in the hub folder. `sudo apt remove robozium-desktop` keeps both.
 
 ### Optional encrypted credentials
 
-In the HUD's **Environment** panel, save API keys as secrets in `.env.encrypt`,
-then restart and unlock them through **Secrets**. Manual `.env` values override
-saved values. Secret values stay masked, and saving secrets requires an
+In the HUD's **Environment** panel, save API keys as secrets in `.env.encrypt`.
+They are in use at once; after a restart, unlock them through **Secrets**.
+Manual `.env` values override saved values. Secret values stay masked, and saving secrets requires an
 encryption password.
 
 If you forget the password, stop all runs, open **Environment** and choose

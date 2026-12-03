@@ -379,13 +379,40 @@ def test_first_setup_key_file_loads_keys_without_restart(tmp_path, monkeypatch):
     assert client.post("/run/create", json={"project": "demo"}).status_code != 423
 
 
-def test_later_saves_apply_after_restart(tmp_path, monkeypatch):
+def test_a_later_save_is_in_use_without_a_restart(tmp_path, monkeypatch):
     write_config(tmp_path)
     monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(tmp_path / ".env.encrypt"))
     client = TestClient(create_app(deployment=load_hub(start=tmp_path)))
 
     assert save_groq_key(client).status_code == 200
-    assert "TEST_GROQ_API_KEY" not in os.environ
+    assert os.environ["TEST_GROQ_API_KEY"] == "groq-synthetic"
+    assert client.get("/credentials").json() == {
+        "available": True,
+        "locked": False,
+        "removable": True,
+        "setup_required": False,
+        "restart_required": False,
+    }
+    assert client.post("/run/create", json={"project": "demo"}).status_code != 423
+
+
+def test_a_save_checks_dependencies_again_with_the_saved_key(tmp_path, monkeypatch):
+    write_config(tmp_path)
+    monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(tmp_path / ".env.encrypt"))
+    monkeypatch.setenv("ROBOZIUM_MODE", "mock")
+    seen = []
+
+    async def recording_run_once(self):
+        seen.append(os.environ.get("TEST_GROQ_API_KEY"))
+
+    monkeypatch.setattr(DependencyHealthMonitor, "run_once", recording_run_once)
+    with TestClient(create_app(deployment=load_hub(start=tmp_path))) as client:
+        assert save_groq_key(client).status_code == 200
+        deadline = time.monotonic() + 2
+        while client.app.state.dependency_refreshes:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+    assert seen[-1] == "groq-synthetic"
 
 
 def test_desktop_environment_files_load_as_written_below_container_values(tmp_path, monkeypatch):

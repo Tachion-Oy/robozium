@@ -497,8 +497,9 @@ keeping the rows, and Checking while a check runs. Long identifiers, metadata an
 both themes at 1260×780 and at 640×420 with 125% zoom; captures are attached.
 
 `desktop/tests/environment.spec.ts` covers a failed load with Retry and masked
-secrets, editing disabled while work is active with no paused toast from an
-earlier reading on return, validation of a new secret, the
+secrets, a variable saved while runs are active with the key file, imports and
+Reset disabled, no Runs are active toast from an earlier reading on return,
+validation of a new secret, the
 encryption password and its confirmation with the exact save body, a refused
 save keeping edits that polling does not overwrite, edits surviving a screen
 change and Escape closing the editor, the two-step reset, and both themes at
@@ -509,9 +510,10 @@ relative path, the same for a dropped folder whose hidden entries are never read
 a browsed or dropped folder without a catalog refused before upload, a refused import,
 and Restart app confirming unsaved edits in the HUD; `backend-ipc.spec.ts`
 denies `restartApp` to untrusted windows and documents. A lifecycle scenario
-saves a secret with a test password, uses Restart app (recording
-`app.relaunch` and waiting for a clean exit, then starting again), unlocks it,
-launches, then resets the environment and restarts without secrets.
+saves a secret with a test password, launches a run at once with no restart
+and no password prompt, uses Restart app (recording `app.relaunch` and waiting
+for a clean exit, then starting again), unlocks it, then resets the environment
+and restarts without secrets.
 
 `tests/unit/test_desktop_access.py` checks accepted/rejected origins and Hosts,
 explicit preflight policy, native requests, Fetch Metadata, no policy without

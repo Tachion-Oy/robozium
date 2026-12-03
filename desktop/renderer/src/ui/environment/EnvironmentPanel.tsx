@@ -27,7 +27,7 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 	restartRequired: boolean
 	onRestart: () => Promise<void>
 }) {
-	const { view, editor, editable, loadFailed, loadError } = draft
+	const { view, editor, editable, idle, loadFailed, loadError } = draft
 	// A read that finishes quickly shows no loading toast at all.
 	const loading = !view && !loadFailed
 	const [slowLoad, setSlowLoad] = useState(false)
@@ -54,20 +54,20 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 			<HudBusy window busy={importing !== undefined} label={importing ? `Importing ${importing}…` : "Importing…"} className="flex min-h-0 flex-1 flex-col gap-4">
 				{loading && slowLoad && <Toast tone="info" title="Environment" message="Loading settings…" />}
 				{loadError !== null && <Toast tone="error" title="Could not load settings" message={loadError} actions={[{ label: "Retry", onClick: draft.retry }]} />}
-				{draft.editingPaused && <Toast tone="info" title="Editing paused" message="Cancel all runs and background work before editing." />}
+				{draft.runsActive && <Toast tone="info" title="Runs are active" message="Cancel all runs and background work to change the hub folder, key file, tools and skills, or to reset." />}
 				<h2 className="text-center">Environment</h2>
 				<div className="agent-hud__table-scroll min-h-0 flex-1 overflow-auto px-3 [scrollbar-gutter:stable]">
 					<div className="agent-hud__sections pb-4">
 						<section aria-label="Hub folder" className="agent-hud__panel agent-hud__section">
 							<h3 className="agent-hud__section-heading"><HudBadge>Hub folder</HudBadge></h3>
 							{/* Opening stays available during runs; changing the folder waits for them. */}
-							<EnvironmentHubFolder hub={hub} disabled={!editable || editor !== null} />
+							<EnvironmentHubFolder hub={hub} disabled={!idle || editor !== null} />
 						</section>
 						<fieldset disabled={!editable} className="agent-hud__sections">
 							<section aria-label="Key file" className="agent-hud__panel agent-hud__section">
 								<h3 className="agent-hud__section-heading"><HudBadge>Key file</HudBadge></h3>
 								<EnvironmentKeyFileImport
-									disabled={!editable || editor !== null}
+									disabled={!idle || editor !== null}
 									replacing={(view?.entries.length ?? 0) > 0}
 									onReplace={async (file, password) => view ? mutations.replaceFile(file, password, view.revision) : "Settings cannot be changed right now."}
 								/>
@@ -75,13 +75,13 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 							<section aria-label="Tools and skills" className="agent-hud__panel agent-hud__section">
 								<h3 className="agent-hud__section-heading"><HudBadge>Tools and skills</HudBadge></h3>
 								<EnvironmentFolderImport
-									disabled={!editable || editor !== null}
+									disabled={!idle || editor !== null}
 									onImport={mutations.importPackage}
 									onBusy={setImporting}
 								/>
 								<EnvironmentImportList
 									imported={view?.imports ?? []}
-									disabled={!editable || editor !== null}
+									disabled={!idle || editor !== null}
 									onRemove={mutations.removeImport}
 								/>
 							</section>

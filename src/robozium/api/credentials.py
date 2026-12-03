@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -41,10 +42,7 @@ class LoadedCredentials:
         # Raised by every clear, so an unlock that a clear overtook loads nothing.
         self.generation = 0
         self.keys: dict[str, bytes] = {}
-        self.encrypted = {
-            name: value for name, value in os.environ.items()
-            if name.endswith(ENCRYPTED_SUFFIX) and value.startswith(ENCRYPTED_NAMESPACE)
-        }
+        self.encrypted = _held_ciphertext()
 
     def clear(self) -> None:
         """Remove values unlocked by this process unless something replaced them."""
@@ -78,6 +76,29 @@ class LoadedCredentials:
             )
             return True
 
+    def replace(self, old: Mapping[str, str | None], new: Mapping[str, str | None]) -> None:
+        """Give this process the saved settings as they are now, without a restart.
+
+        ``old`` and ``new`` are the settings before and after a save: the file's
+        assignments together with every secret decrypted. A name keeps a value
+        that differs from the old one, because the container or the manual .env
+        set it. Secrets end up unlocked and tracked for clear(), as after an unlock.
+        """
+        with self.lock:
+            for name in old.keys() | new.keys():
+                held = os.environ.get(name)
+                if held is not None and held != old.get(name):
+                    continue
+                self.keys.pop(name, None)
+                value = new.get(name)
+                if value is None:
+                    os.environ.pop(name, None)
+                    continue
+                os.environ[name] = value
+                if name + ENCRYPTED_SUFFIX in new:
+                    self.keys[name] = _fingerprint(value)
+            self.encrypted = _held_ciphertext()
+
     def reset(self) -> None:
         """Delete saved settings and forget loaded credentials without a password."""
         with self.lock:
@@ -87,6 +108,14 @@ class LoadedCredentials:
                 if os.environ.get(name) == value:
                     os.environ.pop(name, None)
             self.encrypted.clear()
+
+
+def _held_ciphertext() -> dict[str, str]:
+    """The encrypted assignments this process holds, from the settings file or the container."""
+    return {
+        name: value for name, value in os.environ.items()
+        if name.endswith(ENCRYPTED_SUFFIX) and value.startswith(ENCRYPTED_NAMESPACE)
+    }
 
 
 def _fingerprint(value: str) -> bytes:

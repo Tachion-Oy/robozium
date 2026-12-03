@@ -68,9 +68,8 @@ def get_environment(request: Request) -> EnvironmentView:
 @router.post("", response_model=EnvironmentSaveResult)
 async def save_environment(body: EnvironmentEdit, request: Request) -> EnvironmentSaveResult:
     with _environment(request) as environment:
-        loaded = await asyncio.to_thread(environment.save, body)
-    if loaded:
-        refresh_dependencies(request)
+        await asyncio.to_thread(environment.save, body)
+    refresh_dependencies(request)
     return EnvironmentSaveResult()
 
 
