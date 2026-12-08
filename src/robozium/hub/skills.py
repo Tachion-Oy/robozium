@@ -293,6 +293,40 @@ reader, text formats such as TXT, JSON, CSV, or Markdown with `cat`. Formats
 you cannot read, such as spreadsheets, presentations, or archives, can still be
 copied. When the user wants an attachment kept, copy it into the project.
 
+### Laying out images
+
+An image sits in a line of text like a word, so what you write around it
+decides where things land. Choose the layout on purpose:
+
+- A caption or link under an image: `<br>` straight after the image, then the
+  caption. Separate one captioned image from the next with a blank line.
+- Images side by side: one image per line with no blank line between them.
+  They form a row and wrap onto further rows in a narrow panel.
+- Images side by side with a caption under each: a table with an empty heading
+  row and one image, `<br>` and caption per cell.
+- Text beside an image: a table with an empty heading row, the image in one
+  cell and the text in the next.
+
+```md
+![Alley at night](https://example.com/alley.jpg)<br>[After-work izakaya (170K views)](https://example.com/watch-1)
+
+![Alley at night](https://example.com/alley.jpg)
+![Bar counter](projects/example/images/bar.png)
+
+| | |
+| --- | --- |
+| ![Alley at night](https://example.com/alley.jpg)<br>[After-work izakaya](https://example.com/watch-1) | ![Bar counter](projects/example/images/bar.png)<br>Hidden local bars |
+
+| | |
+| --- | --- |
+| ![Alley at night](https://example.com/alley.jpg) | The old harbour is a ten-minute walk from the station. Its warehouses now hold small bars and galleries. |
+```
+
+Images in table cells shrink to share the panel's width. Never leave a link or
+a caption on the line after an image without `<br>`: it lands beside the image
+at mid-height. Text on the line before an image, with no blank line between,
+shares the image's line in the same way.
+
 ## HUD message formatting (markdown + HTML)
 
 HUD messages are rendered with GitHub-Flavored Markdown, and raw HTML is also
@@ -322,6 +356,8 @@ Raw HTML using the elements above is fine (for example, a hand-written
 For safety, anything outside the allowed set is removed along with its
 content. In particular, do NOT rely on: `<script>`, `<style>`,
 `<iframe>`, embedded media, or inline event handlers / `style` attributes.
+`<div>`, `<span>`, `<figure>` and `<figcaption>` are outside the set too: an
+image or link wrapped in one disappears with it.
 Reference other media as file links instead.
 
 ## Answering questions
