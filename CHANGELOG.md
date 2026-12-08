@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.6.20 - 2026-12-08
+
+- The agent is told how to lay out images in a message: a caption or link
+  under an image, images side by side, images side by side with a caption
+  under each, and text beside an image. Before, it often put a link on the
+  line after an image, where it lands beside the image, level with its
+  middle. It also learns that an image wrapped in `<div>`, `<span>`,
+  `<figure>` or `<figcaption>` is not shown.
+- Desktop tests check how tables and images sit in an agent message: tables
+  wrap their cells, a table too wide for the panel scrolls on its own, and
+  the message panel never scrolls sideways.
+
 ## 0.6.19 - 2026-12-03
 
 - A variable or secret saved in **Environment** is in use at once. The app no
