@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.6.21 - 2026-12-09
+
+- RoboZ 0.26.0. Its tool for parallel subagents now also stops them, so an
+  agent can stop the subagents it started and carry on.
+- Imported tools must be written for RoboZ 0.26, whose `start_subagents` is
+  now `control_subagents`. A Robozify folder imported before this release is
+  listed as broken and none of its skills are offered. Remove it in
+  **Environment**, import the current Robozify, and restart.
+
 ## 0.6.20 - 2026-12-08
 
 - The agent is told how to lay out images in a message: a caption or link
