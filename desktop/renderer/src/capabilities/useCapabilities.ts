@@ -12,9 +12,9 @@ export interface CapabilitiesState {
 	retry: () => void
 }
 
+/** A project that changes while the selector is open is the same draft under a new name: its capabilities stay shown while they load again. */
 export function useCapabilities(client: DesktopApiClient, project: string | null, active: boolean): CapabilitiesState {
 	const [loaded, setLoaded] = useState<{
-		project: string | null
 		catalog: CapabilityView[]
 		initialSelection: CapabilitySelection
 	} | null>(null)
@@ -31,7 +31,7 @@ export function useCapabilities(client: DesktopApiClient, project: string | null
 				]))
 				if (controller.signal.aborted) return
 				setError(null)
-				setLoaded({ project, catalog, initialSelection: resolveCapabilitySelection(catalog, savedSelection) })
+				setLoaded({ catalog, initialSelection: resolveCapabilitySelection(catalog, savedSelection) })
 			} catch (error) {
 				if (!controller.signal.aborted) {
 					setError({ project, message: error instanceof Error ? error.message : "Could not load capabilities." })
@@ -41,13 +41,16 @@ export function useCapabilities(client: DesktopApiClient, project: string | null
 		void load()
 		return () => {
 			controller.abort()
-			setLoaded(null)
 			setError(null)
 		}
 	}, [client, active, attempt, project])
+	useEffect(() => {
+		if (!active) return
+		return () => setLoaded(null)
+	}, [client, active])
 	return {
-		catalog: loaded?.project === project ? loaded.catalog : null,
-		initialSelection: loaded?.project === project ? loaded.initialSelection : null,
+		catalog: loaded?.catalog ?? null,
+		initialSelection: loaded?.initialSelection ?? null,
 		error: error?.project === project ? error.message : null,
 		retry: () => {
 			setError(null)

@@ -313,7 +313,8 @@ test("Rename saves the new name on Enter or a second click, keeps the draft, and
 	backend.handlers.set("GET /projects", response => json(response, rows))
 	backend.handlers.set("GET /capabilities", response => json(response, catalog))
 	backend.handlers.set("GET /capabilities/existing-project", response => json(response, {}))
-	backend.handlers.set("GET /capabilities/new-name", response => json(response, {}))
+	let reload: ServerResponse | undefined
+	backend.handlers.set("GET /capabilities/new-name", response => { reload = response })
 	let refuse = true
 	backend.handlers.set("POST /projects/existing-project/rename", response => {
 		if (refuse) return json(response, { detail: "A project with this name already exists." }, 409)
@@ -352,6 +353,9 @@ test("Rename saves the new name on Enter or a second click, keeps the draft, and
 	await expect(selector(page).getByRole("heading", { name: "Project: new-name" })).toBeVisible()
 	await expect(field).toHaveValue("new-name")
 	await expect(field).not.toBeEditable()
+	await expect.poll(() => reload).toBeDefined()
+	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "true")
+	json(reload!, {})
 	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "true")
 	expect(writes(backend)).toEqual([
 		{ method: "POST", path: "/projects/existing-project/rename", body: { name: "New Name" } },
