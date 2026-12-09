@@ -90,18 +90,18 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 	return selected
 }
 
-/** The view menu's entries. A lock keeps the plain entries and disables the ones it closes. */
+/** The view menu's entries: always the same, so an open menu never moves; a closed one is disabled. */
 export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: HudLimits): HudScreenOption[] {
 	const locked = limits.setupRequired || limits.restartRequired
 	// During setup the menu only leads to Environment, and back from it.
 	const overviewClosed = limits.restartRequired || (limits.setupRequired && screen !== "environment")
-	const options: HudScreenOption[] = []
-	if (limits.runLive && !locked) options.push({ value: "run", label: "Current Runs" })
-	options.push({ value: "projects", label: "Runs Overview", disabled: overviewClosed })
-	options.push({ value: "dependencies", label: "Dependencies", disabled: locked })
-	options.push({ value: "environment", label: "Environment" })
-	if (launchOpen && !locked) options.push({ value: "launch", label: "Launch" })
-	return options
+	return [
+		{ value: "run", label: "Current Runs", disabled: !limits.runLive || locked },
+		{ value: "projects", label: "Runs Overview", disabled: overviewClosed },
+		{ value: "dependencies", label: "Dependencies", disabled: locked },
+		{ value: "environment", label: "Environment" },
+		{ value: "launch", label: "Launch", disabled: !launchOpen || locked },
+	]
 }
 
 /** The overview and Launch keep the same gap below the selectors, whatever the run state. */

@@ -207,6 +207,12 @@
   cursor: pointer;
 }
 
+/* Every entry keeps room for the selected dot, so a new selection never widens the menu. */
+.agent-hud__model-option:not([aria-selected="true"])::after {
+  content: "●" / "";
+  visibility: hidden;
+}
+
 .agent-hud__model-option:hover {
   outline: none;
   background: color-mix(in oklab, var(--selector-accent) clamp(0%, 18% * var(--tune-hover-fill, 1), 100%), transparent);

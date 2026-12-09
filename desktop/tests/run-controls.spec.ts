@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import type { ServerResponse } from "node:http"
 import { test, json, project, prepareRun, snapshot, start, view, replyBox, runStatus, expectOverview } from "./run-fixture"
 import type { Backend } from "./selection-fixture"
-import { setNativeViewport } from "./native"
+import { setNativeViewport, viewTrigger } from "./native"
 import { expectFooterGeometry } from "./footer-geometry"
 
 const interruptButton = (page: Page) => page.locator(".agent-hud__interrupt")
@@ -150,10 +150,20 @@ test("HUD Cancel and the row share one cancellation, then the cancelled run retu
 	await page.getByRole("button", { name: "Open existing-project", exact: true }).click()
 	await expect.poll(() => pending).toBeDefined()
 	json(pending!, { ok: true })
+	// The view menu stays open and in place while the run ends; Current Runs only dims.
+	await viewTrigger(page).click()
+	const menu = page.getByRole("listbox", { name: "HUD view" })
+	const options = menu.getByRole("option")
+	await options.nth(1).hover()
+	const boxes = async () => Promise.all([menu, ...await options.all()].map(element => element.boundingBox()))
+	const before = await boxes()
 	current = snapshot({ status: "cancelled" })
 	rows = [project("existing-project")]
 	await page.clock.fastForward(2001)
 	await expectOverview(page)
+	await expect(options.first()).toBeDisabled()
+	expect(await boxes()).toEqual(before)
+	await page.keyboard.press("Escape")
 	await expect(row(page, "existing-project")).toContainText("DORMANT")
 	expect(posts(backend, "/cancel")).toHaveLength(1)
 	prepareRun(backend, "run-two")
