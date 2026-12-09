@@ -9,9 +9,7 @@ import { StartupScreen } from "../startup/StartupScreen"
 import { StartupHubFolder } from "./StartupHubFolder"
 import "./backend-startup.css"
 
-/** Backend operations that the startup screen covers while they run. */
 export interface BackendOperations {
-	/** Stop the backend and start the app again. */
 	restartApp: () => Promise<void>
 }
 

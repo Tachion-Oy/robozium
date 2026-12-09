@@ -24,11 +24,9 @@ const NO_ATTACHMENTS: ReplyAttachmentsModel = {
 
 type OnboardingHudProps = {
 	layoutMode: LayoutMode
-	/** Leaving backwards from the first page returns to Runs Overview. */
 	onExit: () => void
 }
 
-/** Setup guide in the run view's shape: only the message arrows are enabled. */
 export function OnboardingHud({ layoutMode, onExit }: OnboardingHudProps) {
 	const [index, setIndex] = useState(0)
 	const last = ONBOARDING_PAGES.length - 1

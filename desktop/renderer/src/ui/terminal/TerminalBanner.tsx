@@ -1,37 +1,12 @@
-/**
- * Opening banner for a new agent run.
- *
- * Layout: a double-bordered info card whose title ("NEW PROCESS") sits on the top
- * border like a fieldset legend, but uses the same inverted role-badge shell
- * as the message gutter (amber fill, cutout label) — not a solid black
- * background break in the frame.
- *
- * Why the card frame is CSS (border) and not ASCII box-drawing chars:
- * VT323 does have box-drawing glyphs, but they don't share the same advance
- * width as its ASCII space, so a row made of `═`s ends up wider than a row
- * made of spaces + `║` -- the right edge drifts and the box skews. CSS
- * `border-style: double` renders the same visual language (two parallel
- * amber strokes) with guaranteed alignment.
- *
- * Color layers (all amber -- hue discipline is what sells the CRT illusion):
- *   - card border / arrow : dim amber, soft halo (structure, not content)
- *   - card title / values : hot white-tinted amber + strong halo (neon)
- *   - field labels        : mid amber, normal phosphor
- *   - card title          : same inverted “role badge” look as the gutter
- *                           (term-msg-badge + label), not a dark cutout
- */
-
 type BannerField = { label: string; value: string }
 
 type TerminalBannerProps = {
 	agentName: string
 	details: Record<string, string>
 	title?: string
-	/** When set, field values are progressively revealed up to this many characters. */
 	revealChars?: number
 }
 
-/** Returns the concatenated text used as a timing reference for typewriter animation. */
 export function bannerRevealText(
 	agentName: string,
 	details: Record<string, string>,

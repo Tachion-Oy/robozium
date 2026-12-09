@@ -17,13 +17,11 @@ import {
 
 type TerminalStreamProps = {
 	items: readonly StreamLogItem[]
-	/** Leads the bottom row, left of the pages. */
 	footerStart: ReactNode
 }
 
 const REVEAL_CHARS_PER_SECOND = 240
 
-/** Rows per log page. Only the shown page is mounted, so its glow is all a scroll repaints. */
 const LOG_PAGE_SIZE = 50
 
 type TerminalStreamRowProps = {
@@ -34,7 +32,6 @@ type TerminalStreamRowProps = {
 	onToggle: (index: number) => void
 }
 
-/** Settled rows do not need to re-render for every frame of the live row. */
 const TerminalStreamRow = memo(function TerminalStreamRow({
 	item,
 	index,

@@ -5,7 +5,6 @@ import { CapabilityView } from "../capabilities/capabilities-api"
 
 export interface EnvironmentEntry {
 	name: string
-	/** Null for a stored secret; saving null keeps its value. */
 	value: string | null
 	secret: boolean
 	configured: boolean
@@ -17,7 +16,6 @@ export interface EnvironmentImport {
 	capabilities: CapabilityView[]
 	variables: string[]
 	active: boolean
-	/** Why the folder did not load at startup; it stays skipped until removed. */
 	error: string | null
 }
 export interface EnvironmentView {
@@ -34,7 +32,6 @@ export interface EnvironmentImportResult { imported: EnvironmentImport; suggesti
 export interface EnvironmentEdit {
 	revision: string
 	entries: Pick<EnvironmentEntry, "name" | "value" | "secret">[]
-	/** Used only to encrypt this save; never kept by the app. */
 	password: string | null
 }
 
@@ -71,26 +68,18 @@ export async function getEnvironment(client: DesktopApiClient, signal: AbortSign
 	return parse(EnvironmentView, await client.request("/credentials/environment", { signal }))
 }
 
-/** Replaces every entry; a stale revision is refused with 409. */
 export async function saveEnvironment(client: DesktopApiClient, edit: EnvironmentEdit, signal: AbortSignal): Promise<void> {
 	parse(Saved, await client.request("/credentials/environment", { method: "POST", json: edit, signal }))
 }
 
-/** The backend may install a tool's dependencies first; it gives up after 180 seconds. */
 export const IMPORT_TIMEOUT_MS = 200_000
 
-/** Uploads a folder's catalog files, each under its path inside the folder. */
 export async function importEnvironment(client: DesktopApiClient, files: File[], signal: AbortSignal): Promise<EnvironmentImportResult> {
 	const form = new FormData()
 	for (const file of files) form.append("files", file, file.webkitRelativePath)
 	return parse(EnvironmentImportResult, await client.request("/credentials/environment/import", { method: "POST", form, signal }))
 }
 
-/**
- * Adopts a whole saved-settings file, such as an existing .env.encrypt; the
- * backend accepts it only if the password opens its secrets. `loaded` is true
- * when first-start setup loaded the keys at once; otherwise they apply after a restart.
- */
 export async function replaceEnvironmentFile(
 	client: DesktopApiClient, file: File, revision: string, password: string, signal: AbortSignal,
 ): Promise<{ loaded: boolean }> {
@@ -103,7 +92,6 @@ export async function replaceEnvironmentFile(
 	return { loaded }
 }
 
-/** Deletes an imported package's copy; its capabilities stay loaded until restart. */
 export async function removeEnvironmentImport(client: DesktopApiClient, name: string, signal: AbortSignal): Promise<void> {
 	await client.request(`/credentials/environment/imports/${encodeURIComponent(name)}`, { method: "DELETE", signal })
 }

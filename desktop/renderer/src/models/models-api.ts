@@ -2,7 +2,6 @@ import { z } from "zod"
 import { ApiError, type DesktopApiClient } from "../api/client"
 import { nonBlank, parsePayload } from "../api/payload"
 
-/** Prices are USD per 1M tokens. */
 export interface AvailableModel {
 	model_id: string
 	label: string
@@ -27,13 +26,11 @@ const ModelSelection: z.ZodType<ModelSelection> = z.object({
 	return ids.size === models.length && (!models.length || ids.has(selected_model_id))
 })
 
-/** With a run, the run's own model; without one, the default for new runs. */
 export async function getModelSelection(client: DesktopApiClient, runId: string | null, signal: AbortSignal): Promise<ModelSelection> {
 	const query = runId ? `?run_id=${encodeURIComponent(runId)}` : ""
 	return parsePayload(ModelSelection, await client.request(`/models${query}`, { signal }), MALFORMED)
 }
 
-/** With a run, switch that run's model for its next turn; without one, set the default for new runs. */
 export async function selectModel(client: DesktopApiClient, modelId: string, runId: string | null, signal: AbortSignal): Promise<ModelSelection> {
 	const value = await client.request("/models", { method: "POST", json: runId ? { model_id: modelId, run_id: runId } : { model_id: modelId }, signal })
 	const selected = parsePayload(ModelSelection, value, MALFORMED)

@@ -5,11 +5,8 @@ import { nonBlank, orNull, parsePayload } from "../api/payload"
 export interface RunAttachment {
 	id: string
 	name: string
-	/** Hub-relative; readable through /files until the run's workers stop. */
 	path: string
-	/** Images reach the model with the reply; other files only as links. */
 	kind: "image" | "file"
-	/** The client's upload identity, so a retried upload can be matched. */
 	uploadId: string | null
 }
 
@@ -26,7 +23,6 @@ export async function listRunAttachments(client: DesktopApiClient, runId: string
 	return parse(RunAttachments, await client.request(filesPath(runId), { signal }))
 }
 
-/** Reuse uploadId when retrying one selection; the backend then returns the same attachment. */
 export async function uploadRunAttachment(
 	client: DesktopApiClient, runId: string, file: File, uploadId: string, signal: AbortSignal,
 ): Promise<RunAttachment> {
@@ -34,7 +30,6 @@ export async function uploadRunAttachment(
 	return parse(RunAttachment, await client.request(`${filesPath(runId)}?${query}`, { method: "POST", bytes: file, signal }))
 }
 
-/** Without an attachment id, removes every pending attachment of the run. */
 export async function deleteRunAttachments(
 	client: DesktopApiClient, runId: string, attachmentId: string | undefined, signal: AbortSignal,
 ): Promise<void> {
@@ -42,7 +37,6 @@ export async function deleteRunAttachments(
 	await client.request(`${filesPath(runId)}${suffix}`, { method: "DELETE", signal })
 }
 
-/** Images load it with crossorigin, so the request carries the renderer's Origin. */
 export function hubFileUrl(client: DesktopApiClient, path: string): string {
 	return client.url(`/files/${path.split("/").map(encodeURIComponent).join("/")}`)
 }

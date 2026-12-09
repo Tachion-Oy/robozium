@@ -43,10 +43,6 @@ function introRevealText(item: StreamLogItem): string {
 		: messageRevealText(item as MessageLogItem)
 }
 
-/**
- * The static demo log, with the trailing shell prompt. It shows without a fade:
- * when the boot intro hands off to it, the same rows are already on screen.
- */
 export function PlaceholderLog({ scrollable = false, command }: { scrollable?: boolean; command?: string }) {
 	return (
 		<TerminalLog scrollable={scrollable}>
@@ -58,12 +54,6 @@ export function PlaceholderLog({ scrollable = false, command }: { scrollable?: b
 	)
 }
 
-/**
- * Fresh-load intro: rows launch in a staggered cascade, with each caret
- * advancing at INTRO_CHARS_PER_SECOND. The full text of every item is laid out
- * up front (untyped tail invisible, zero-width caret), so the stagger changes
- * paint timing without introducing reflow.
- */
 export function IntroStream({ onIntroDone }: { onIntroDone: () => void }) {
 	const revealTexts = useMemo(
 		() => placeholderLogItems.map(introRevealText),

@@ -11,7 +11,6 @@ type EnvironmentVariableListProps = {
 	children: ReactNode
 }
 
-/** The row holds no value yet: a suggestion nobody filled in, or a saved empty value. */
 function missingValue({ entry, assigned }: EnvironmentVariable): boolean {
 	if (!entry.configured && !assigned) return !entry.overridden
 	return entry.secret ? entry.value === "" : !entry.value

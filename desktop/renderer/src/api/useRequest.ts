@@ -8,7 +8,6 @@ export interface RequestState {
 	error: string
 }
 
-/** One request at a time, with explicit cancellation and no automatic write retries. */
 export function useRequest(): RequestState {
 	const activeRequest = useRef<AbortController | null>(null)
 	const [pending, setPending] = useState(false)

@@ -11,7 +11,6 @@ const variants = {
 
 type HudButtonProps = ComponentPropsWithRef<"button"> & {
 	variant?: keyof typeof variants
-	/** Its action is in flight: the button is disabled and pulses until the outcome arrives. */
 	pending?: boolean
 }
 

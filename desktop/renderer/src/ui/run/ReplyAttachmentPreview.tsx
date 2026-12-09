@@ -30,13 +30,11 @@ export function ReplyAttachmentPreview({ attachment, onRemove }: { attachment: R
 	)
 }
 
-/** The extension in capitals, or FILE when there is none or it does not fit the band. */
 function extensionLabel(name: string): string {
 	const extension = /\.([a-z0-9]{1,4})$/i.exec(name)?.[1]
 	return extension ? extension.toUpperCase() : "FILE"
 }
 
-/** A generic document page with a folded corner and a type label, in theme colours. */
 function DocumentIcon({ label }: { label: string }) {
 	return (
 		<svg className="agent-hud__reply-document-icon" viewBox="0 0 24 30" aria-hidden="true">

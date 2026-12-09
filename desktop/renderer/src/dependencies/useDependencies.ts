@@ -8,7 +8,6 @@ import { checkDependencies, CHECK_TIMEOUT_MS, listDependencies, type DependencyR
 
 export interface DependenciesState {
 	records: DependencyRecord[]
-	/** The desktop's own host services, read from main with the records. */
 	hostServices: HostServiceStatus[]
 	loading: boolean
 	loadFailed: boolean
@@ -16,7 +15,6 @@ export interface DependenciesState {
 	check: () => Promise<void>
 }
 
-/** Reads the records each time the view becomes visible; a check is sent once per click. */
 export function useDependencies(client: DesktopApiClient, visible: boolean): DependenciesState {
 	const [records, setRecords] = useState<DependencyRecord[]>([])
 	const [hostServices, setHostServices] = useState<HostServiceStatus[]>([])

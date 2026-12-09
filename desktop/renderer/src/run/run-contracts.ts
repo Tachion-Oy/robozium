@@ -1,4 +1,3 @@
-/** Discriminant of RunFrame. The parser maps wire frames to these kinds; the last four have no wire frame of their own. */
 export const RunFrameKind = {
 	Message: "message",
 	MessageDelta: "message_delta",
@@ -17,13 +16,11 @@ export enum MessageRole {
 	Error = "error",
 }
 
-/** The kinds the backend puts on the messages it writes for the user: a notification, and a question that waits for a reply. */
 export enum UserMessageKind {
 	Notification = "user_notification",
 	Prompt = "user_prompt",
 }
 
-/** Severity the runtime attaches to each of its events. */
 export enum RuntimeLevel {
 	Debug = "debug",
 	Info = "info",
@@ -41,7 +38,6 @@ export enum LifecycleStatus {
 	Failed = "failed",
 	Cancelled = "cancelled",
 }
-/** Lifecycle payload fields shown in the message log banner, in wire order. */
 export const LIFECYCLE_DETAIL_KEYS = [
 	"parent_agent_name", "status", "api_name", "model_name", "max_context_tokens", "temperature",
 ] as const
@@ -73,18 +69,13 @@ export function isTerminal(status: RunStatus): boolean {
 export type RunFrame = { sequence: number } & (
 	| {
 		type: typeof RunFrameKind.Message; id: string | null; role: MessageRole; content: string; kind: string | null; caller: string | null
-		/** Its truncation removes it from the agent's context from the start, so the agent never sees it. */
 		hiddenFromAgent: boolean
 	}
 	| { type: typeof RunFrameKind.MessageDelta; id: string; delta: string; chunk: number; agent: string }
-	/** A model call started, or returned its reply. */
 	| { type: typeof RunFrameKind.LlmCall; started: boolean }
 	| { type: typeof RunFrameKind.LlmRetry; agent: string }
-	/** Reasoning characters the model call in flight has streamed so far. */
 	| { type: typeof RunFrameKind.LlmProgress; reasoningChars: number }
-	/** A runtime event meant for the user, shown as the runtime wrote it. */
 	| { type: typeof RunFrameKind.RuntimeNotice; agent: string; level: RuntimeLevel; message: string }
-	/** Text a tool printed while it ran, and that tool's name. */
 	| { type: typeof RunFrameKind.ScriptOutput; content: string; caller: string | null }
 	| {
 		type: typeof RunFrameKind.Lifecycle
@@ -97,7 +88,6 @@ export type RunFrame = { sequence: number } & (
 export type RunDelta = Extract<RunFrame, { type: typeof RunFrameKind.MessageDelta }>
 export type RunProgress = Extract<RunFrame, { type: typeof RunFrameKind.LlmProgress }>
 export type RunCall = Extract<RunFrame, { type: typeof RunFrameKind.LlmCall }>
-/** Deltas, progress and a call's start and success report on the model call in flight; none is kept as history. */
 export type RunRecord = Exclude<RunFrame, RunDelta | RunProgress | RunCall>
 export interface RunView {
 	project: string

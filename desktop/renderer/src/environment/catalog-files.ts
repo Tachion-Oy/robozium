@@ -6,22 +6,14 @@ interface Catalog { packages: string[]; env: string[] }
 
 interface Child { name: string; directory: boolean }
 
-/** A folder of the dropped tree; a read of a missing or refused name rejects. */
 interface Folder {
 	file(name: string): Promise<File>
 	folder(name: string): Promise<Folder>
 	list(): Promise<Child[]>
 }
 
-/** Chromium offers the File System Access handle of a dropped item; TypeScript's DOM types leave it out. */
 type DroppedItem = DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> }
 
-/**
- * react-dropzone's file reader for the import row: the files the folder's catalog imports,
- * each with its path inside the folder as `webkitRelativePath`, as Browse reports it. Drag
- * events before the drop read nothing. Throws with the reason when the selection is not one
- * folder with a catalog.
- */
 export async function catalogFiles(event: DropEvent | FileSystemFileHandle[]): Promise<File[]> {
 	if (Array.isArray(event)) return []
 	if (event.type === "change" && event.target instanceof HTMLInputElement) return browsed(Array.from(event.target.files ?? []))
@@ -53,12 +45,10 @@ function parseCatalog(text: string): Catalog {
 
 const skipped = (name: string) => name.startsWith(".") || name === "__pycache__"
 
-/** Whether the catalog imports the file at this path inside the folder. */
 const listed = ({ packages, env }: Catalog, relative: string) =>
 	relative === CATALOG_FILE || env.includes(relative)
 	|| (packages.some(folder => relative.startsWith(`${folder}/`)) && !relative.split("/").some(skipped))
 
-/** Gives a file read from a handle or entry its path inside the folder, as a browsed file has. */
 function withPath(file: File, path: string): File {
 	Object.defineProperty(file, "webkitRelativePath", { value: path })
 	return file
@@ -88,7 +78,6 @@ async function dropped(root: Folder, name: string): Promise<File[]> {
 	return files
 }
 
-/** Chromium refuses some reads, which fail the drop; any other failure leaves the path to the backend to name. */
 async function found<T>(read: Promise<T>): Promise<T | null> {
 	try {
 		return await read
@@ -108,7 +97,6 @@ async function descend(folder: Folder, parts: string[]): Promise<Folder> {
 	return folder
 }
 
-/** Every file inside a listed package, hidden entries and compiled caches left unopened. */
 async function collect(folder: Folder, path: string, files: File[]): Promise<void> {
 	for (const { name, directory } of await folder.list()) {
 		if (skipped(name)) continue

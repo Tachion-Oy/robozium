@@ -10,7 +10,6 @@ function decodeSegment(segment: string): string {
 	}
 }
 
-/** Resolve authored image sources without allowing arbitrary app-relative requests. */
 export function resolveHudImageSource(source: string): HudImageSource | null {
 	const value = source.trim()
 	if (!value || value.includes("\\") || hasControlCharacter(value)) return null

@@ -9,7 +9,6 @@ type ErrorToastContentProps = {
 	detail?: string | null
 	tone?: NotificationTone
 	isVisible: boolean
-	/** Buttons that answer the toast, such as Retry. */
 	actions?: readonly NoticeAction[]
 	onDismiss?: () => void
 }

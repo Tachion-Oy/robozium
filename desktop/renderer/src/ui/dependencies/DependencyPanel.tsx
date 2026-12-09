@@ -119,7 +119,6 @@ const hostServiceStyles: Record<HostServiceStatus["state"], { label: string; cla
 	unsupported: { label: "UNSUPPORTED", className: "opacity-80" },
 }
 
-/** Programs the desktop runs on this computer for backend tools; a failed one says why. */
 function HostServices({ services }: { services: HostServiceStatus[] }): ReactElement | null {
 	if (services.length === 0) return null
 	return (

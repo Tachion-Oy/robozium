@@ -5,7 +5,6 @@ import { PasswordDialog } from "../hud/PasswordDialog"
 
 export function EnvironmentKeyFileImport({ disabled, replacing, onReplace }: {
 	disabled: boolean
-	/** Saved settings exist, so the file replaces them. */
 	replacing: boolean
 	onReplace: (file: File, password: string) => Promise<string | null>
 }) {

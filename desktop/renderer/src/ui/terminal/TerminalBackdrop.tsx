@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import { DisplayArt } from "../branding/DisplayArt"
 import { TerminalFrame } from "./TerminalFrame"
 
-/** Shared terminal geometry keeps the local loading HUD aligned with the app. */
 export function TerminalBackdrop({ children, title = true, animateTitle = false }: {
 	children: ReactNode
 	title?: boolean

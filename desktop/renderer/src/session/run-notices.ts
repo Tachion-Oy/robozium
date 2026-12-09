@@ -2,7 +2,6 @@ import { showErrorToast, showNotificationToast, type NotificationTone } from "..
 import { RunFrameKind, RunStatus, RuntimeLevel, type RunFrame } from "../run/run-contracts"
 import type { RunUpdate } from "../run/run-updates"
 
-/** Raise the toast a live update warrants, if any. Replayed history never arrives here as frames. */
 export function announceRunUpdate(update: RunUpdate, project: string): void {
 	switch (update.type) {
 		case "snapshot":

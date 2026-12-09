@@ -4,7 +4,6 @@ import { openExternalLink, openHubFile } from "../../links/open-link"
 
 type ResolvedImage = {
 	src: string
-	/** Only the backend answers CORS requests. */
 	crossOrigin: "anonymous" | undefined
 	openOriginal: () => void
 }
@@ -17,11 +16,9 @@ type ImageSelection = ResolvedImage & {
 }
 
 const ImageViewerContext = createContext<(image: ImageSelection) => void>(() => {})
-/** The backend address of a hub file; without a provider, hub images are unavailable. */
 export const HubFileUrlContext = createContext<((path: string) => string) | null>(null)
 export const HudImageLinkContext = createContext(false)
 
-/** `returnFocus` takes focus when the viewer closes after its trigger left the page. */
 export function HudImageViewer({ returnFocus, children }: { returnFocus: RefObject<HTMLElement | null>; children: ReactNode }) {
 	const [selection, setSelection] = useState<ImageSelection | null>(null)
 	return (
@@ -44,7 +41,6 @@ function useResolvedImage(src: string | undefined): ResolvedImage | null {
 	return null
 }
 
-/** The window never navigates; main opens the original outside it. */
 function OriginalLink({ image, linkRef }: { image: ResolvedImage; linkRef?: Ref<HTMLAnchorElement> }) {
 	const open = (event: MouseEvent<HTMLAnchorElement>) => {
 		event.preventDefault()

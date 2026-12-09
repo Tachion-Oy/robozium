@@ -4,7 +4,6 @@ import { isRetryableReadError } from "../api/retry"
 import { isTerminal, type RunFrame, type RunView } from "./run-contracts"
 import { getRunSnapshot, streamRunEvents } from "./run-api"
 
-/** What a watched run reports: one stream frame, one snapshot, or the failure that ends the watch. */
 export type RunUpdate =
 	| { type: "frame"; frame: RunFrame }
 	| { type: "snapshot"; view: RunView }
@@ -14,7 +13,6 @@ const RUN_POLL_INTERVAL_MS = 2000
 const RECONNECT_BASE_DELAY_MS = 500
 const RECONNECT_MAX_DELAY_MS = 4000
 
-/** 0.5, 1 and 2 seconds, then 4 seconds after every further failure in a row. */
 export function reconnectDelay(failures: number): number {
 	return Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** failures)
 }
@@ -77,7 +75,6 @@ export function watchRun(
 	return dispose
 }
 
-/** Serialize reads; each caller gets a fresh snapshot after any earlier read settles. */
 function createRunSnapshotLoader(
 	client: DesktopApiClient,
 	runId: string,
@@ -106,7 +103,6 @@ function createRunSnapshotLoader(
 	}
 }
 
-/** Create an idle poller with cleanup available before start. The connection owns in-flight reads. */
 function createRunPoller() {
 	let stopped = false
 	let timer: ReturnType<typeof setTimeout> | undefined
@@ -133,7 +129,6 @@ function createRunPoller() {
 	return { start, stop }
 }
 
-/** Consume one SSE subscription; the connection owns closure handling and cancellation. */
 async function consumeRunStream(
 	client: DesktopApiClient,
 	runId: string,

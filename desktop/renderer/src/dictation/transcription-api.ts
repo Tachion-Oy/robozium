@@ -4,7 +4,6 @@ import { parsePayload } from "../api/payload"
 
 const Transcription = z.object({ text: z.string() })
 
-/** A provider round trip takes longer than the usual request deadline. */
 export const TRANSCRIPTION_TIMEOUT_MS = 60_000
 
 export async function transcribeAudio(client: DesktopApiClient, audio: Blob, signal: AbortSignal): Promise<string> {

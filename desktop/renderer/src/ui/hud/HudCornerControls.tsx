@@ -5,7 +5,6 @@ import { HudEdgeButton } from "./HudEdgeButton"
 export type LayoutMode = "equal" | "top" | "bottom"
 export type LayoutDirection = "up" | "down"
 
-/** Panel-seam order from its lowest position to its highest position. */
 export const LAYOUT_MODES: readonly LayoutMode[] = ["top", "equal", "bottom"]
 
 export function moveLayoutMode(

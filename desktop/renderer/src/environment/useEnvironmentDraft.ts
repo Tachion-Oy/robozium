@@ -50,20 +50,14 @@ function entryError({ entry, original, originalName }: Editor, entries: Environm
 
 export interface EnvironmentDraft {
 	view: EnvironmentView | null
-	/** Variables can be edited and saved, also while runs are active. */
 	editable: boolean
-	/** No run or background work is active, which the hub folder, key file, imports and Reset wait for. */
 	idle: boolean
-	/** A current reading says runs or background work are active; the panel shows the Runs are active toast. */
 	runsActive: boolean
 	loadFailed: boolean
-	/** Why the last read failed; the panel shows it in a toast with Retry. */
 	loadError: string | null
 	canReset: boolean
 	editor: Editor | null
-	/** The entries a save sends, including an open edit. */
 	currentEntries: EnvironmentEntry[]
-	/** The saved entries differ from what the screen shows, including an open edit. */
 	dirty: boolean
 	needsPassword: boolean
 	variables: EnvironmentVariable[]
@@ -74,19 +68,15 @@ export interface EnvironmentDraft {
 	removeVariable: (name: string) => void
 	validateSave: () => boolean
 	retry: () => void
-	/** Write outcomes, passed in by App. */
 	replaced: (next: EnvironmentView) => void
-	/** A write applied but its result could not be read: read the settings again, keeping removed suggestions hidden. */
 	reload: () => void
 	imported: (result: EnvironmentImportResult) => void
 	removed: (name: string) => void
 	reset: () => void
 }
 
-/** Polls every two seconds while `visible`; edits outlive the screen. */
 export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, writes: EnvironmentWrites): EnvironmentDraft {
 	const [view, setView] = useState<EnvironmentView | null>(null)
-	/** The saved entries, with this app's unsaved changes applied. */
 	const [changedEntries, setChangedEntries] = useState<EnvironmentEntry[]>([])
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const [hiddenSuggestions, setHiddenSuggestions] = useState<Set<string>>(new Set())
@@ -94,7 +84,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	const loadFailed = loadError !== null
 	const lastLoadError = useRef("")
 	const [refreshVersion, setRefreshVersion] = useState(0)
-	/** The kept settings were read before the screen was last left; runs may have stopped since. */
 	const [viewIsStale, setViewIsStale] = useState(false)
 	const dirtyRef = useRef(false)
 	const editingRef = useRef(false)
@@ -218,7 +207,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 		if (editor?.original.name === name) closeEditor()
 	}
 
-	/** Read the settings again from scratch, discarding the edits but not the removed suggestions. */
 	const reload = () => {
 		setView(null)
 		setChangedEntries([])

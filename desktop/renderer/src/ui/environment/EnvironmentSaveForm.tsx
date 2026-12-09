@@ -10,7 +10,6 @@ type EnvironmentSaveFormProps = {
 	confirmPassword: boolean
 	canReset: boolean
 	onValidate: () => boolean
-	/** Saves and reports the outcome itself; the form only waits for it. */
 	onSave: (password: string) => Promise<unknown>
 	onReset: () => Promise<boolean>
 	children?: ReactNode

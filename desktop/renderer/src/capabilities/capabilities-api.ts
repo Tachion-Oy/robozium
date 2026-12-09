@@ -31,7 +31,6 @@ export async function listCapabilities(client: DesktopApiClient, signal: AbortSi
 	return parse(Catalog, await client.request("/capabilities", { signal }))
 }
 
-/** Null means the project has never saved a selection. */
 export async function getProjectSelection(client: DesktopApiClient, project: string, signal: AbortSignal): Promise<CapabilitySelection | null> {
 	return parse(SavedSelection, await client.request(selectionPath(project), { signal }))
 }

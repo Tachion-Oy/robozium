@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
 
-/** Returns the current client's signal; a new client or unmount aborts the previous one. */
 export function useClientLifetime(client: unknown): () => AbortSignal {
 	const lifetime = useRef(new AbortController())
 	useEffect(() => {

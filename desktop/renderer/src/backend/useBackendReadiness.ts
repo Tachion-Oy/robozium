@@ -5,7 +5,6 @@ import { withDeadline } from "../api/request"
 
 const READINESS_TIMEOUT_MS = 3000
 
-/** Own HTTP polling, its request deadline, and cancellation for each attempt. */
 export function useBackendReadiness(client: DesktopApiClient | null) {
 	const [status, setStatus] = useState<BackendStatus>({ state: "starting", message: "Connecting to the backend…" })
 	const [attempt, setAttempt] = useState(0)

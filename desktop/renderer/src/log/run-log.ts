@@ -58,7 +58,6 @@ function messageItem(event: MessageEvent): MessageLogItem {
 	}
 }
 
-/** Started banners omit empty fields; stopped banners show them as null. */
 function lifecycleItem(event: LifecycleEvent): LifecycleLogItem {
 	const includeNull = event.phase === LifecyclePhase.Stopped
 	const details: Record<string, string> = {}
@@ -71,11 +70,6 @@ function lifecycleItem(event: LifecycleEvent): LifecycleLogItem {
 		: { ...base, phase: LifecyclePhase.Stopped, status: event.status }
 }
 
-/**
- * Consecutive script output of one tool forms one row, titled with that tool's name; a
- * displayed message or banner closes it. A message the agent never sees is not displayed,
- * and neither is a question's record, which the backend writes for the HUD's history.
- */
 export function selectLogItems(events: readonly RunRecord[]): StreamLogItem[] {
 	const items: StreamLogItem[] = []
 	let script: MessageLogItem | null = null

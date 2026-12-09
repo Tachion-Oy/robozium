@@ -8,9 +8,7 @@ export type AgentMessage = {
 	text: string
 	contentType: ContentType
 	mode: "current" | "history" | "streaming"
-	/** Static app artwork shown beside the text; agent content never sets it. */
 	illustration?: { name: "keys" | "secrets"; alt: string }
-	/** Status text, such as the working indicator, that is not copied as agent output. */
 	working?: boolean
 }
 

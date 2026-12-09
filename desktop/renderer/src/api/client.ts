@@ -1,5 +1,4 @@
 export class ApiError extends Error {
-	/** `detail` is the server's own explanation, when it gave one. */
 	constructor(readonly kind: "http" | "malformed" | "connection", message: string, readonly status?: number, readonly detail?: string) {
 		super(message)
 		this.name = "ApiError"
@@ -9,9 +8,7 @@ export class ApiError extends Error {
 interface JsonRequest {
 	method?: "GET" | "POST" | "DELETE"
 	json?: unknown
-	/** A multipart body; the browser sets its Content-Type boundary. */
 	form?: FormData
-	/** Raw bytes, sent as application/octet-stream. */
 	bytes?: Blob
 	signal?: AbortSignal
 }
@@ -45,7 +42,6 @@ export class DesktopApiClient {
 		}
 	}
 
-	/** An absolute backend URL, for resources the page loads itself, such as images. */
 	url(path: string): string {
 		return new URL(path, this.base).href
 	}
@@ -66,7 +62,6 @@ export class DesktopApiClient {
 		return response
 	}
 
-	/** Resolves null for 204 No Content. */
 	async request(path: string, options: JsonRequest = {}): Promise<unknown> {
 		const contentType = options.json !== undefined ? "application/json" : options.bytes ? "application/octet-stream" : undefined
 		const response = await this.sendRequest(path, {
@@ -103,7 +98,6 @@ export class DesktopApiClient {
 	}
 }
 
-/** Assemble SSE data fields from decoded text; incomplete events stay buffered. */
 export class SseFramer {
 	private pendingText = ""
 	private dataLines: string[] = []

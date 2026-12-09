@@ -3,9 +3,7 @@ import { showErrorToast } from "../feedback/notices"
 
 export interface MessageLogState {
 	open: boolean
-	/** The HUD's CSS pixel width, held while a window resize is in progress; the toggle waits for it. */
 	resizingWidth: number | null
-	/** Toggle with the HUD's current width, which it keeps while the window resizes. */
 	toggle: (hudWidth: number) => void
 }
 

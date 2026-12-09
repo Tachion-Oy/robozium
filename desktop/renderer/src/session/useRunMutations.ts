@@ -7,10 +7,8 @@ import { interruptRun, submitReply } from "../run/run-api"
 import { RunStatus } from "../run/run-contracts"
 import type { RunSession } from "./useRunSession"
 
-/** "ignored" means nothing was sent: no answerable prompt, an empty reply or one already in flight. */
 export type ReplyResult = "acknowledged" | "failed" | "ignored"
 
-/** The reply's staged attachments; their queue orders the send after its uploads and settles them. */
 export interface ReplyAttachments {
 	items: readonly unknown[]
 	submit: (send: (hasAttachments: boolean) => Promise<boolean>) => Promise<boolean>
@@ -21,7 +19,6 @@ export interface RunMutations {
 	replying: boolean
 	reply: (content: string, attachments?: ReplyAttachments) => Promise<ReplyResult>
 	canInterrupt: boolean
-	/** From the request until a snapshot shows a prompt or the run no longer running. */
 	interrupting: boolean
 	interrupt: () => Promise<void>
 }

@@ -17,7 +17,6 @@ export interface ShowErrorToastOptions {
 export interface ShowNotificationToastOptions extends ShowErrorToastOptions { tone: NotificationTone }
 
 export interface PersistentToastOptions extends ShowNotificationToastOptions {
-	/** Buttons beside the message, such as Retry; Dismiss stays, so a toast never traps the HUD. */
 	actions?: readonly NoticeAction[]
 }
 
@@ -34,17 +33,13 @@ interface Toast {
 	id: number
 	options: PersistentToastOptions
 	owned: boolean
-	/** Dismissed toasts are kept, hidden, so their owner cannot raise them again unchanged. */
 	state: "shown" | "dismissed" | "removed"
-	/** Still playing its exit animation. */
 	exiting: boolean
 	timer?: ReturnType<typeof setTimeout>
-	/** A timed toast's lifetime left when its timer last started, and when that was. */
 	remaining: number
 	startedAt: number
 }
 
-/** Toasts in stacking order, keyed by title when timed and by owner when owned. */
 const toasts = new Map<string, Toast>()
 const listeners = new Set<() => void>()
 let notices: readonly Notice[] = []
@@ -109,7 +104,6 @@ export function showErrorToast(options: ShowErrorToastOptions): void {
 	showNotificationToast({ ...options, tone: "error" })
 }
 
-/** Show a timed toast; one with the same title takes the earlier one's place with a fresh lifetime. */
 export function showNotificationToast(options: ShowNotificationToastOptions): void {
 	const key = timedKey(options.title)
 	discard(toasts.get(key))
@@ -119,7 +113,6 @@ export function showNotificationToast(options: ShowNotificationToastOptions): vo
 	publish()
 }
 
-/** Show or update the toast `owner` holds; unchanged content stays dismissed if the user dismissed it. */
 export function holdToast(owner: string, options: PersistentToastOptions): void {
 	const toast = toasts.get(ownedKey(owner))
 	if (toast && toast.state !== "removed" && sameContent(toast.options, options)) {
@@ -138,7 +131,6 @@ export function holdToast(owner: string, options: PersistentToastOptions): void 
 	publish()
 }
 
-/** The owner no longer needs its toast; a later hold shows it again even if it was dismissed. */
 export function releaseToast(owner: string): void {
 	const toast = toasts.get(ownedKey(owner))
 	if (!toast || toast.state === "removed") return
@@ -156,7 +148,6 @@ export function dismiss(id: number): void {
 
 const timedShown = () => [...toasts.values()].filter(toast => !toast.owned && toast.state === "shown")
 
-/** Hovering the toasts holds every timed toast's remaining lifetime. */
 export function pause(): void {
 	if (paused) return
 	paused = true

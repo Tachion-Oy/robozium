@@ -3,7 +3,6 @@ import { MessageRole, RunFrameKind, UserMessageKind, type RunRecord } from "../r
 type MessageEvent = Extract<RunRecord, { type: typeof RunFrameKind.Message }>
 type ScriptEvent = Extract<RunRecord, { type: typeof RunFrameKind.ScriptOutput }>
 
-/** The HUD shows a message written for the user as written; other assistant messages are tool calls. */
 const USER_MESSAGE_KINDS: ReadonlySet<string> = new Set(Object.values(UserMessageKind))
 
 interface MessageContent { id: string; text: string }
@@ -13,7 +12,6 @@ export interface HudScriptMessage extends MessageContent {
 	source: "script"
 	firstSequence: number
 	lastSequence: number
-	/** The original output anchor keeps identity stable through prefix recovery and splitting. */
 	anchorSequence: number
 }
 export type RecordedHudMessage = HudAgentMessage | HudScriptMessage

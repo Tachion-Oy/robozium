@@ -1,7 +1,6 @@
 import type { LifecycleStatus, LifecyclePhase } from "../run/run-contracts"
 import type { ParsedMessageContent } from "./normalize"
 
-/** UI stream item role understood by terminal message rows. */
 export enum StreamLogRole {
 	Agent = "agent",
 	Tool = "tool",
@@ -11,10 +10,6 @@ export enum StreamLogRole {
 	Lifecycle = "lifecycle",
 }
 
-/**
- * Log row role → prompt caret (system collapses to agent; same as
- * `data-term-role` on `.term-caret` in `app/globals.css`).
- */
 export const logRoleToCaret: Record<
 	StreamLogRole,
 	"agent" | "tool" | "error"
@@ -27,7 +22,6 @@ export const logRoleToCaret: Record<
 	[StreamLogRole.Error]: "error",
 }
 
-/** Left-gutter badge text in `TerminalMessage` (uppercase role tag). */
 export const logRoleToRowLabel: Record<StreamLogRole, string> = {
 	[StreamLogRole.Agent]: "AGENT",
 	[StreamLogRole.Tool]: "TOOL",
@@ -47,7 +41,6 @@ export type LifecycleStartedLogItem = {
 	role: StreamLogRole.Lifecycle
 	phase: typeof LifecyclePhase.Started
 	agentName: string
-	/** API lifecycle payload entries rendered in the process banner. */
 	details: Record<string, string>
 }
 
@@ -57,13 +50,11 @@ export type LifecycleStoppedLogItem = {
 	phase: typeof LifecyclePhase.Stopped
 	agentName: string
 	status: LifecycleStatus | null
-	/** API lifecycle payload entries rendered in the process banner. */
 	details: Record<string, string>
 }
 
 export type ContentType = "plain-text" | "markdown"
 
-/** One message row in the terminal log. */
 export type MessageLogItem = {
 	kind: StreamLogItemKind.Message
 	role: StreamLogRole
@@ -72,7 +63,6 @@ export type MessageLogItem = {
 	label?: string
 	parsed?: ParsedMessageContent
 	messageKind?: string
-	/** The tool that printed a script row's output. */
 	caller?: string | null
 }
 
@@ -87,5 +77,4 @@ export function isPromptUserAssistantMessage(item: MessageLogItem): boolean {
 
 export type LifecycleLogItem = LifecycleStartedLogItem | LifecycleStoppedLogItem
 
-/** Discriminated union for all items shown in the terminal log. */
 export type StreamLogItem = LifecycleLogItem | MessageLogItem

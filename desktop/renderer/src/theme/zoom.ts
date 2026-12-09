@@ -5,7 +5,6 @@ async function writeZoom(): Promise<void> {
 	} catch {}
 }
 
-/** Set --zoom now and keep it current: a zoom change resizes the page. */
 export function trackZoom(): void {
 	void writeZoom()
 	window.addEventListener("resize", () => {

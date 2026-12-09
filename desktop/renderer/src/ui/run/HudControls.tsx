@@ -26,12 +26,9 @@ export type HudControlModel = {
 
 type HudControlsProps = HudControlModel & {
 	navigation: HudMessageNavigationModel
-	/** Disable every control except message navigation. */
 	locked: boolean
-	/** Missing while files cannot be added: react-dropzone returns no `open` when disabled, whatever its types say. The button is then left out. */
 	onAddAttachments?: () => void
 	attachmentsDisabled: boolean
-	/** The reply can be sent now: nothing is pending and there is something to send. */
 	canSubmit: boolean
 }
 

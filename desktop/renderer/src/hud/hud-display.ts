@@ -8,20 +8,16 @@ export interface HudMessageList {
 	activePromptId: string | null
 }
 
-/** Shown in the streaming style while the agent works without visible output. */
 const AGENT_WORKING_TEXT = "Agent is working..."
 export const THINKING_LINE_INTERVAL_MS = 5_000
-/** Providers report exact reasoning tokens only when a call ends; four characters approximate one. */
 const CHARACTERS_PER_TOKEN = 4
 
-/** The time and the model, with a token estimate once the model has streamed reasoning. */
 export function thinkingLine(now: Date, model: string, reasoningChars: number | null): string {
 	const line = `${now.toLocaleTimeString("en-GB")}: ${model} thinking`
 	if (!reasoningChars) return line
 	return `${line}, ~${Math.round(reasoningChars / CHARACTERS_PER_TOKEN).toLocaleString("en-US")} tokens`
 }
 
-/** Agent messages and prompts are Markdown; script and live output stay literal. */
 export type ContentType = "plain-text" | "markdown"
 
 export interface HudDisplay {
@@ -29,7 +25,6 @@ export interface HudDisplay {
 	text: string
 	contentType: ContentType
 	streaming: boolean
-	/** The working indicator stands in for output; it is not agent text. */
 	working: boolean
 	index: number
 	currentIndex: number
@@ -51,7 +46,6 @@ export function buildMessageList(completed: readonly RecordedHudMessage[], promp
 	return { messages, indices: new Map(messages.map((message, index) => [message.id, index])), activePromptId }
 }
 
-/** Priority: explicitly pinned message, active prompt, live text or the working indicator, latest completed output. */
 export function selectRunDisplay(state: RunSessionState | null): HudDisplay {
 	const empty: HudDisplay = { id: "empty", text: "", contentType: "plain-text", streaming: false, working: false, index: 0, currentIndex: 0, count: 0 }
 	if (!state) return empty

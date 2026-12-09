@@ -9,7 +9,6 @@ export interface RunPrompt {
 	text: string
 }
 
-/** What the backend reported, the text being streamed, and the cursors that decide which token fragments are accepted. */
 export interface RunState {
 	runId: string
 	project: string
@@ -19,35 +18,21 @@ export interface RunState {
 	completedMessageIds: ReadonlySet<string>
 	retrySequences: ReadonlyMap<string, number>
 	streamSequence: number
-	/** The message whose token fragments arrived last, and its latest fragment; a retry of its agent ends it. */
 	streamMessage: Pick<RunDelta, "id" | "agent" | "chunk" | "sequence"> | null
-	/** The raw text streamed for streamMessage, until later output, a retry or a prompt takes its place. */
 	liveText: string | null
 	error: string
 	unavailable: boolean
-	/** A snapshot has been applied since the last error or retry. */
 	synchronized: boolean
-	/** Prompts this app answered; a late snapshot cannot bring them back. */
 	acknowledgedPrompts: ReadonlySet<string>
 }
 
-/** What the single-message panel keeps beside the run data. */
 export interface HudState {
 	history: HudHistory
-	/**
-	 * Completed output with the active prompt, indexed by id: what the panel pages through.
-	 * Kept here, not computed per redraw: finding a pinned message or the prompt by search costs
-	 * tens of microseconds per redraw in a long run.
-	 */
 	view: HudMessageList
 	selectedMessageId: string | null
-	/** No output since the launch, an answered prompt or a discarded attempt; the display decides whether the indicator shows. */
 	awaitingOutput: boolean
-	/** Reasoning last reported for the model call in flight, and where in the stream; none once later output or a retry arrives. */
 	reasoning: { chars: number; sequence: number } | null
-	/** A model call is running and has streamed no text yet. */
 	thinking: boolean
-	/** One line per tick while thinking, so a long model call does not look frozen; none otherwise. */
 	thinkingLines: readonly string[]
 }
 
@@ -56,11 +41,9 @@ export interface RunSessionState {
 	hud: HudState
 }
 
-/** What happens to the displayed run: updates from the backend, an acknowledged reply, a retry and the clock. */
 type RunAction = RunUpdate
 	| { type: "replied"; promptId: string }
 	| { type: "retry" }
-	/** A clock beat: one more thinking line while the model thinks. */
 	| { type: "tick"; now: Date; model: string }
 
 export type RunSessionAction = RunAction
@@ -112,7 +95,6 @@ function recordEvents(state: RunState, events: readonly RunRecord[], added: read
 	}
 }
 
-/** Snapshots may fill gaps behind newer SSE. Sequence membership owns recovery. */
 function mergeEvents(state: RunState, incoming: readonly RunRecord[]): RunState {
 	const event = incoming.length === 1 ? incoming[0] : null
 	if (event && event.sequence > (state.events.at(-1)?.sequence ?? -1)) {
@@ -137,7 +119,6 @@ function updateHistoryAndView(state: RunSessionState, run: RunState, breakAfter:
 	return { ...hud, history, view: buildMessageList(history.messages, run.prompt) }
 }
 
-/** An accepted token fragment extends the live text. A replayed, duplicate or superseded one only moves the cursor. */
 function applyDelta(state: RunSessionState, frame: RunDelta): RunSessionState {
 	const previous = state.run
 	const stream = previous.streamMessage
@@ -156,13 +137,11 @@ function applyDelta(state: RunSessionState, frame: RunDelta): RunSessionState {
 	return { run: accepted, hud: { ...hud, awaitingOutput: false, thinking: false } }
 }
 
-/** The model thinks from a call's start until its first text or its reply; a replayed frame is dropped. */
 function applyCall(state: RunSessionState, frame: RunCall): RunSessionState {
 	if (frame.sequence <= state.run.streamSequence) return { run: state.run, hud: state.hud }
 	return { run: { ...state.run, streamSequence: frame.sequence }, hud: { ...state.hud, thinking: frame.started } }
 }
 
-/** Progress is transient like a token fragment: a replayed one is dropped. */
 function applyProgress(state: RunSessionState, frame: RunProgress): RunSessionState {
 	if (frame.sequence <= state.run.streamSequence) return { run: state.run, hud: state.hud }
 	return {
@@ -171,7 +150,6 @@ function applyProgress(state: RunSessionState, frame: RunProgress): RunSessionSt
 	}
 }
 
-/** Output at or after the streamed message supersedes its live text; a retry discards it while the agent keeps working. */
 function settleLiveText(state: RunSessionState, events: readonly RunRecord[]): SettledLiveText {
 	const live = state.run.liveText
 	const stream = state.run.streamMessage
@@ -192,7 +170,6 @@ function settleLiveText(state: RunSessionState, events: readonly RunRecord[]): S
 	return { live, discarded: false }
 }
 
-/** Reported reasoning belongs to the model call in flight; later output or a retry ends that call. */
 function settleReasoning(reasoning: HudState["reasoning"], events: readonly RunRecord[]): HudState["reasoning"] {
 	if (!reasoning) return null
 	const ended = events.some(event => event.sequence > reasoning.sequence
@@ -200,11 +177,6 @@ function settleReasoning(reasoning: HudState["reasoning"], events: readonly RunR
 	return ended ? null : reasoning
 }
 
-/**
- * Records arrived, possibly ones already known: replayed records can supersede live text even
- * when stored history is unchanged. Discarded live text leaves the agent working; newer output
- * or a prompt ends that.
- */
 function applyRecords(
 	state: RunSessionState, run: RunState, received: readonly RunRecord[], breakAfter: number | null, settled: SettledLiveText,
 ): RunSessionState {
@@ -250,10 +222,6 @@ function applySnapshot(state: RunSessionState, view: RunView): RunSessionState {
 	return applyRecords(state, run, received, breakAfter, settled)
 }
 
-/**
- * The backend acknowledged a reply: the run resumes, and later snapshots cannot revive the prompt.
- * The answered prompt leaves the view: the agent's live text, or its working indicator, shows instead.
- */
 function applyReply(state: RunSessionState, promptId: string): RunSessionState {
 	const previous = state.run
 	const run: RunState = {
@@ -265,7 +233,6 @@ function applyReply(state: RunSessionState, promptId: string): RunSessionState {
 	return { run, hud: { ...updateHistoryAndView(state, run, null), awaitingOutput: true, thinking: false } }
 }
 
-/** One line per tick while the model thinks. */
 function applyTick(state: RunSessionState, now: Date, model: string): RunSessionState {
 	const hud = state.hud
 	if (!hud.thinking) return { run: state.run, hud }
@@ -273,7 +240,6 @@ function applyTick(state: RunSessionState, now: Date, model: string): RunSession
 	return { run: state.run, hud: { ...hud, thinkingLines: [...hud.thinkingLines, line] } }
 }
 
-/** Picking the latest message follows new output again; any other message stays pinned. */
 function selectMessage(state: RunSessionState, index: number): RunSessionState {
 	const current = selectRunDisplay(state).currentIndex
 	const selectedMessageId = index === current ? null : state.hud.view.messages[index]?.id ?? null
@@ -300,7 +266,6 @@ function applyRunAction(state: RunSessionState, action: RunAction): RunSessionSt
 	}
 }
 
-/** The thinking lines leave when the model stops thinking. */
 function dropStaleThinkingLines(state: RunSessionState): RunSessionState {
 	if (state.hud.thinkingLines.length === 0 || state.hud.thinking) return state
 	return { run: state.run, hud: { ...state.hud, thinkingLines: [] } }

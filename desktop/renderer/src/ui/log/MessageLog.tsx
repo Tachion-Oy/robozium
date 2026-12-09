@@ -8,11 +8,9 @@ import type { RunRecord } from "../../run/run-contracts"
 type MessageLogProps = {
 	active: boolean
 	events: readonly RunRecord[]
-	/** Chooses the shown run. */
 	runSelector: ReactNode
 }
 
-/** One local terminal renderer, mounted only while the attached pane is open. */
 export function MessageLog({ active, events, runSelector }: MessageLogProps) {
 	const items = useMemo(() => selectLogItems(events), [events])
 	let content = <TerminalStream items={items} footerStart={runSelector} />

@@ -32,10 +32,8 @@ export async function listDependencies(client: DesktopApiClient, signal: AbortSi
 	return parseRecords(await client.request("/admin/dependencies", { signal }))
 }
 
-/** Each probe may take the monitor's 20-second timeout; they run in parallel. */
 export const CHECK_TIMEOUT_MS = 30_000
 
-/** Probes every dependency now and returns the updated records. */
 export async function checkDependencies(client: DesktopApiClient, signal: AbortSignal): Promise<DependencyRecord[]> {
 	return parseRecords(await client.request("/admin/dependencies/check", { method: "POST", signal }))
 }

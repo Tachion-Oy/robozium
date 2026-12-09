@@ -8,14 +8,8 @@ export function applyTheme(theme: AppTheme): void {
 	document.documentElement.style.colorScheme = theme
 }
 
-/** The latest switch's fade; a newer switch keeps the mark until its own fade ends. */
 let switching: ViewTransition | null = null
 
-/**
- * Switch the theme now, then save it; a failed save keeps the switch for this session.
- * The window fades through the new theme's background (theme-toggle.css): the old
- * view stays frozen while the new theme lays out, so nothing jumps between spacings.
- */
 export async function toggleTheme(): Promise<void> {
 	const theme: AppTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light"
 	if (matchMedia("(prefers-reduced-motion: reduce)").matches) applyTheme(theme)
