@@ -378,11 +378,12 @@
   filter: blur(0.5px);
 }
 
-/* Script + system: same outer size as a filled pill; ring drawn inset so it
-   doesn't grow the badge vs other roles. (Tool uses the filled-pill style like
+/* Script + system, and the log's bottom row: same outer size as a filled pill;
+   ring drawn inset so it doesn't grow the badge vs other roles. (Tool uses the filled-pill style like
    agent — its glyphs are punched out of the lime fill.) */
 .term-msg[data-role="script"] .term-msg-badge,
-.term-msg[data-role="system"] .term-msg-badge {
+.term-msg[data-role="system"] .term-msg-badge,
+.term-log-footer .term-msg-badge {
   background: transparent;
   box-shadow:
     inset 0 0 0 1.5px var(--term-msg-color),
@@ -392,7 +393,8 @@
 }
 
 .term-msg[data-role="script"] .term-msg-badge .term-msg-badge-label,
-.term-msg[data-role="system"] .term-msg-badge .term-msg-badge-label {
+.term-msg[data-role="system"] .term-msg-badge .term-msg-badge-label,
+.term-log-footer .term-msg-badge .term-msg-badge-label {
   color: var(--term-msg-color);
   -webkit-text-stroke: 0;
   text-shadow: var(--term-msg-glow);
