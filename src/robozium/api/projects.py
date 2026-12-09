@@ -48,17 +48,25 @@ class Project:
     def memory(self) -> Path:
         return self.sandbox.project_memory_dir()
 
-    @property
-    def capabilities_file(self) -> Path:
-        """Keep launch settings in app metadata, rejecting redirected paths."""
-        path = self.root / ".robozium" / "capabilities.json"
+    def _metadata_file(self, name: str) -> Path:
+        """Keep app metadata in the project, rejecting redirected paths."""
+        path = self.root / ".robozium" / name
         if (
             path.parent.is_symlink()
             or path.is_symlink()
             or path.parent.resolve() != path.parent
         ):
-            raise ValueError("project capability settings must not use symbolic links")
+            raise ValueError("project settings must not use symbolic links")
         return path
+
+    @property
+    def capabilities_file(self) -> Path:
+        return self._metadata_file("capabilities.json")
+
+    @property
+    def archived_file(self) -> Path:
+        """Present while the project is archived."""
+        return self._metadata_file("archived")
 
     def artifact_dir(self, name: str) -> Path:
         return self.sandbox.artifact_dir(name)
@@ -70,6 +78,7 @@ class ProjectStatus(StrEnum):
     CANCELLING = "cancelling"
     SYNCING = "syncing"
     DORMANT = "dormant"
+    ARCHIVED = "archived"
 
 
 class ProjectListItem(TypedDict):
@@ -100,6 +109,7 @@ def compose_project_list(
     runs: Iterable[ProjectRunItem],
     cancelling_projects: Collection[str] = (),
     active_background_sync_projects: Collection[str] = (),
+    archived_projects: Collection[str] = (),
 ) -> list[ProjectListItem]:
     live_by_project = {run["project"]: run for run in runs if _is_live(run)}
 
@@ -130,6 +140,8 @@ def compose_project_list(
             status = ProjectStatus.CANCELLING
         elif slug in active_background_sync_projects:
             status = ProjectStatus.SYNCING
+        elif slug in archived_projects:
+            status = ProjectStatus.ARCHIVED
         else:
             status = ProjectStatus.DORMANT
         rows.append(

@@ -4,7 +4,7 @@ import { nonBlank, orNull, parsePayload } from "../api/payload"
 import { ProjectStatus, type ProjectRow } from "./project-rows"
 
 const ProjectSummaryStatus = z.enum([
-	ProjectStatus.Running, ProjectStatus.AwaitingUserInput, ProjectStatus.Cancelling, ProjectStatus.Syncing, ProjectStatus.Dormant,
+	ProjectStatus.Running, ProjectStatus.AwaitingUserInput, ProjectStatus.Cancelling, ProjectStatus.Syncing, ProjectStatus.Dormant, ProjectStatus.Archived,
 ])
 
 const Created = z.object({ slug: nonBlank })
@@ -15,7 +15,7 @@ const Projects: z.ZodType<ProjectRow[]> = z.array(Created.extend({
 }).transform(({ slug, status, run_id: runId, created_at: createdAt }) => ({ slug, status, runId, createdAt })))
 	.refine(projects => new Set(projects.map(project => project.slug)).size === projects.length)
 const Acknowledgement = z.object({ ok: z.boolean() })
-const Deleted = z.object({ ok: z.literal(true) })
+const Confirmed = z.object({ ok: z.literal(true) })
 
 const parse = <T>(schema: z.ZodType<T>, value: unknown): T =>
 	parsePayload(schema, value, "The backend returned an invalid selection response.")
@@ -41,6 +41,10 @@ export async function renameProject(client: DesktopApiClient, slug: string, name
 	return parse(Created, await client.request(`${projectPath(slug)}/rename`, { method: "POST", json: { name }, signal })).slug
 }
 
+export async function archiveProject(client: DesktopApiClient, slug: string, archived: boolean, signal: AbortSignal): Promise<void> {
+	parse(Confirmed, await client.request(`${projectPath(slug)}/archive`, { method: "POST", json: { archived }, signal }))
+}
+
 export async function deleteProject(client: DesktopApiClient, slug: string, signal: AbortSignal): Promise<void> {
-	parse(Deleted, await client.request(projectPath(slug), { method: "DELETE", signal }))
+	parse(Confirmed, await client.request(projectPath(slug), { method: "DELETE", signal }))
 }

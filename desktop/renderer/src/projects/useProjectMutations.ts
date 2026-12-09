@@ -8,7 +8,7 @@ import { getProjectSelection, listCapabilities, saveProjectSelection } from "../
 import { isSecretsLocked, promptAfterRefusal, showSecretsLocked, type SecretsGate } from "../credentials/locked"
 import { showErrorToast } from "../feedback/notices"
 import { createRun } from "../run/run-api"
-import { cancelProject, createProject, deleteProject, renameProject } from "./projects-api"
+import { archiveProject, cancelProject, createProject, deleteProject, renameProject } from "./projects-api"
 import { ProjectStatus, type ProjectRow } from "./project-rows"
 
 export type ProjectMutationKind = "cancel" | "delete"
@@ -31,6 +31,8 @@ export interface ProjectMutations {
 	remove: (slug: string) => Promise<void>
 	/** The project's new slug, or null when the rename failed and was reported. */
 	rename: (slug: string, name: string) => Promise<string | null>
+	/** False when the change failed and was reported. */
+	archive: (slug: string, archived: boolean) => Promise<boolean>
 	/** End settling mutations whose outcome this listing shows. */
 	settle: (rows: readonly ProjectRow[]) => void
 	/** Launch commands outlive the selector; failures remain visible after dismissal. A launch in flight refuses another at once. */
@@ -110,6 +112,19 @@ export function useProjectMutations(
 		}
 	}
 
+	/** Send one write that no row waits on; null when it failed and was reported. */
+	const write = async <T,>(title: string, message: string, operation: (signal: AbortSignal) => Promise<T>): Promise<T | null> => {
+		const signal = lifetime()
+		try {
+			return await withDeadline(signal, operation)
+		} catch (error) {
+			if (!signal.aborted) showErrorToast({ title, message, detail: error instanceof Error ? error.message : null })
+			return null
+		} finally {
+			if (!signal.aborted) setRevision(count => count + 1)
+		}
+	}
+
 	const launch = async ({ project, name, selection: draftSelection }: LaunchDraft): Promise<boolean> => {
 		if (activeLaunch.current) return false
 		const controller = new AbortController()
@@ -174,22 +189,11 @@ export function useProjectMutations(
 			message: `Could not delete "${slug}".`,
 			failed: "The project was not deleted. Try again.",
 		}),
-		rename: async (slug, name) => {
-			const signal = lifetime()
-			try {
-				return await withDeadline(signal, requestSignal => renameProject(client, slug, name, requestSignal))
-			} catch (error) {
-				if (!signal.aborted) {
-					showErrorToast({
-						title: "Rename failed",
-						message: `Could not rename "${slug}".`,
-						detail: error instanceof Error ? error.message : null,
-					})
-				}
-				return null
-			} finally {
-				if (!signal.aborted) setRevision(count => count + 1)
-			}
+		rename: (slug, name) => write("Rename failed", `Could not rename "${slug}".`, signal => renameProject(client, slug, name, signal)),
+		archive: async (slug, archived) => {
+			const message = archived ? `Could not archive "${slug}".` : `Could not unarchive "${slug}".`
+			const result = await write("Archive failed", message, signal => archiveProject(client, slug, archived, signal))
+			return result !== null
 		},
 		settle: rows => {
 			const status = new Map(rows.map(row => [row.slug, row.status] as const))

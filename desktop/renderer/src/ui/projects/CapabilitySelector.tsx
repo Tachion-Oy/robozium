@@ -17,6 +17,8 @@ type CapabilitySelectorProps = {
 	onCancel: () => void
 	/** Resolves true once the project carries the new name. */
 	onRename: (project: string, name: string) => Promise<boolean>
+	/** Leaves the selector once the project is in or out of the archive. */
+	onArchive: (project: string, archived: boolean) => Promise<void>
 	onSubmit: (selection: CapabilitySelection) => void
 }
 
@@ -40,12 +42,13 @@ function capabilityState(capability: CapabilityView, selection: CapabilitySelect
 }
 
 export function CapabilitySelector({
-	draft: { project, name, selection: draftSelection },
+	draft: { project, name, selection: draftSelection, archived },
 	capabilities,
 	disabled,
 	onChange,
 	onCancel,
 	onRename,
+	onArchive,
 	onSubmit,
 }: CapabilitySelectorProps) {
 	const { catalog, initialSelection, error: loadError, retry } = capabilities
@@ -57,6 +60,15 @@ export function CapabilitySelector({
 	useEffect(() => {
 		if (project !== null) title.current?.focus()
 	}, [project])
+
+	const saveName = async (project: string) => {
+		const input = nameField.current
+		if (input === null || !renaming || input.readOnly || !input.value.trim()) return
+		input.readOnly = true
+		const renamed = await onRename(project, input.value.trim())
+		input.readOnly = false
+		if (renamed) setRenaming(false)
+	}
 
 	const handleSubmit: NonNullable<ComponentProps<"form">["onSubmit"]> = (event) => {
 		event.preventDefault()
@@ -90,7 +102,7 @@ export function CapabilitySelector({
 				if (!disabled) onCancel()
 			}}>
 			{loadError && <Toast tone="error" title="Could not load capabilities" message={loadError} actions={[{ label: "Retry", onClick: retry }]} />}
-			<h2 ref={title} tabIndex={-1} className="text-center">
+			<h2 ref={title} tabIndex={-1} className="text-center outline-none">
 				{project === null ? "New Project" : `Project: ${project}`}
 			</h2>
 			<ul aria-label="Chip colours" className="agent-hud__capability-legend flex flex-wrap justify-center gap-x-6 gap-y-1">
@@ -120,8 +132,13 @@ export function CapabilitySelector({
 							) : (
 								<>
 									<HudButton
-										disabled={disabled || renaming}
+										disabled={disabled}
+										onMouseDown={(event) => event.preventDefault()}
 										onClick={() => {
+											if (renaming) {
+												void saveName(project)
+												return
+											}
 											setRenaming(true)
 											nameField.current?.focus()
 											nameField.current?.select()
@@ -140,8 +157,7 @@ export function CapabilitySelector({
 											event.currentTarget.value = project
 											setRenaming(false)
 										}}
-										onKeyDown={async (event) => {
-											const input = event.currentTarget
+										onKeyDown={(event) => {
 											if (event.key === "Escape" && renaming) {
 												event.preventDefault()
 												event.stopPropagation()
@@ -149,15 +165,14 @@ export function CapabilitySelector({
 											}
 											if (event.key !== "Enter") return
 											event.preventDefault()
-											if (!renaming || input.readOnly || !input.value.trim()) return
-											input.readOnly = true
-											const renamed = await onRename(project, input.value.trim())
-											input.readOnly = false
-											if (renamed) setRenaming(false)
+											void saveName(project)
 										}}
 										disabled={disabled}
 										className="agent-hud__project-input min-w-0 flex-[0_1_50%]"
 									/>
+									<HudButton className="ml-auto" disabled={disabled} onClick={() => void onArchive(project, !archived)}>
+										{archived ? "Unarchive" : "Archive"}
+									</HudButton>
 								</>
 							)}
 						</div>

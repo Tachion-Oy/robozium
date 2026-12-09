@@ -12,6 +12,7 @@ export enum ProjectStatus {
 	Syncing = "syncing",
 	Deleting = "deleting",
 	Dormant = "dormant",
+	Archived = "archived",
 }
 
 export type ProjectRow = {

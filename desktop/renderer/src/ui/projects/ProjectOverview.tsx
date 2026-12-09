@@ -18,7 +18,7 @@ type ProjectOverviewProps = {
 	/** API keys are missing: every row is disabled and only Start Here works; it opens the guide. */
 	locked: boolean
 	onOpenRun: (runId: string, project: string) => void
-	onSelectCapabilities: (project: string | null) => void
+	onSelectCapabilities: (project: string | null, archived: boolean) => void
 	onStartHere: () => void
 }
 
@@ -78,6 +78,8 @@ function statusDisplay(status: ProjectStatus, locked: boolean): {
 			}
 		case ProjectStatus.Dormant:
 			return { label: "DORMANT", className: `${HUD_TEXT} opacity-60` }
+		case ProjectStatus.Archived:
+			return { label: "ARCHIVED", className: `${HUD_TEXT} opacity-60` }
 	}
 }
 
@@ -86,12 +88,13 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 }) {
 	const [confirmingDelete, setConfirmingDelete] = useState(false)
 	const display = statusDisplay(project.status, locked)
-	const live = !locked && project.status !== ProjectStatus.Dormant
+	const archived = project.status === ProjectStatus.Archived
+	const canDelete = archived || project.status === ProjectStatus.Dormant
+	const live = !locked && !canDelete
 	const canOpen = !locked && isActiveRunStatus(project.status) && project.runId !== null
 	const canCancel =
 		isActiveRunStatus(project.status) ||
 		project.status === ProjectStatus.Syncing
-	const canDelete = project.status === ProjectStatus.Dormant
 	const canLaunch = canDelete && project.runId === null
 
 	return (
@@ -120,14 +123,14 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 				) : (
 					<HudButton
 						disabled={!canLaunch}
-						onClick={() => void mutations.launch({ project: project.slug, name: project.slug, selection: null })}
+						onClick={() => void mutations.launch({ project: project.slug, name: project.slug, selection: null, archived })}
 						variant="success">
 						Launch
 					</HudButton>
 				)}
 				<HudButton
 					disabled={!canLaunch}
-					onClick={() => onSelectCapabilities(project.slug)}
+					onClick={() => onSelectCapabilities(project.slug, archived)}
 					variant="info">
 					Edit
 				</HudButton>
@@ -161,6 +164,7 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 }
 
 export function ProjectOverview({ projects, mutations, navigationPending, locked, onOpenRun, onSelectCapabilities, onStartHere }: ProjectOverviewProps) {
+	const [showArchive, setShowArchive] = useState(false)
 	if (projects.isInitialLoading) {
 		return (
 			<div
@@ -179,13 +183,15 @@ export function ProjectOverview({ projects, mutations, navigationPending, locked
 		<Toast tone="error" title="Could not load projects" message={projects.loadError} actions={[{ label: "Retry", onClick: projects.refresh }]} />
 	</div>
 
+	const rows = projects.rows.filter(project => (project.status === ProjectStatus.Archived) === showArchive)
+
 	return (
 		<div className="agent-hud__panel agent-hud__project-view flex min-h-0 w-full flex-1 flex-col gap-8">
 			<fieldset
 				disabled={navigationPending || locked}
 				aria-busy={navigationPending}
 				className="agent-hud__table-scroll m-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-0 px-2 py-0">
-				{projects.rows.length > 0 ? (
+				{rows.length > 0 ? (
 					<div className="agent-hud__projects-table space-y-2">
 						<div className="agent-hud__table-header flex items-center gap-2 pb-2 mb-2">
 							<span
@@ -200,7 +206,7 @@ export function ProjectOverview({ projects, mutations, navigationPending, locked
 							/>
 						</div>
 						<ul className="space-y-2">
-							{projects.rows.map((project) => (
+							{rows.map((project) => (
 								<ProjectRowItem key={project.slug} project={project} locked={locked} mutations={mutations}
 									onOpenRun={onOpenRun} onSelectCapabilities={onSelectCapabilities} />
 							))}
@@ -209,19 +215,22 @@ export function ProjectOverview({ projects, mutations, navigationPending, locked
 				) : (
 					<p
 						className={`text-center uppercase tracking-[0.14em] ${HUD_TEXT} text-[1.3rem]`}>
-						No projects
+						{showArchive ? "No archived projects" : "No projects"}
 					</p>
 				)}
 			</fieldset>
 
-			<div className="flex justify-center">
+			<div className="grid grid-cols-[1fr_auto_1fr] items-end px-2">
 				<button
 					type="button"
-					onClick={locked ? onStartHere : () => onSelectCapabilities(null)}
+					onClick={locked ? onStartHere : () => onSelectCapabilities(null, false)}
 					disabled={navigationPending}
-					className="agent-hud__start">
+					className="agent-hud__start col-start-2">
 					<DisplayArt name={locked ? "start-here" : "new-project"} />
 				</button>
+				<HudButton className="justify-self-end" role="switch" aria-checked={showArchive} onClick={() => setShowArchive(!showArchive)}>
+					Archive
+				</HudButton>
 			</div>
 		</div>
 	)
