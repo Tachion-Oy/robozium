@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactElement } from "react"
 import { dismiss, pause, resume, useNotices } from "../../feedback/notices"
 import { ErrorToastContent } from "./ErrorToast"
 
-/** The top-centre toast stack, styled by stylesheet classes under the renderer CSP. */
+/** The toast stack, centred under the HUD's header, styled by stylesheet classes under the renderer CSP. */
 export function ToastViewport(): ReactElement {
 	const notices = useNotices()
 	const viewport = useRef<HTMLDivElement>(null)
@@ -23,9 +23,10 @@ export function ToastViewport(): ReactElement {
 		viewport.current?.children[next]?.querySelector("button")?.focus()
 	}
 	return (
-		// Above the startup screen (z-index 10000), whose failures are toasts too.
+		// Above the startup screen (z-index 10000), whose failures are toasts too; below the
+		// HUD's header (error-toast.css), so a toast never covers its selectors.
 		<div ref={viewport} role="region" aria-label="Notifications"
-			className="pointer-events-none fixed inset-x-0 top-4 z-[10001] flex flex-col items-center gap-2"
+			className="agent-toast-viewport pointer-events-none fixed inset-x-0 z-[10001] flex flex-col items-center gap-2"
 			onMouseEnter={pause} onMouseLeave={resume}
 			// Pointer dismissal keeps the editor focused; keyboard dismissal restores it.
 			onMouseDown={event => {
