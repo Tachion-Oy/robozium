@@ -8,10 +8,6 @@ const environment = { revision: "r1", entries: [], overrides: [], requires_passw
 const panel = (page: Page) => page.getByRole("region", { name: "Environment settings" })
 const hubInput = (page: Page) => panel(page).getByRole("textbox", { name: "Hub folder" })
 
-/**
- * Stand in for an installed live launch, which owns a user hub folder: main's hub
- * operations with the native dialog's pick scripted. Main's checks are unit-tested.
- */
 async function installedHub(app: ElectronApplication, current: string | null, selected: string | null) {
 	await app.evaluate(({ ipcMain }, initial) => {
 		const state = { ...initial, pick: null as Pick, used: [] as string[] }

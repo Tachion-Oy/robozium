@@ -1,15 +1,9 @@
 interface Step {
-	/** Seconds the step is expected to take. */
 	weight: number
-	/** 0–1 within the step. */
 	done: number
-	/** The weight of a step that may well take nothing, held back until the step does work. */
 	held?: number
-	/** apt's package counts, for the step that installs packages; null until apt plans. */
 	apt?: { total: number; fetched: number; installed: number } | null
-	/** uv's large downloads, started and finished, for the step that installs the Python packages. */
 	uv?: { downloading: number; downloaded: number }
-	/** The base image's layers by digest, and whether each has finished; empty while the image is local. */
 	layers?: Map<string, boolean>
 }
 
@@ -33,10 +27,6 @@ function plannedStep(instruction: string): Step {
 	return { weight: SETTING_WEIGHT, done: 0 }
 }
 
-/** Each stage's build steps, keyed as Podman numbers them: `stage/step`, both from 1.
- * An update changes only what the stages copy, so Podman reuses every step before a
- * stage's first copy; those steps are held until they do work instead.
- */
 function planSteps(dockerfile: string, updating: boolean): Map<string, Step> {
 	const steps = new Map<string, Step>()
 	let stage = 0
@@ -70,7 +60,6 @@ const cacheLine = /^--> Using cache\b/
 const finishLine = /^--> [0-9a-f]+$/
 const blobLine = /^Copying blob (?:sha256:)?([0-9a-f]+)/
 
-/** Feed raw build output in arbitrary chunks; `fraction` only rises, from 0 to 1. */
 export class BuildProgress {
 	private partial = ""
 	private readonly steps: Map<string, Step>
@@ -78,7 +67,6 @@ export class BuildProgress {
 	private current?: Step
 	fraction = 0
 
-	/** `updating` when Podman's cache holds an image of an earlier version. */
 	constructor(dockerfile: string, updating: boolean) {
 		this.steps = planSteps(dockerfile, updating)
 	}
@@ -129,7 +117,6 @@ export class BuildProgress {
 		if (this.current?.uv) this.readUv(this.current, line)
 	}
 
-	/** A step's start ends the one before it. */
 	private begin(step: Step): void {
 		if (this.current) this.current.done = 1
 		this.current = step
@@ -175,7 +162,6 @@ export class BuildProgress {
 		step.done = Math.max(step.done, share)
 	}
 
-	/** Without a terminal, Podman names each layer once as it starts copying and again once it is done. */
 	private readLayer(step: Step, digest: string): void {
 		const layers = step.layers!
 		layers.set(digest, layers.has(digest))

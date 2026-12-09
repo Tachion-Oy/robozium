@@ -16,9 +16,6 @@ function alive(pid: number): boolean {
 	}
 }
 
-/** Stop a service an earlier launch started but never stopped, as after a crash of the app.
- * The recorded process is stopped only while it still runs this service's executable.
- */
 async function stopLeftover(service: HostServiceLayout, timeout: number, signal: AbortSignal): Promise<void> {
 	let pid: number
 	try {
@@ -38,7 +35,6 @@ async function stopLeftover(service: HostServiceLayout, timeout: number, signal:
 	rmSync(service.pidFile, { force: true })
 }
 
-/** Stops the process a pid file records, while it still runs the given executable: `stopLeftover` for the exit guard. */
 const STOP_RECORDED_SERVICE = [
 	'pid=$(cat "$1" 2>/dev/null) || exit 0',
 	'ps -o args= -p "$pid" | grep -qF -- "$2" || exit 0',
@@ -58,7 +54,6 @@ interface HostServicesOptions {
 
 interface Supervised {
 	service: HostServiceLayout
-	/** This launch's lifetime; ends when the services stop or start again. */
 	signal: AbortSignal
 	env: NodeJS.ProcessEnv
 	cwd: string
@@ -70,9 +65,6 @@ interface Supervised {
 
 const MAX_RESTARTS = 2
 
-/** Run the layout's host services for this platform and mode beside the backend container.
- * A service's own failure is reported through `status()` and never stops the backend.
- */
 export class HostServices {
 	private statuses: HostServiceStatus[] = []
 	private supervised: Supervised[] = []
@@ -87,7 +79,6 @@ export class HostServices {
 		return this.statuses.map(status => ({ ...status }))
 	}
 
-	/** Replace any services from an earlier launch with this layout's. Throws only when `signal` aborts. */
 	async start(layout: BackendLayout, mode: "live" | "mock", source: string, signal: AbortSignal): Promise<void> {
 		await this.stop()
 		this.lifetime = new AbortController()
@@ -128,16 +119,12 @@ export class HostServices {
 		signal.throwIfAborted()
 	}
 
-	/** The commands that stop this platform's and mode's services by their recorded processes.
-	 * The exit guard runs them once the app is gone and can no longer call `stop`.
-	 */
 	stopRecorded(layout: BackendLayout, mode: "live" | "mock"): string[][] {
 		const platform = this.options.platform ?? process.platform
 		return layout.hostServices.filter(service => service.modes.includes(mode) && service.platforms.includes(platform))
 			.map(service => ["/bin/sh", "-c", STOP_RECORDED_SERVICE, "sh", service.pidFile, service.executable, String((this.options.stopTimeout ?? 10_000) / 1000)])
 	}
 
-	/** Ask every service to quit, forcing those that outlast the stop timeout. */
 	async stop(): Promise<void> {
 		this.lifetime.abort()
 		const entries = this.supervised

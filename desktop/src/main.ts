@@ -67,12 +67,7 @@ async function start(): Promise<void> {
 		} catch {}
 	}
 	let closing = false
-	/** Whether to start again after the exit, as Restart app asks. */
 	let relaunch = false
-	/**
-	 * Stop every run and the backend, then exit; a restart starts again only after a clean
-	 * stop. The window stays, covered by the startup screen reading Stopping, until the exit.
-	 */
 	const quit = async (restart = false) => {
 		if (closing) {
 			if (!restart) relaunch = false
@@ -102,12 +97,10 @@ async function start(): Promise<void> {
 	window.setMenuBarVisibility(false)
 	const contents = window.webContents
 	let zoom = 1
-	/** The zoom and which way it can still move; the edge buttons disable at the limits. */
 	const zoomState = () => {
 		const factor = contents.getZoomFactor()
 		return { factor, canZoomIn: nextZoom(factor, 1) !== factor, canZoomOut: nextZoom(factor, -1) !== factor }
 	}
-	/** The shortcuts and the edge buttons zoom the same way. */
 	const changeZoom = (direction: 1 | -1 | 0) => {
 		zoom = nextZoom(contents.getZoomFactor(), direction)
 		contents.setZoomFactor(zoom)
@@ -221,7 +214,6 @@ async function start(): Promise<void> {
 		selected: hubFolder ? recordedHubFolder(hubFolder) ?? hubFolder.defaultFolder : null,
 		choosable: hubFolder !== null,
 	})
-	/** Only a folder the user picked in the dialog may be recorded. */
 	let pickedHubFolder: string | null = null
 	ipcMain.handle("desktop:hub-folder", event => {
 		requireTrustedDocument(event)

@@ -28,18 +28,12 @@ export function boundedSize(size: Size, limits: WindowLimits): Size {
 	}
 }
 
-/**
- * Every start opens at this content size, shrunk to fit a small work area; the size is never
- * remembered. It is fixed, not a share of the screen, because Wayland may report the screen in
- * physical pixels: on GNOME at 200% without fractional scaling a share would cover the screen.
- */
 const STARTUP_SIZE: Size = { width: 1080, height: 720 }
 
 export function startupSize(workArea: WorkArea): Size {
 	return boundedSize(STARTUP_SIZE, windowLimits(workArea))
 }
 
-/** 1 zooms in, -1 out, 0 resets; null leaves the input to the page. */
 export function zoomShortcut(input: ZoomInput, platform: NodeJS.Platform): 1 | -1 | 0 | null {
 	const modifier = platform === "darwin" ? input.meta && !input.control : input.control && !input.meta
 	if (input.type !== "keyDown" || !modifier || input.alt || input.isComposing) return null

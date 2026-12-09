@@ -1,9 +1,5 @@
 const FLAG = "--backend-url="
 
-/**
- * The origin from `--backend-url=<url>`, or null when absent. The renderer and the API
- * accept only 127.0.0.1, so `localhost` is given as that address.
- */
 export function backendUrl(argv: readonly string[]): string | null {
 	const argument = argv.find(value => value.startsWith(FLAG))
 	if (argument === undefined) return null

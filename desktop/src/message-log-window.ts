@@ -1,16 +1,10 @@
 import { windowLimits, type Size, type WorkArea } from "./window.ts"
 
-/** CSS pixel minima of the log layouts in workspace.css: HUD + log side by side, or stacked. */
 export const HUD_MIN_WIDTH = 640
 export const LOG_MIN_WIDTH = 480
 export const LOG_SIDE_WIDTH = HUD_MIN_WIDTH + LOG_MIN_WIDTH
 export const LOG_STACK_HEIGHT = 336 + 224
 
-/**
- * The window that adds the log beside a HUD of `size`. The log takes its 2fr
- * share of the 3fr:2fr panes, so the HUD keeps its width; CSS pixel minima
- * scale with zoom.
- */
 export function logWindowSize(size: Size, maximum: Size, zoom: number): Size {
 	const side = Math.ceil(LOG_SIDE_WIDTH * zoom)
 	if (maximum.width >= side) {
@@ -20,7 +14,6 @@ export function logWindowSize(size: Size, maximum: Size, zoom: number): Size {
 	return { width: size.width, height: Math.min(maximum.height, Math.max(size.height, Math.ceil(LOG_STACK_HEIGHT * zoom))) }
 }
 
-/** The HUD's column in a window of `width` with the log open: what closing the log leaves. */
 export function hudWidth(width: number, zoom: number): number {
 	if (width < Math.ceil(LOG_SIDE_WIDTH * zoom)) return width
 	return Math.max(Math.ceil(HUD_MIN_WIDTH * zoom), Math.min(Math.round(width * 3 / 5), width - Math.ceil(LOG_MIN_WIDTH * zoom)))
@@ -28,7 +21,6 @@ export function hudWidth(width: number, zoom: number): number {
 
 interface Bounds extends Size { x: number; y: number }
 
-/** The parts of a BrowserWindow this class uses, so tests can supply a fake. */
 export interface LogWindowTarget {
 	getBounds(): Bounds
 	getContentBounds(): Bounds
@@ -40,7 +32,6 @@ export interface LogWindowTarget {
 
 type DisplayLookup = (bounds: Bounds) => { workArea: WorkArea & { x: number; y: number } }
 
-/** Own temporary native expansion independently of document reloads. */
 export class MessageLogWindow {
 	open = false
 	manuallyResized = false
@@ -81,14 +72,12 @@ export class MessageLogWindow {
 		return { width, height }
 	}
 
-	/** The window without the log: its size before opening, or the HUD's column of a size the user chose. */
 	private closedSize(): Size {
 		if (!this.manuallyResized && this.baseline) return this.baseline
 		const { width, height } = this.contentSize()
 		return { width: hudWidth(width, this.window.webContents.getZoomFactor()), height }
 	}
 
-	/** Add the log beside the HUD; a zoom change recomputes it. */
 	expand(): void {
 		const current = this.contentSize()
 		const size = logWindowSize(this.closedSize(), this.maximum(), this.window.webContents.getZoomFactor())

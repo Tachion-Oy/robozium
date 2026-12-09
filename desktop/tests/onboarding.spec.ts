@@ -12,7 +12,6 @@ const guide = (page: Page) => page.locator(".agent-hud__replyBox--agent")
 const modelSelector = (page: Page) => page.getByRole("button", { name: "First model", exact: true })
 const arrow = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 
-/** A live backend started without keys; `ready` ends setup once keys load. */
 function setUp(backend: Backend) {
 	const state = { ready: false }
 	backend.handlers.set("GET /credentials", response => json(response, status(!state.ready)))

@@ -13,7 +13,6 @@ const ranges = [{ size: 1 }, { size: 65536 }]
 const rootless = { host: { security: { rootless: true }, idMappings: { uidmap: ranges, gidmap: ranges } } }
 const call = () => ({ signal: new globalThis.AbortController().signal })
 
-/** An engine whose Podman answers from `respond`, recording every call. */
 function fakePodman(
 	respond: (args: string[], options: CommandOptions) => string = () => "",
 	findPodman = (): string | undefined => "/test/podman",

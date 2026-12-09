@@ -10,7 +10,6 @@ const apiTail = ["ENV HOME=/tmp", "COPY --from=python-deps /app/.venv /app/.venv
 	"COPY hub.config.py ./hub.config.py", "ARG ROBOZIUM_DESKTOP_BUILD_ID=manual", "LABEL fi.tachion.robozium.desktop.build=$ROBOZIUM_DESKTOP_BUILD_ID",
 	"USER robozium", "ENV ROBOZIUM_DESKTOP_API_PORT=18001", "EXPOSE 18001", 'CMD ["sh", "-c", "exec uvicorn"]']
 
-/** Plain Podman output for a fresh build of the desktop Dockerfile, shortened from a real one. */
 function freshBuild(): string[] {
 	return [
 		"[1/2] STEP 1/7: FROM docker.io/library/python:3.13-slim-bookworm AS python-deps",
@@ -59,7 +58,6 @@ test("a fresh build advances through the package installation and ends full", ()
 	assert.equal(fractions.at(-1), 1)
 })
 
-/** Plain Podman output for an update: the source changed, so the stages rebuild from their first copy. Shortened from a real one. */
 function update(): string[] {
 	const cached = (id: string) => [`--> Using cache ${id}0f6cdd2f3a1e0d64d7a0a5d4f2b1c9e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3`, `--> ${id}`]
 	return [

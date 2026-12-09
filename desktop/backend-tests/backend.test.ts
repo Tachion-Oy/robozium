@@ -62,7 +62,6 @@ for (const source of ["README.md", "src", "src/robozium/nested", "src/robozium/n
 	})
 }
 
-/** The fixture's own layout module, so a changed layout file takes effect. */
 async function fixtureLayout(root: string): Promise<typeof import("../src/backend-layout.ts")> {
 	return import(pathToFileURL(path.join(root, "desktop/src/backend-layout.ts")).href)
 }

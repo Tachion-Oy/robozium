@@ -3,13 +3,8 @@ import path from "node:path"
 import { locations } from "./backend-layout.ts"
 import type { AppTheme } from "./bridge.d.ts"
 
-/** Native window colour behind the renderer, matching each theme's canvas. */
 export const themeBackground: Readonly<Record<AppTheme, string>> = { dark: "#07080a", light: "#fffdf6" }
 
-/**
- * settings.json holds only these UI preferences. Backend configuration lives in
- * hub.config.py and the runtime's .env; the installation identity in backend-installation-id.
- */
 export interface DesktopSettings {
 	theme: AppTheme
 }
@@ -22,7 +17,6 @@ function settingsFile(profile: string): string {
 	return path.join(profile, locations.settings)
 }
 
-/** Each preference falls back on its own; a missing or unreadable file opens with defaults. */
 export function readSettings(profile: string): DesktopSettings {
 	let saved: Record<string, unknown> = {}
 	try {
@@ -34,10 +28,6 @@ export function readSettings(profile: string): DesktopSettings {
 	}
 }
 
-/**
- * Save preferences into settings.json. Unknown keys are kept, so a file written
- * by a newer or older version keeps what it does not understand.
- */
 export function saveSettings(profile: string, changes: Partial<DesktopSettings>): void {
 	const file = settingsFile(profile)
 	const settings: unknown = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}

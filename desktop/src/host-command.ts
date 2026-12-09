@@ -6,7 +6,6 @@ import path from "node:path"
 
 const MAX_CAPTURED_OUTPUT_LENGTH = 1024 * 1024
 
-/** Find a host program on PATH or in the usual install locations a desktop launch's PATH may omit. */
 export function findExecutable(name: string): string | undefined {
 	const searchDirectories = [
 		...(process.env.PATH ?? "").split(path.delimiter),
@@ -28,9 +27,6 @@ export function findExecutable(name: string): string | undefined {
 	}
 }
 
-/** Signal a process and every descendant in its group; the process must lead its group (spawned `detached`).
- * Linux and macOS only: Windows has no group signal, so a Windows engine needs its own stop path, such as a Job Object.
- */
 export function signalProcessGroup(pid: number | undefined, signal: NodeJS.Signals): void {
 	if (!pid) return
 	try {
@@ -40,13 +36,6 @@ export function signalProcessGroup(pid: number | undefined, signal: NodeJS.Signa
 
 const shellQuote = (word: string): string => `'${word.replaceAll("'", "'\\''")}'`
 
-/**
- * Run `commands` in order once this process is gone, however it ends: an exit, a crash
- * or a kill. A guard process waits on a pipe from this one, which the operating system
- * closes with this process. The guard leads its own session and ignores the signals a
- * terminal, a logout or a quit send, so what ends the app does not end the guard too.
- * Returns a function that calls the guard off. Linux and macOS only, as `signalProcessGroup`.
- */
 export function runAfterExit(commands: string[][], env: NodeJS.ProcessEnv): () => void {
 	const script = ["trap '' HUP INT TERM", "cat >/dev/null", ...commands.map(command => command.map(shellQuote).join(" "))].join("\n")
 	const guard = spawn("/bin/sh", ["-c", script], { cwd: "/", env, detached: true, stdio: ["pipe", "ignore", "ignore"] })
@@ -65,7 +54,6 @@ export interface CommandOptions {
 	log?: (text: string) => void
 }
 
-/** Bound command lifetime and output; terminate the command's process group on cancellation. */
 export function runCommand(executable: string, args: string[], options: CommandOptions): Promise<string> {
 	const name = path.basename(executable)
 	return new Promise((resolve, reject) => {

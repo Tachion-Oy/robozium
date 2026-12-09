@@ -41,7 +41,6 @@ async function showImages(page: Page, backend: Backend) {
 	return { panel, stream: run.streams[0], referrers }
 }
 
-/** Record what main is asked to open instead of opening it. */
 async function recordOpened(app: ElectronApplication) {
 	await app.evaluate(({ ipcMain, shell }) => {
 		const opened: string[] = []

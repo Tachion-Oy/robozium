@@ -33,8 +33,6 @@ async function expectPanelGeometry(page: Page, layout: "top" | "equal" | "bottom
 	}
 }
 
-/** Wait for selector transitions to settle away from the pointer before measuring the header row. */
-/** The content each header view shows. */
 function viewContent(page: Page, name: string) {
 	if (name === "Runs Overview") return page.locator(".agent-hud__project-view")
 	if (name === "Dependencies") return page.locator(".agent-hud__status-view")
@@ -46,12 +44,6 @@ async function expectSettledHeaderRow(page: Page) {
 	await expect.poll(() => headerRow(page)).toEqual({ ordered: true, centred: true, contained: true, readable: true })
 }
 
-/**
- * The header is one row inside the window: the run selector (on Current Runs) or the
- * guide's badge where the row starts, then the model and view selectors together on the
- * right, and the folder button where the row ends on every screen. Long labels ellipsize. The
- * badge and the square folder button match the selectors' height.
- */
 async function headerRow(page: Page) {
 	return page.locator(".agent-hud__header").evaluate(header => {
 		const badge = header.querySelector(".agent-hud__event-edge, .agent-hud__run-trigger")

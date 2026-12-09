@@ -9,12 +9,10 @@ export const catalogue = {
 	],
 	selected_model_id: "one",
 }
-/** A backend project summary; tests override the status or run identity they exercise. */
 export const project = (slug: string, overrides: Record<string, unknown> = {}) => ({
 	slug, status: "dormant", run_id: null, created_at: null, ...overrides,
 })
 export interface Backend extends FakeBackend {
-	/** Reload the app on this test's handlers; by default wait until the overview has listed projects. */
 	open: (options?: { awaitOverview?: boolean }) => Promise<void>
 }
 

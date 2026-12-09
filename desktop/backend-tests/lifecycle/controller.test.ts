@@ -18,7 +18,6 @@ interface Inspection {
 	mounts: { Source: string; Destination: string; RW: boolean }[]
 	running: boolean
 }
-/** The fake Podman's state, and the overrides a test starts it with. */
 interface FakePodman {
 	exists: boolean
 	running: boolean
@@ -26,20 +25,15 @@ interface FakePodman {
 	ready: boolean
 	available: boolean
 	calls: { args: string[]; command: CommandOptions }[]
-	/** The environment file's lines as the last `podman run` read them. */
 	environment?: string
 	info?: unknown
 	logs?: string
 	intercept?: (args: string[], command: CommandOptions) => Promise<string | void>
 	mutate?: (value: Inspection) => void
-	/** The API's projects; a cancel makes a project dormant after `cancelPolls` further listings. */
 	projects?: { slug: string; status: string }[]
 	cancelPolls?: number
-	/** Projects whose cancel answers 404, as a deleted one does; they leave the list. */
 	refuseCancel?: string[]
-	/** The API requests the controller made, in order. */
 	requests?: string[]
-	/** Each exit guard the controller armed: its commands, how many Podman calls preceded it, and whether it was called off. */
 	guards: { commands: string[][]; after: number; disarmed: boolean }[]
 }
 type FixtureOptions = Partial<FakePodman> & { hub?: string; findPodman?: () => string | undefined; controller?: Partial<ControllerOptions> }
@@ -47,7 +41,6 @@ const ranges = [{ size: 1 }, { size: 65536 }]
 const rootless = { host: { security: { rootless: true }, idMappings: { uidmap: ranges, gidmap: ranges } } }
 
 const id = "a".repeat(64)
-/** The first steps of a Podman build, as its plain output announces them. */
 const BUILD_START = "[1/2] STEP 1/7: FROM docker.io/library/python:3.13-slim-bookworm AS python-deps\n[1/2] STEP 2/7: ENV UV_COMPILE_BYTECODE=1\n--> ec907f0aacd\n[1/2] STEP 3/7: WORKDIR /app\n"
 const hash = "b".repeat(64)
 function fixture(t: TestContext, options: FixtureOptions = {}) {
@@ -445,7 +438,6 @@ test("a backend that exits during startup reports its own error instead of waiti
 	await controller.close()
 })
 
-/** A recorded hub folder outside the profile, and the folder a container may still mount from before. */
 function userHub(t: TestContext) {
 	const directory = mkdtempSync(path.join(tmpdir(), "robozium-user-hub-"))
 	t.after(() => rmSync(directory, { recursive: true, force: true }))

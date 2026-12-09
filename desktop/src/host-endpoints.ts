@@ -1,24 +1,16 @@
 import { lstatSync, unlinkSync } from "node:fs"
 import net from "node:net"
 
-/** A service's endpoint as declared in the layout file: its type plus that type's own settings. */
 export type EndpointDeclaration = { type: string } & Readonly<Record<string, unknown>>
 
-/** What the layout knows when an endpoint type turns a declaration into an address. */
 export interface EndpointContext {
-	/** The host path behind a container path. */
 	hostPath(containerPath: string): string
-	/** The API container's declared environment. */
 	containerEnvironment: Readonly<Record<string, string>>
 }
 
-/** How the desktop reaches one kind of host service endpoint. A new transport is a new entry in `endpointTypes`. */
 export interface EndpointType {
-	/** The address the service serves on, from its declaration. */
 	resolve(declaration: EndpointDeclaration, context: EndpointContext): string
-	/** Whether a service accepts connections at `address`. */
 	answers(address: string): Promise<boolean>
-	/** Remove what a stopped service left at `address`; false when a running service already answers there. */
 	clear(address: string): Promise<boolean>
 }
 
@@ -32,7 +24,6 @@ function socketAnswers(address: string): Promise<boolean> {
 	})
 }
 
-/** A socket file in a folder shared with the container; `variable` names the API's setting holding its container path. */
 const unixSocket: EndpointType = {
 	resolve(declaration, context) {
 		const variable = declaration.variable

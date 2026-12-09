@@ -23,7 +23,6 @@ interface Fixture {
 	service: HostServiceLayout
 	address: string
 	services: HostServices
-	/** The arguments of each environment sync the services asked for. */
 	syncs: string[][]
 }
 

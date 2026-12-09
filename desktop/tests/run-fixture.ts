@@ -35,7 +35,6 @@ export async function start(page: Page, backend: Backend) {
 	await launchButton(page, "existing-project").click()
 	await expect(replyBox(page)).toBeFocused()
 }
-/** The row's Launch button starts a run with the project's saved capabilities. */
 export const launchButton = (page: Page, project: string) =>
 	page.locator(".agent-hud__project-row", { hasText: project }).getByRole("button", { name: "Launch", exact: true })
 export async function view(page: Page, label: string) {
@@ -44,7 +43,6 @@ export async function view(page: Page, label: string) {
 export const output = (page: Page) => page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll")
 export const replyBox = (page: Page) => page.getByRole("textbox", { name: "Reply text", exact: true })
 export const runStatus = (page: Page) => page.getByRole("status", { name: "Run status" })
-/** A finished or missing run leaves Current Runs for the overview. */
 export async function expectOverview(page: Page) {
 	await expect(page.locator(".agent-hud__project-row").first()).toBeVisible()
 	await expect(replyBox(page)).toHaveCount(0)

@@ -18,7 +18,6 @@ export function json(response: ServerResponse, body: unknown, status = 200) {
 	response.end(JSON.stringify(body))
 }
 export type Handler = (response: ServerResponse, body: unknown) => void
-/** The HTTP backend every launch connects to; tests change its handlers and read its requests. */
 export interface FakeBackend {
 	url: string
 	handlers: Map<string, Handler>
@@ -30,10 +29,6 @@ const mockModels = [
 	{ model_id: "mock-fast", label: "Mock fast model", accepts_images: false, input_price_per_million_tokens: 0.05, output_price_per_million_tokens: 0.2 },
 	{ model_id: "mock-extended", label: "Mock extended context model", accepts_images: true, input_price_per_million_tokens: 2, output_price_per_million_tokens: 10 },
 ]
-/**
- * The preview run's history; its last message is the prompt the run awaits a reply to.
- * Markdown hard breaks (a trailing backslash) keep each sentence on its own line.
- */
 export const previewMessages = [
 	`Mock run created.
 
@@ -55,10 +50,6 @@ You can move the panel divider to give the message or your draft more room.\\
 Your draft stays here while you explore the other views.`,
 ]
 
-/**
- * One dormant `preview` project whose launch opens a run awaiting a reply, and three
- * mock models. As in the real backend, the chosen model is kept.
- */
 function previewHandlers(): Map<string, Handler> {
 	let model = mockModels[0].model_id
 	let launched = false
@@ -100,7 +91,6 @@ function previewHandlers(): Map<string, Handler> {
 	])
 }
 
-/** Unsaved projects answer null and saves echo, unless a test sets an exact handler. */
 function capabilityDefault(method: string, url: string): Handler | undefined {
 	if (!/^\/capabilities\/[^/]+$/.test(url)) return undefined
 	if (method === "GET") return response => json(response, null)
@@ -109,7 +99,6 @@ function capabilityDefault(method: string, url: string): Handler | undefined {
 }
 
 export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBackend; desktop: { app: ElectronApplication; page: Page } }>({
-	/** Extra Chromium switches, such as a fake microphone. */
 	launchSwitches: [[], { option: true }],
 	// eslint-disable-next-line no-empty-pattern
 	fakeBackend: async ({}, use) => {
@@ -193,21 +182,10 @@ export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBac
 	}, { timeout: 60_000 }],
 })
 
-/** The startup screen has handed the window over to the application. */
 export async function startupDone(page: Page) {
 	await expect(page.locator(".startup")).toHaveCount(0)
 }
 
-/**
- * Reduced motion settles the launch animation, which startup.spec.ts covers
- * itself. The emulation ends with the startup screen, since reduced motion also
- * stills the HUD's own animations.
- *
- * Ending the emulation starts the entrance animations it had switched off, such
- * as the overview's 8px slide, although the screen has long been drawn. They are
- * ended here: a click during the slide presses a button that then moves from
- * under the pointer, so the release misses it and nothing is clicked.
- */
 export async function skipIntro(page: Page) {
 	await page.emulateMedia({ reducedMotion: "reduce" })
 	await startupDone(page)
@@ -219,14 +197,12 @@ export async function skipIntro(page: Page) {
 	})
 }
 
-/** Reload the document, skipping the launch animation it plays again. */
 export async function reloadApp(page: Page) {
 	await page.emulateMedia({ reducedMotion: "reduce" })
 	await page.reload()
 	await skipIntro(page)
 }
 
-/** Close through the native window, as a user does, then start again on the same profile and backend. */
 export async function reopen(app: ElectronApplication, profile: string, backendUrl: string): Promise<ElectronApplication> {
 	const exited = once(app.process(), "exit")
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
@@ -240,7 +216,6 @@ export async function reopen(app: ElectronApplication, profile: string, backendU
 	})
 }
 
-/** Header selectors are buttons named after their current value, with listbox menus. */
 export const modelTrigger = (page: Page) => page.locator(".agent-hud__model-trigger:not(.agent-hud__view-trigger, .agent-hud__run-trigger)")
 export const viewTrigger = (page: Page) => page.locator(".agent-hud__view-trigger")
 export const runTrigger = (page: Page) => page.locator(".agent-hud__run-trigger")
@@ -250,7 +225,6 @@ export async function chooseView(page: Page, name: string) {
 	await page.getByRole("listbox", { name: "HUD view" }).getByRole("option", { name, exact: true }).click()
 }
 
-/** A model option is named by its label, then its icons and prices. */
 export const modelOption = (page: Page, label: string) =>
 	page.getByRole("listbox", { name: "Base model" }).getByRole("option", { name: new RegExp(`^${label} `) })
 
@@ -268,11 +242,9 @@ export async function waitForPanelLayout(page: Page) {
 	})
 }
 
-/** Resolve once the renderer has drawn two frames; a hidden page draws none. */
 const framesDrawn = (page: Page) => page.evaluate(() => new Promise<boolean>(resolve =>
 	requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.visibilityState === "visible")))))
 
-/** The window's and renderer's state, so a failure on a CI runner can be diagnosed. */
 async function describeWindow(app: ElectronApplication, page: Page): Promise<string> {
 	const host = await app.evaluate(({ BrowserWindow }) => {
 		const window = BrowserWindow.getAllWindows()[0]
@@ -289,11 +261,6 @@ async function describeWindow(app: ElectronApplication, page: Page): Promise<str
 	return `Window: ${JSON.stringify(host)}\nRenderer: ${JSON.stringify(renderer)}`
 }
 
-/**
- * The first launch on a cold CI runner can take many seconds to draw its first
- * frame, although its document is ready. Wait for two drawn frames, asking the
- * window to show and repaint after each second without one.
- */
 async function waitForDrawing(app: ElectronApplication, page: Page) {
 	const deadline = Date.now() + 60_000
 	while (Date.now() < deadline) {
@@ -378,12 +345,10 @@ export async function captureNative(app: ElectronApplication, page: Page, width:
 	return screenshot
 }
 
-/** Alerts inside the HUD, outside the notifications: there must be none, so nothing moves. */
 export function inlineAlerts(page: Page) {
 	return page.locator(".agent-hud [role=alert], .startup [role=alert]")
 }
 
-/** A notification toast, found by its title; problems and statuses never render inline. */
 export function toast(page: Page, title: string) {
 	return page.getByRole("region", { name: "Notifications" }).locator(".agent-error-toast--visible")
 		.filter({ has: page.locator(".agent-error-toast__title", { hasText: title }) })

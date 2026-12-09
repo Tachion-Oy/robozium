@@ -19,7 +19,6 @@ const saveForm = (page: Page) => page.getByRole("form", { name: "Save environmen
 const saves = (backend: Backend) => backend.requests.filter(request => request.method === "POST" && request.path === "/credentials/environment")
 const alert = (page: Page, title: string) => page.getByRole("alert").filter({ hasText: title })
 
-/** The backend's status: a successful write that applies on restart sets `restart`. */
 function credentials(backend: Backend) {
 	const state = { restart: false }
 	backend.handlers.set("GET /credentials", response => json(response,
@@ -400,15 +399,8 @@ test("importing a folder uploads the files its catalog lists under their relativ
 	}
 })
 
-/** A folder's files and subfolders; `null` is a folder Chromium refuses to read, as one with links out of the tree. */
 type Tree = { [name: string]: string | Tree | null }
 
-/**
- * Synthetic drags cannot hold a real folder, so the drop carries a fake directory per top
- * folder. A real drop in the app offers a directory handle, which is read first; `entries`
- * leaves it out to test the entry reader. Both fakes answer by name only, as the reader asks,
- * and a `null` folder refuses every read.
- */
 async function drop(target: Locator, folders: Tree, reader: "handle" | "entries" = "handle") {
 	await target.evaluate((element, { folders, reader }) => {
 		type Tree = { [name: string]: string | Tree | null }
@@ -466,7 +458,6 @@ async function drop(target: Locator, folders: Tree, reader: "handle" | "entries"
 	}, { folders, reader })
 }
 
-/** A checkout: the catalog's packages beside files, caches and virtual environments the import leaves alone. */
 const checkout: Tree = {
 	"robozium.json": JSON.stringify({ tools: ["tools/search"], env: [".env.example"] }),
 	".env.example": "DROPPED_KEY=\n",

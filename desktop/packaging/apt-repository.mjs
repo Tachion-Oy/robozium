@@ -13,7 +13,6 @@ function run(command, args, options = {}) {
 	return execFileSync(command, args, { encoding: "utf8", ...options })
 }
 
-/** The latest release's tag, or null when the repository has no release yet. */
 function latestRelease() {
 	try {
 		return run("gh", ["release", "view", "--json", "tagName", "--jq", ".tagName"], { stdio: ["ignore", "pipe", "pipe"] }).trim()
