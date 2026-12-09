@@ -2,7 +2,6 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { BackendApi } from "../../src/backend-api.ts"
 
-/** An API answering each route with a fixed body and status, recording what was asked. */
 function api(routes: Record<string, { body: unknown; status?: number }>) {
 	const requests: string[] = []
 	const fetcher = async (url: string | URL | Request, init?: RequestInit) => {

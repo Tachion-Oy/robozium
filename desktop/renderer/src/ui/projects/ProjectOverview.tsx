@@ -12,10 +12,8 @@ import { HudButton } from "../hud/HudButton"
 
 type ProjectOverviewProps = {
 	projects: ProjectQueryState
-	/** A launch already in flight refuses another. */
 	mutations: Pick<ProjectMutations, "launch" | "cancel" | "remove">
 	navigationPending: boolean
-	/** API keys are missing: every row is disabled and only Start Here works; it opens the guide. */
 	locked: boolean
 	onOpenRun: (runId: string, project: string) => void
 	onSelectCapabilities: (project: string | null, archived: boolean) => void

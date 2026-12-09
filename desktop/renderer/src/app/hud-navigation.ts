@@ -11,7 +11,6 @@ export type HudScreenOption = {
 export type LaunchDraft = {
 	project: string | null
 	name: string
-	/** Null restores saved choices; an object is the user's current draft. */
 	selection: CapabilitySelection | null
 	archived: boolean
 }
@@ -29,18 +28,14 @@ export type HudNavigationEvent =
 	| { type: "launch_renamed"; from: string; project: string }
 	| { type: "launch_closed" }
 
-/** What the app's state allows: a live run has Current Runs; setup and a pending restart lock the HUD. */
 export type HudLimits = {
 	runLive: boolean
-	/** No API keys are configured yet: only the overview, the guide and Environment open. */
 	setupRequired: boolean
-	/** A change waits for Restart app: only Environment stays open. */
 	restartRequired: boolean
 }
 
 export const initialHudNavigation: HudNavigation = { screen: "projects", launch: null }
 
-/** Draft lifetime follows navigation actions, independently of mounted screens. Launch is selected only with a draft. */
 export function reduceHudNavigation(
 	state: HudNavigation,
 	event: HudNavigationEvent,
@@ -77,7 +72,6 @@ export function reduceHudNavigation(
 	}
 }
 
-/** The screen the HUD shows: the selected one, or the overview (Environment under a restart) while it is closed. */
 export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen {
 	if (limits.restartRequired) return "environment"
 	if (limits.setupRequired) {
@@ -88,7 +82,6 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 	return selected
 }
 
-/** The view menu's entries: always the same, so an open menu never moves; a closed one is disabled. */
 export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: HudLimits): HudScreenOption[] {
 	const locked = limits.setupRequired || limits.restartRequired
 	const overviewClosed = limits.restartRequired || (limits.setupRequired && screen !== "environment")
@@ -101,7 +94,6 @@ export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: Hu
 	]
 }
 
-/** The overview and Launch keep the same gap below the selectors, whatever the run state. */
 export function hasOverviewLayout(screen: HudScreen): boolean {
 	return screen === "projects" || screen === "launch"
 }

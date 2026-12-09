@@ -15,7 +15,6 @@ type CapabilitySelectorProps = {
 	disabled: boolean
 	onChange: (change: Partial<Pick<LaunchDraft, "name" | "selection">>) => void
 	onCancel: () => void
-	/** Resolves true once the project carries the new name. */
 	onRename: (project: string, name: string) => Promise<boolean>
 	onArchive: (project: string, archived: boolean) => Promise<void>
 	onSubmit: (selection: CapabilitySelection) => void
@@ -26,13 +25,11 @@ const CAPABILITY_GROUPS = [
 	{ label: "Selectable", selectable: true },
 ] as const
 
-/** What the selection holds for a capability; false when it is off. */
 function chosen(selection: CapabilitySelection | null, name: string): boolean | SkillLoading {
 	if (selection === null || !Object.hasOwn(selection, name)) return false
 	return selection[name]
 }
 
-/** A selectable capability is as chosen; a fixed one is as declared. */
 function capabilityState(capability: CapabilityView, selection: CapabilitySelection | null): CapabilityState {
 	const choice = capability.selectable ? chosen(selection, capability.name) : capability.loading ?? true
 	if (choice === false) return CapabilityState.Off

@@ -49,7 +49,6 @@ class Project:
         return self.sandbox.project_memory_dir()
 
     def _metadata_file(self, name: str) -> Path:
-        """Keep app metadata in the project, rejecting redirected paths."""
         path = self.root / ".robozium" / name
         if (
             path.parent.is_symlink()
