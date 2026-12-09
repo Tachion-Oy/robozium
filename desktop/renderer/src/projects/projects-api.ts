@@ -24,19 +24,16 @@ export async function listProjects(client: DesktopApiClient, signal: AbortSignal
 	return parse(Projects, await client.request("/projects", { signal }))
 }
 
-/** Creation answers with the backend-chosen slug only. */
 export async function createProject(client: DesktopApiClient, name: string, signal: AbortSignal): Promise<string> {
 	return parse(Created, await client.request("/projects", { method: "POST", json: { name }, signal })).slug
 }
 
 const projectPath = (slug: string) => `/projects/${encodeURIComponent(slug)}`
 
-/** False means the backend refused because the project has nothing to cancel. */
 export async function cancelProject(client: DesktopApiClient, slug: string, signal: AbortSignal): Promise<boolean> {
 	return parse(Acknowledgement, await client.request(`${projectPath(slug)}/cancel`, { method: "POST", signal })).ok
 }
 
-/** Renaming answers with the backend-chosen slug of the new name. */
 export async function renameProject(client: DesktopApiClient, slug: string, name: string, signal: AbortSignal): Promise<string> {
 	return parse(Created, await client.request(`${projectPath(slug)}/rename`, { method: "POST", json: { name }, signal })).slug
 }

@@ -13,11 +13,6 @@ import { ProjectStatus, type ProjectRow } from "./project-rows"
 
 export type ProjectMutationKind = "cancel" | "delete"
 
-/**
- * A mutation is "requesting" until its request settles, then "settling" until a
- * listing confirms it. A listing never ends a mutation that is still requesting,
- * so a late cancellation cannot reach a run launched in the meantime.
- */
 export interface PendingMutation {
 	kind: ProjectMutationKind
 	phase: "requesting" | "settling"
@@ -25,26 +20,20 @@ export interface PendingMutation {
 
 export interface ProjectMutations {
 	pending: ReadonlyMap<string, PendingMutation>
-	/** Changes whenever a request settles, so a listing can be read again. */
 	revision: number
 	cancel: (slug: string) => Promise<void>
 	remove: (slug: string) => Promise<void>
-	/** The project's new slug, or null when the rename failed and was reported. */
 	rename: (slug: string, name: string) => Promise<string | null>
 	archive: (slug: string, archived: boolean) => Promise<boolean>
-	/** End settling mutations whose outcome this listing shows. */
 	settle: (rows: readonly ProjectRow[]) => void
-	/** Launch commands outlive the selector; failures remain visible after dismissal. A launch in flight refuses another at once. */
 	launch: (draft: LaunchDraft) => Promise<boolean>
 	launching: boolean
-	/** The existing project being launched; a new project has no row yet. */
 	opening: string | null
 }
 
 export interface LaunchCallbacks {
 	onLaunched: (runId: string, project: string) => void
 	onProjectCreated: (name: string, project: string) => void
-	/** A launch asks for the password first when the secrets are locked. */
 	secrets: SecretsGate
 }
 
@@ -53,9 +42,7 @@ const LOCKED_LAUNCH = "Unlock secrets before starting a run."
 interface WriteNotice {
 	title: string
 	message: string
-	/** Shown when the backend answers but refuses. */
 	refused?: string
-	/** Shown when the request itself fails. */
 	failed: string
 }
 
@@ -88,7 +75,6 @@ export function useProjectMutations(
 		return next
 	})
 
-	/** Send one mutation and never repeat it; its settling changes the revision. */
 	const send = async (
 		slug: string,
 		kind: ProjectMutationKind,

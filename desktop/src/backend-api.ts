@@ -1,6 +1,5 @@
 import { z } from "zod"
 
-/** Each request's own limit, within the caller's signal. */
 const REQUEST_TIMEOUT_MS = 5000
 
 const Ready = z.object({ status: z.string() })
@@ -16,7 +15,6 @@ export class BackendApi {
 		this.fetcher = fetcher
 	}
 
-	/** Whether the API reports itself ready; any failure to answer counts as not ready. */
 	async ready(signal: AbortSignal): Promise<boolean> {
 		try {
 			return Ready.parse(await this.request("/ready", "GET", signal, 2500)).status === "ready"
@@ -26,14 +24,12 @@ export class BackendApi {
 		}
 	}
 
-	/** The slugs of projects with a run or its background work still active. */
 	async activeProjects(signal: AbortSignal): Promise<string[]> {
 		const projects = Projects.safeParse(await this.request("/projects", "GET", signal))
 		if (!projects.success) throw new Error("The backend returned an invalid project list.")
 		return projects.data.filter(project => project.status !== "dormant" && project.status !== "archived").map(project => project.slug)
 	}
 
-	/** Cancel the project's run and background work, as the HUD's Cancel does. */
 	async cancelProject(slug: string, signal: AbortSignal): Promise<void> {
 		Acknowledgement.parse(await this.request(`/projects/${encodeURIComponent(slug)}/cancel`, "POST", signal))
 	}

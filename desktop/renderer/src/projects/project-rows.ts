@@ -1,9 +1,3 @@
-/**
- * Runs Overview is project-centric: every project is one row. "Running"/"waiting"
- * is just the status of a project that currently has a live run; everything else
- * is "dormant" — it exists on disk and can be resumed (its memory is loaded when
- * a new run starts). Clicking a dormant row opens the capability selector.
- */
 export enum ProjectStatus {
 	Running = "running",
 	AwaitingUserInput = "awaiting_user_input",
@@ -19,7 +13,6 @@ export type ProjectRow = {
 	slug: string
 	status: ProjectStatus
 	runId: string | null
-	/** Seconds since the epoch, or null when the backend does not know. */
 	createdAt: number | null
 }
 
@@ -30,7 +23,6 @@ export function isActiveRunStatus(status: ProjectStatus): boolean {
 	)
 }
 
-/** Optimistically mark the projects with active cancel intent as cancelling. */
 export function markProjectsCancelling(
 	rows: ProjectRow[],
 	slugs: Iterable<string>,
@@ -42,7 +34,6 @@ export function markProjectsCancelling(
 	)
 }
 
-/** Optimistically mark the one project whose run is being opened. */
 export function markProjectOpening(
 	rows: ProjectRow[],
 	slug: string | null,

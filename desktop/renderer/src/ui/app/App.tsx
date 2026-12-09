@@ -42,11 +42,8 @@ const noEvents: readonly RunRecord[] = []
 interface AppProps {
 	client: DesktopApiClient
 	connected: boolean
-	/** The startup screen covers the HUD. */
 	covered: boolean
-	/** A backend restart, recreate or the close runs under the startup screen; the backend may be down. */
 	operating: boolean
-	/** Backend restarts, covered by the startup screen. */
 	backend: BackendOperations
 }
 

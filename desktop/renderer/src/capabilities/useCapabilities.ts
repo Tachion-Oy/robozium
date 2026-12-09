@@ -6,7 +6,6 @@ import { resolveCapabilitySelection } from "./capabilities"
 
 export interface CapabilitiesState {
 	catalog: CapabilityView[] | null
-	/** Saved choices reconciled with the catalogue, before the user edits them. */
 	initialSelection: CapabilitySelection | null
 	error: string | null
 	retry: () => void
