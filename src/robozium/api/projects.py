@@ -65,7 +65,6 @@ class Project:
 
     @property
     def archived_file(self) -> Path:
-        """Present while the project is archived."""
         return self._metadata_file("archived")
 
     def artifact_dir(self, name: str) -> Path:

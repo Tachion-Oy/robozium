@@ -13,7 +13,6 @@ export type LaunchDraft = {
 	name: string
 	/** Null restores saved choices; an object is the user's current draft. */
 	selection: CapabilitySelection | null
-	/** Whether the project was in the archive when the draft opened. */
 	archived: boolean
 }
 

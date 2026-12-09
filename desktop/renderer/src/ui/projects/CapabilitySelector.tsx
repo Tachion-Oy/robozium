@@ -17,7 +17,6 @@ type CapabilitySelectorProps = {
 	onCancel: () => void
 	/** Resolves true once the project carries the new name. */
 	onRename: (project: string, name: string) => Promise<boolean>
-	/** Leaves the selector once the project is in or out of the archive. */
 	onArchive: (project: string, archived: boolean) => Promise<void>
 	onSubmit: (selection: CapabilitySelection) => void
 }

@@ -31,7 +31,6 @@ export interface ProjectMutations {
 	remove: (slug: string) => Promise<void>
 	/** The project's new slug, or null when the rename failed and was reported. */
 	rename: (slug: string, name: string) => Promise<string | null>
-	/** False when the change failed and was reported. */
 	archive: (slug: string, archived: boolean) => Promise<boolean>
 	/** End settling mutations whose outcome this listing shows. */
 	settle: (rows: readonly ProjectRow[]) => void
@@ -112,7 +111,6 @@ export function useProjectMutations(
 		}
 	}
 
-	/** Send one write that no row waits on; null when it failed and was reported. */
 	const write = async <T,>(title: string, message: string, operation: (signal: AbortSignal) => Promise<T>): Promise<T | null> => {
 		const signal = lifetime()
 		try {
