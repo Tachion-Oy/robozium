@@ -12,7 +12,6 @@ for (const method of ["getBackendStatus", "getHostServices", "getBackendConnecti
 			return response.headers.get("Content-Security-Policy")
 		}, documentUrl)
 		expect(csp?.split("; ")).toContain(`connect-src ${fakeBackend.url}`)
-		// Retry has no startup to repeat for a backend this launch does not manage.
 		await page.evaluate(() => window.robozium.retryBackend())
 		expect(await app.evaluate(async ({ BrowserWindow }, { documentUrl, preload, method }) => {
 			const other = new BrowserWindow({ show: false, webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false } })
@@ -29,7 +28,6 @@ for (const method of ["getBackendStatus", "getHostServices", "getBackendConnecti
 			} finally { other.destroy() }
 		}, { documentUrl, preload, method })).toBe("denied")
 		await app.evaluate(async ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].loadURL("data:text/html,untrusted"))
-		// Main sees the load finish before the page's new document is ready for script.
 		await page.waitForURL("data:text/html,untrusted")
 		expect(await page.evaluate(async method => {
 			try {
@@ -64,7 +62,6 @@ test("the CSP admits bundled images, which the overview's display art uses, loca
 	}, documentUrl)
 	const directives = csp!.split("; ")
 	expect(directives).toContain("default-src 'none'")
-	// Bundled art, local reply previews, https web images and the backend's hub images load; nothing else does.
 	expect(directives.filter(directive => directive.startsWith("img-src"))).toEqual([`img-src 'self' blob: https: ${fakeBackend.url}`])
 	expect(svg).toEqual({ status: 200, type: "image/svg+xml" })
 	const art = page.locator(".display-art--new-project")

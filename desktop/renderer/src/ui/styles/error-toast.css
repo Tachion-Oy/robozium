@@ -1,15 +1,7 @@
-/* The toasts start 1rem under the HUD's header, so they never cover its selectors;
-   without a header, as on the startup screen, 1rem from the window's top. */
 .agent-toast-viewport {
   top: calc(anchor(--hud-header bottom, 0px) + 1rem);
 }
 
-/* ---------------------------------------------------------------------------
- * Global error toast
- * ------------------------------------------------------------------------- */
-
-/* Toast for runtime errors, under the HUD's header. Layout lives in JSX;
-   this block owns only visual treatment + motion. */
 .agent-error-toast {
   --notification-toast-accent: var(--term-error);
   --notification-toast-bg: #160004;
@@ -158,7 +150,6 @@
 }
 
 :is(.agent-error-toast__dismiss, .agent-error-toast__action) {
-  /* At least the 24px pointer target size, even at small zooms. */
   min-block-size: 24px;
   border: 1px solid
     color-mix(in oklab, var(--notification-toast-accent) 46%, transparent);
@@ -200,7 +191,6 @@
   text-shadow: var(--notification-toast-glow);
 }
 
-/*  Light error toast variant: the tone's accent at the strength the row buttons use. */
 :root[data-theme="light"] .agent-error-toast {
     --notification-toast-bg: var(--hud-input-bg);
     border: 2px solid

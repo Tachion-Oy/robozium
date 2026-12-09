@@ -1,11 +1,8 @@
-// Project requests and validation of the summaries returned by the backend.
-// Rows and their writes belong to useProjectQuery; this module has no React state.
 import { z } from "zod"
 import { type DesktopApiClient } from "../api/client"
 import { nonBlank, orNull, parsePayload } from "../api/payload"
 import { ProjectStatus, type ProjectRow } from "./project-rows"
 
-// The backend owns status precedence; "opening" and "deleting" exist only as local overview marks.
 const ProjectSummaryStatus = z.enum([
 	ProjectStatus.Running, ProjectStatus.AwaitingUserInput, ProjectStatus.Cancelling, ProjectStatus.Syncing, ProjectStatus.Dormant,
 ])

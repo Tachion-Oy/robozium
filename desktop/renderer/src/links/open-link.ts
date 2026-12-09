@@ -1,4 +1,3 @@
-// Open agent links through the desktop bridge; main validates every target.
 import { bridgeErrorMessage } from "../feedback/bridge-error"
 import { showErrorToast } from "../feedback/notices"
 

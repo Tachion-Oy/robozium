@@ -121,7 +121,6 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
 ) -> None:
     """Configured project paths match the shared permission boundaries."""
     write_config(tmp_path)
-    # In the hub, as the backend layout places it.
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(tmp_path / "sandbox" / "tool-data"))
     hub = load_hub(start=tmp_path)
     project = hub.project("My Project")
@@ -154,7 +153,6 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
     in_readonly = sandbox.readonly_dir / "ref.md"
     assert _verdict(in_project, Operation.CREATE) == ActionVerdict.allow
     assert _verdict(in_readonly, Operation.CREATE) == ActionVerdict.deny
-    # File commands may read what tools and skills saved; only those tools change it.
     saved = Path(os.environ[env.TOOL_DATA_DIR]) / "email" / "signature.json"
     assert _verdict(saved, Operation.READ) == ActionVerdict.allow
     assert _verdict(saved, Operation.CREATE) == ActionVerdict.deny

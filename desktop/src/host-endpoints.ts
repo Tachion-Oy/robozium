@@ -26,7 +26,6 @@ function socketAnswers(address: string): Promise<boolean> {
 	return new Promise(resolve => {
 		const connection = net.createConnection(address)
 		connection.setTimeout(1000)
-		// Hang up without cutting off what the service sends first, so a probe is not a delivery failure.
 		connection.once("connect", () => { resolve(true); connection.resume().end() })
 		connection.once("timeout", () => { connection.destroy(); resolve(false) })
 		connection.once("error", () => resolve(false))
@@ -51,7 +50,6 @@ const unixSocket: EndpointType = {
 		}
 		if (!entry.isSocket()) throw new Error(`${address} is not a socket. Remove it, then retry.`)
 		if (await socketAnswers(address)) return false
-		// A crashed service leaves its socket behind, and services refuse to replace one.
 		unlinkSync(address)
 		return true
 	},

@@ -21,7 +21,6 @@ export function prepareRun(backend: Backend, id = "run-one", project = "existing
 	let closed = 0
 	backend.handlers.set("POST /run/create", response => json(response, { run_id: id }))
 	backend.handlers.set(`GET /run/${id}`, response => json(response, snapshot({ project })))
-	// No staged reply images unless a test stages some.
 	if (!backend.handlers.has(`GET /run/${id}/files`)) backend.handlers.set(`GET /run/${id}/files`, response => json(response, []))
 	backend.handlers.set(`GET /run/${id}/stream`, response => {
 		response.writeHead(200, { "Content-Type": "text/event-stream" })

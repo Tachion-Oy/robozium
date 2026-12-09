@@ -17,7 +17,6 @@ from robozium.hub.application import AttachmentSettings
 
 FORMATS = {"PNG": "png", "JPEG": "jpeg", "WEBP": "webp", "GIF": "gif"}
 AttachmentKind = Literal["image", "file"]
-# Other files keep a plain extension so the agent's readers recognise them.
 _EXTENSION = re.compile(r"[a-z0-9]{1,10}")
 
 
@@ -52,7 +51,6 @@ class UploadedFile:
         try:
             with PillowImage.open(BytesIO(data)) as image:
                 format = FORMATS.get(image.format or "")
-                # Formats models do not take stay files the agent can copy.
                 if format is None or getattr(image, "is_animated", False):
                     return cls._file(name, data)
                 if image.width * image.height > settings.max_pixels:
@@ -130,7 +128,6 @@ class RunAttachments:
             raise ValueError("Attachment directories must not use symbolic links")
         self.path.mkdir(parents=True, exist_ok=True)
         path = self.path / f"{uuid4().hex}{file.suffix}"
-        # Failed exclusive creation must not unlink an existing file.
         stream = path.open("xb")
         try:
             with stream:

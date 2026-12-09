@@ -230,7 +230,6 @@ def test_unlock_replies_while_a_dependency_check_still_runs(tmp_path, monkeypatc
         response = client.post("/credentials/unlock", json={"password": "test-password"})
         assert response.status_code == 200
         assert response.json()["locked"] is False
-        # The reply came while the unlock's refresh still runs.
         assert len(client.app.state.dependency_refreshes) == 1
         release.set()
         deadline = time.monotonic() + 2
@@ -339,7 +338,6 @@ def test_first_setup_save_loads_keys_without_restart(tmp_path, monkeypatch, secr
         "restart_required": False,
     }
     assert client.post("/run/create", json={"project": "demo"}).status_code != 423
-    # Clearing forgets keys this process loaded, as after an unlock.
     assert client.post("/credentials/clear").status_code == 200
     assert ("TEST_GROQ_API_KEY" in os.environ) is not secret
 
@@ -422,7 +420,6 @@ def test_desktop_environment_files_load_as_written_below_container_values(tmp_pa
         {"TEST_MAIL_HOST": "manual", "TEST_GROQ_API_KEY": "line one\nline two", "TEST_ONLY_PASSWORD": "file"}
     ))
     for name in ("TEST_MAIL_PASSWORD", "TEST_MAIL_HOST", "TEST_GROQ_API_KEY"):
-        # Set, then deleted, so the test restores whatever the loader adds.
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
     monkeypatch.setenv("TEST_ONLY_PASSWORD", "container")

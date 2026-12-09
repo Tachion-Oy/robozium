@@ -1,4 +1,3 @@
-// The prompt can show a typed command before the caret.
 import { StreamLogRole } from "../../log/view-model"
 import { TerminalCursor } from "./TerminalCursor"
 

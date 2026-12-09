@@ -1,4 +1,3 @@
-// Contracts come from the desktop capability API.
 import type { CapabilitySelection, CapabilityView } from "./capabilities-api"
 
 /** A capability's state for a launch. Only a skill can be on demand: listed for the agent, which loads it when it needs it. */

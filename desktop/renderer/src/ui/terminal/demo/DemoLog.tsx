@@ -1,4 +1,3 @@
-// The placeholder's prompt can carry a typed command.
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import {
 	StreamLogItemKind,
@@ -15,8 +14,6 @@ import {
 	renderRevealItem,
 } from "../renderContent"
 
-// Startup intro choreography. Rows enter in a tight cascade so Chromium
-// paints a small moving front instead of revealing every line simultaneously.
 const INTRO_CHARS_PER_SECOND = 160
 const INTRO_ROW_DELAY_MS = 85
 const INTRO_ALTERNATE_DIRECTION = true
@@ -72,11 +69,6 @@ export function IntroStream({ onIntroDone }: { onIntroDone: () => void }) {
 		() => placeholderLogItems.map(introRevealText),
 		[],
 	)
-	// Settled render of every item, memoised so finished lines don't re-parse
-	// (JSON.parse + regex) on every animation frame. For messages we cross-fade
-	// the formatted (tag / emphasis) layer in over a plain-looking, pixel-aligned
-	// copy underneath, so the decoration materialises instead of popping and the
-	// glyphs never move.
 	const settled = useMemo(
 		() =>
 			placeholderLogItems.map((item, i) => (

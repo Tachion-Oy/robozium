@@ -1,5 +1,3 @@
-// Stage files for a run's next reply (`/run/{id}/files`) and address hub files.
-// The reply attachment draft owns the queue; requests here have no local state.
 import { z } from "zod"
 import { type DesktopApiClient } from "../api/client"
 import { nonBlank, orNull, parsePayload } from "../api/payload"

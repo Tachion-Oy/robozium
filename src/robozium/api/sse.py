@@ -66,7 +66,7 @@ def event_to_sse_frame(event: PipeEvent) -> str:
                 "sequence": event.sequence,
                 "payload": _drop_none_values(asdict(event)),
             }
-        case _:  # pragma: no cover - protects future event extension.
+        case _:  # pragma: no cover
             payload = {"type": "unknown", "payload": {}}
 
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"

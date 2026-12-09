@@ -98,8 +98,6 @@ class RunEvents:
                     logger.warning("Completion listener raised", exc_info=True)
 
     def dispatch(self, event: PipeEvent) -> PipeEvent:
-        # Sequencing and fanout share one order, without holding the state lock
-        # while calling external listeners (which may read a run snapshot).
         with self._delivery_lock:
             with self._lock:
                 event = self._normalize_and_record(self._state, event)
@@ -138,7 +136,6 @@ class RunEvents:
                 return event
 
     def _record_message_event(self, state: _EventState, event: MessageEvent) -> None:
-        # Serialized as the stream serializes it, so history and live frames agree.
         dumped = event.message.model_dump(mode="json", include={"truncation"})
         payload: RunViewMessagePayload = {
             "role": event.message.role,

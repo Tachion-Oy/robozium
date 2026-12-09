@@ -81,7 +81,6 @@ class EnvironmentSuggestion(BaseModel):
     value: str
     secret: bool
     source: str
-    # The folder the example file is in: in an import, the skill or tool.
     folder: str
 
 
@@ -90,13 +89,11 @@ class EnvironmentImport(BaseModel):
     capabilities: list[CapabilityView]
     variables: list[str]
     active: bool = False
-    # Why the folder did not load at startup; it is skipped until removed.
     error: str | None = None
 
 
 class EnvironmentView(BaseModel):
     revision: str
-    # No run or background work is active; the key file, imports and reset need that.
     idle: bool
     entries: list[EnvironmentEntryView]
     overrides: list[str]
@@ -121,7 +118,6 @@ class EnvironmentSaveResult(BaseModel):
 
 class EnvironmentFileResult(BaseModel):
     status: Literal["replaced"] = "replaced"
-    # True when first-start setup loaded the keys at once; otherwise restart.
     loaded: bool
 
 

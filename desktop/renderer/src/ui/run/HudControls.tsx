@@ -1,5 +1,3 @@
-// `available: false` shows an action disabled until its owner arrives;
-// a pending action is busy under its own label, which a span can truncate.
 import { useFooterActionLayout } from "./useFooterActionLayout"
 import { AudioLevelMeter } from "./AudioLevelMeter"
 import {

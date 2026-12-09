@@ -17,7 +17,6 @@ def free_port() -> int:
 def stop(process: subprocess.Popen | None, *, crash: bool = False) -> None:
     if process is None:
         return
-    # A dead leader may still have descendants holding a listening socket.
     try:
         os.killpg(process.pid, signal.SIGKILL if crash else signal.SIGTERM)
     except ProcessLookupError:

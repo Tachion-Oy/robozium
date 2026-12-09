@@ -40,7 +40,6 @@ function freshBuild(): string[] {
 		...packages.map(name => `Setting up ${name} (1.0) ...`),
 		"Processing triggers for libc-bin (2.36-9+deb12u14) ...",
 		"--> dbcd6e954ae",
-		// The last step is followed by the commit, not by an image ID.
 		...apiTail.flatMap((instruction, index) => [`[2/2] STEP ${index + 5}/14: ${instruction}`, `--> ${index}b563eca7e2`]).slice(0, -1),
 		"[2/2] COMMIT localhost/robozium-desktop-abcdefabcdef-live-api",
 		"--> 83b5ce705aa",
@@ -54,10 +53,8 @@ test("a fresh build advances through the package installation and ends full", ()
 	const fractions = lines.map(line => progress.push(`${line}\n`))
 	assert.ok(fractions.every((fraction, index) => index === 0 || fraction >= fractions[index - 1]), "the bar never moves back")
 	const atLine = (text: string) => fractions[lines.findIndex(line => line.includes(text))]
-	// The package installation is most of the build, and each unpacked package moves the bar.
 	assert.ok(atLine("Setting up fonts-opensymbol") - atLine("Get:1 ") > 0.5)
 	assert.ok(atLine("Unpacking libreoffice-writer") > atLine("Unpacking libreoffice-core"))
-	// Writing the image is the last share; its ID ends the build.
 	assert.ok(atLine("COMMIT") < 1)
 	assert.equal(fractions.at(-1), 1)
 })
@@ -108,10 +105,8 @@ test("an update weighs only the steps it rebuilds", () => {
 	const fractions = lines.map(line => progress.push(`${line}\n`))
 	assert.ok(fractions.every((fraction, index) => index === 0 || fraction >= fractions[index - 1]), "the bar never moves back")
 	const atLine = (text: string) => fractions[lines.findIndex(line => line.includes(text))]
-	// The steps reused from the cache add nothing, at the start or before the copies of the second stage.
 	assert.equal(atLine("STEP 5/7: COPY"), 0)
 	assert.equal(atLine("COPY --from=python-deps /app/.venv"), atLine("[2/2] STEP 1/14"))
-	// Installing the Python packages is the largest share, and uv's phases move the bar through it.
 	assert.ok(atLine("Resolved") < atLine("Downloaded pillow"))
 	assert.ok(atLine("Downloaded pillow") < atLine("Installed"))
 	assert.ok(atLine("Installed") < atLine("Bytecode compiled"))
@@ -165,7 +160,6 @@ test("pulling the base image advances as its layers finish", () => {
 	const fractions = pull.map(line => progress.push(`${line}\n`))
 	assert.ok(fractions[5] > fractions[4], "a finished layer moves the bar")
 	assert.ok(fractions[6] > fractions[5])
-	// The pull is a visible share of a fresh build, unlike a FROM that finds the image local.
 	assert.ok(fractions.at(-1)! > 0.05)
 	assert.ok(fractions.every((fraction, index) => index === 0 || fraction >= fractions[index - 1]))
 })

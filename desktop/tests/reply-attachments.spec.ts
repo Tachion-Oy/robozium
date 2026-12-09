@@ -32,7 +32,6 @@ function stageImages(backend: Backend, pending: Attachment[] = []) {
 		let attachment = pending.find(item => item.upload_id === uploadId)
 		if (!attachment) {
 			next += 1
-			// Like the backend, decide the kind from the bytes: only real PNGs are images.
 			const name = query.get("filename")!
 			const kind = png.subarray(0, 8).equals((body as Buffer).subarray(0, 8)) ? "image" : "file"
 			attachment = { id: `a${next}`, name, path: `.robozium-attachments/a${next}.${name.split(".").pop()}`, kind, upload_id: uploadId }
@@ -106,7 +105,6 @@ test("picker, paste and drop upload images that an image-only reply sends", asyn
 	for (const upload of uploads) {
 		expect(new URL(upload.path, "http://backend").searchParams.get("upload_id")).toMatch(/^[0-9a-f-]{36}$/)
 	}
-	// Local previews load as blob: URLs.
 	for (const preview of await previews(page).all()) {
 		await expect(preview).toHaveAttribute("src", /^blob:/)
 		await expect.poll(() => preview.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(8)
@@ -126,7 +124,6 @@ test("removing and clearing delete staged images; rejected files are explained",
 	await expect(previews(page)).toHaveCount(2)
 	await expect.poll(() => pending.length).toBe(2)
 
-	// A removal hides its preview at once; the request reaches the backend after.
 	await page.getByRole("button", { name: "Remove one.png" }).click()
 	await expect(previews(page)).toHaveCount(1)
 	await expect.poll(() => requestsTo(backend, "DELETE", "/run/run-one/files").map(request => request.path)).toEqual(["/run/run-one/files/a1"])

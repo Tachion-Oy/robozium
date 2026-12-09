@@ -1,6 +1,3 @@
-// Main owns the zoom: the shortcuts and the edge buttons step it the same way, and
-// every start opens at 100%. A zoom change resizes the CSS viewport, so the window's
-// resize event re-reads which way the zoom can still move.
 import { useCallback, useEffect, useState } from "react"
 import type { ZoomState } from "../../../src/bridge"
 import { showErrorToast } from "../feedback/notices"
@@ -22,9 +19,7 @@ export function useZoom(): Zoom {
 			try {
 				const next = await window.robozium.getZoom()
 				if (!cancelled) setState(next)
-			} catch {
-				// The buttons stay usable; a step reports its own failure.
-			}
+			} catch {}
 		}
 		const onResize = () => { void read() }
 		void read()

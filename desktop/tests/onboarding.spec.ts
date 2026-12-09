@@ -27,7 +27,6 @@ test("a live start without keys locks the HUD on Start Here and the guide pages 
 	await expect(newProject(page)).toHaveCount(0)
 	await expect(launchButton(page, "existing-project")).toBeDisabled()
 	await expect(modelSelector(page)).toBeDisabled()
-	// The theme is a display preference, so setup leaves it available.
 	const html = page.locator("html")
 	const theme = await html.getAttribute("data-theme")
 	await page.getByRole("button", { name: "Toggle color theme" }).click()
@@ -40,14 +39,11 @@ test("a live start without keys locks the HUD on Start Here and the guide pages 
 	await expect(menu.getByRole("option", { name: "Environment", exact: true })).toBeEnabled()
 	await page.keyboard.press("Escape")
 
-	// Without a reply form the right edge shows its copy and clear buttons disabled.
 	await expect(page.getByRole("group", { name: "Reply text actions" }).getByRole("button", { name: "Clear reply" })).toBeDisabled()
 	await startHere(page).click()
 	await expect(guide(page)).toContainText("Welcome to Robozium")
 	await expect(guide(page).getByRole("img", { name: "A key next to the Robozium window" })).toBeVisible()
-	// The right edge holds one set of copy and clear buttons, the guide's own.
 	await expect(page.getByRole("group", { name: "Reply text actions" })).toHaveCount(1)
-	// The guide is named onboarding, and its button shows the guide's own markdown file.
 	await expect(page.locator(".agent-hud__header .agent-hud__event-text")).toHaveText("onboarding")
 	await app.evaluate(({ shell }) => {
 		const shown: string[] = []
@@ -66,7 +62,6 @@ test("a live start without keys locks the HUD on Start Here and the guide pages 
 	await arrow(page, "Jump to latest agent message").click()
 	await expect(guide(page)).toContainText("Start your first run")
 	await arrow(page, "Jump to first agent message").click()
-	// Going back from the first page returns to Runs Overview.
 	await arrow(page, "Previous agent message").click()
 	await expect(startHere(page)).toBeVisible()
 })
@@ -80,14 +75,12 @@ test("a dropped key file during setup unlocks the HUD without a restart", async 
 	await backend.open({ awaitOverview: false })
 	await expect(startHere(page)).toBeVisible()
 	await view(page, "Environment")
-	// The chooser accepts a file only once settings have loaded, as Browse shows.
 	await expect(page.getByRole("group", { name: "Key file" }).getByRole("button", { name: "Browse file" })).toBeEnabled()
 	await page.getByRole("group", { name: "Key file" }).getByLabel("Choose key file")
 		.setInputFiles({ name: ".env.encrypt", mimeType: "text/plain", buffer: Buffer.from("A_ENCRYPTED=roboz:x\n") })
 	const prompt = page.getByRole("dialog", { name: "Use key file" })
 	await prompt.getByLabel("Key file password").fill("right")
 	await prompt.getByRole("button", { name: "Use key file" }).click()
-	// Setup ends unlocked, with no restart asked for. Environment never changes the screen.
 	await expect(page.getByRole("status").filter({ hasText: "Keys loaded" })).toBeVisible()
 	await expect(page.getByRole("region", { name: "Environment settings" })).toBeVisible()
 	await view(page, "Runs Overview")

@@ -32,7 +32,6 @@ router = APIRouter(prefix="/credentials/environment")
 _REQUEST_LIMITS = {
     "/credentials/environment": ("application/json", env.MAX_ENV_BYTES),
     "/credentials/environment/import": ("multipart/form-data", env.MAX_PACKAGE_BYTES),
-    # The settings file plus its password, revision and multipart framing.
     "/credentials/environment/file": ("multipart/form-data", env.MAX_ENV_BYTES + 16 * 1024),
 }
 _IMPORTS_PATH = "/credentials/environment/imports/"

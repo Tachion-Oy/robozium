@@ -74,8 +74,6 @@ def test_preflight_is_explicit_and_cannot_bypass_policy(client):
 
 @pytest.mark.parametrize("origin", [ORIGIN, None])
 def test_unhandled_server_errors_preserve_cors_for_allowed_origin(client, origin):
-    # A file at the projects directory provokes a real storage error without
-    # depending on the test user's ability to bypass filesystem permissions.
     directory = client.app.state.hub.settings.sandbox.projects_dir
     directory.parent.mkdir(parents=True, exist_ok=True)
     directory.write_text("not a directory")
@@ -100,7 +98,6 @@ def test_unhandled_server_errors_preserve_cors_for_allowed_origin(client, origin
 
 def test_environment_keeps_validation_storage_and_busy_gate(client, tmp_path):
     client.headers["Origin"] = ORIGIN
-    # Queued before any change: a saved change would lock out new runs.
     client.post("/projects", json={"name": "busy"})
     client.post("/run/create", json={"project": "busy"})
     assert client.delete(ENVIRONMENT).status_code == 409

@@ -1,5 +1,3 @@
-// A backend this launch connects to without managing it, such as a test server or a mock
-// backend started by hand. Only a local HTTP origin is accepted.
 const FLAG = "--backend-url="
 
 /**

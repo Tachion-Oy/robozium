@@ -33,27 +33,15 @@ from roboz.tooling.decorators import factory, tool
 from robozium.api.projects import Project
 from robozium.hub import environment as env
 
-# Per-chunk pause (seconds) the streaming mock inserts between message deltas so
-# the live stream is actually visible in the HUD. Override with
-# ``ROBOZIUM_STREAM_MOCK_DELAY_S``. Only the streaming mock uses this;
-# ``mock_app`` never paces, so its timing is unchanged.
 DEFAULT_STREAM_MOCK_DELAY_S = 0.1
 
-# One-off pause (seconds) before the very first delta of each agent message, so
-# the HUD's pre-stream "waiting" state is visible long enough to inspect the
-# weighting, the placeholder text, and the panel layout before text starts
-# filling in. Override with ``ROBOZIUM_STREAM_MOCK_START_DELAY_S``.
 DEFAULT_STREAM_MOCK_START_DELAY_S = 4.0
 MOCK_SCENARIO_MARKER = ".mock-scenario"
 MOCK_SCENARIO_LLM_ERROR = "llm-error"
 MOCK_SCENARIO_USER_NOTIFICATION = "user-notification"
 
-# These opt-in markers hold the snapshot endpoint for cancellation tests. They
-# are absent on the normal path.
 LIBRARIAN_HOLD_MARKER = ".librarian-hold"
 LIBRARIAN_CANCEL_HOLD_MARKER = ".librarian-cancel-hold"
-# Generous ceiling so a leaked marker can't wedge a shared test backend. The
-# normal path always releases explicitly, so this only bites on a stuck test.
 LIBRARIAN_HOLD_MAX_S = 120.0
 LIBRARIAN_HOLD_POLL_S = 0.05
 ScriptedMockResponse = dict[str, object] | Exception
@@ -262,7 +250,6 @@ class _MockSinks(Capability):
         self.sinks = sinks
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[()]:
-        # Mock pacing and holds must run before the host receives each event.
         existing = pipe.event_sinks
         for sink in existing:
             pipe.unsubscribe(sink)
@@ -351,9 +338,6 @@ def mock_deployment(
             "Open the generated text file"
             "</file>"
         )
-    # The bundle hands the librarian's pipe to the manager so cancel_project can
-    # reach it — same wiring as the application's production deployment.
-    # Without it, cancelling a SYNCING project is a no-op in the mock app.
     return _mock_recipe(
         project,
         responses=responses,
@@ -363,9 +347,6 @@ def mock_deployment(
     )
 
 
-# Long, agent-flavoured prose used only by the streaming mock so the live HUD
-# stream lasts a few seconds (~10x the terse mock responses). It is never used by
-# ``mock_app``, so tests' exact-text assertions are unaffected.
 _STREAM_MOCK_RATIONALE = (
     "I'm taking a moment to think through this out loud so the stream has "
     "something substantial to render. First I consider what the user is most "
@@ -474,9 +455,6 @@ def _streaming_pace_sink(delay_seconds: float, start_delay_seconds: float) -> Ev
     def sink(event: PipeEvent) -> None:
         if not isinstance(event, MessageDeltaEvent):
             return
-        # The first chunk of each message holds the HUD in its pre-stream state;
-        # later chunks just pace the visible fill-in. Note the pipe increments
-        # chunk_index before emitting, so the first delta is index 1, not 0.
         if event.chunk_index == 1:
             if start_delay_seconds > 0:
                 time.sleep(start_delay_seconds)
@@ -487,10 +465,6 @@ def _streaming_pace_sink(delay_seconds: float, start_delay_seconds: float) -> Ev
 
 
 def _paced_event_sinks() -> tuple[EventSink, ...]:
-    # The pace sink must run BEFORE the manager's stream sink: the pipe dispatches
-    # to sinks in registration order, so sleeping here delays when each delta is
-    # pushed to the SSE queue. Placed last, the first delta would already have
-    # reached the client before the pause — text would appear, then freeze.
     return (
         _streaming_pace_sink(
             _stream_mock_delay_seconds(), _stream_mock_start_delay_seconds()

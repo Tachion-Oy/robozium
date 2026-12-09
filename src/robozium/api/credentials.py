@@ -34,12 +34,9 @@ class LoadedCredentials:
 
     def __init__(self, path: Path = DEFAULT_ENCRYPTED_ENV_PATH) -> None:
         self.path = _encrypted_path(path)
-        # Set at startup from the environment files; the first save clears it.
         self.setup_required = False
-        # Set by an environment change that applies only after a restart; never cleared.
         self.restart_required = False
         self.lock = threading.RLock()
-        # Raised by every clear, so an unlock that a clear overtook loads nothing.
         self.generation = 0
         self.keys: dict[str, bytes] = {}
         self.encrypted = _held_ciphertext()
@@ -264,7 +261,6 @@ def get_credentials(request: Request, response: Response) -> CredentialStatus:
 @router.post("/credentials/unlock", response_model=CredentialStatus)
 async def unlock_credentials(request: Request, response: Response) -> CredentialStatus:
     loaded: LoadedCredentials = request.app.state.loaded_credentials
-    # A Cancel sends a clear; one that arrives before this unlock loads wins.
     generation = loaded.generation
     if not credential_status(loaded).available:
         raise HTTPException(

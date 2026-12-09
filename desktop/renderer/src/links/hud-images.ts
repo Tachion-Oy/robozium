@@ -1,11 +1,7 @@
-// A hub image keeps its hub-relative path, which the backend serves
-// and main opens; there is no app-relative proxy. Hub path rules are shared
-// with file links.
 import { hasControlCharacter, joinHubPath } from "./hub-path"
 
 export type HudImageSource = { kind: "web"; url: string } | { kind: "hub"; path: string }
 
-// Markdown encodes spaces and Unicode before invoking urlTransform; raw HTML may carry a literal "%".
 function decodeSegment(segment: string): string {
 	try {
 		return decodeURIComponent(segment)

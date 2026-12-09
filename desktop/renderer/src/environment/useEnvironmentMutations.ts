@@ -1,7 +1,3 @@
-// This app's writes to the saved settings, one at a time. The draft reads and
-// edits them; App passes each write's outcome to it. Requests use the desktop
-// client under its lifetime and deadlines, and an import has a longer deadline than
-// other requests. The backend owns whether a restart is required.
 import { useEffect, useRef, useState } from "react"
 import { ApiError, type DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
@@ -53,7 +49,6 @@ export function useEnvironmentMutations(
 	const lifetime = useClientLifetime(client)
 	const writing = useRef(false)
 	const version = useRef(0)
-	// A new client discards the previous client's write with its lifetime.
 	useEffect(() => () => {
 		setOperation(null)
 		writing.current = false
@@ -98,7 +93,6 @@ export function useEnvironmentMutations(
 	}
 
 	const save = (password: string, entries: EnvironmentEntry[], revision: string) => run("save", false, async (client, signal) => {
-		// Sent once; a conflict or failure keeps the edits for the user to retry.
 		await withDeadline(signal, requestSignal => saveEnvironment(client, {
 			revision,
 			entries: entries.map(({ name, value, secret }) => ({ name, value, secret })),
@@ -117,7 +111,6 @@ export function useEnvironmentMutations(
 		}
 		showNotificationToast({
 			tone: "success", title: "Settings saved",
-			// A pending restart comes from an import, a key file or a reset; those are not in use yet.
 			message: restartRequired ? "Restart the app to apply all your changes." : "Your changes are in use.",
 		})
 		return true
@@ -144,12 +137,10 @@ export function useEnvironmentMutations(
 	}, failure("Remove failed", "Could not remove package"))
 
 	const replaceFile = (file: File, password: string, revision: string) => run<string | null>("file", "", async (client, signal) => {
-		// Sent once; a wrong password or a conflict keeps the chosen file for another try.
 		const { loaded } = await withDeadline(signal, requestSignal =>
 			replaceEnvironmentFile(client, file, revision, password, requestSignal))
 		await readBack(client, signal)
 		if (signal.aborted) return ""
-		// First-start setup loads the keys at once; later replacements apply after a restart.
 		showNotificationToast(loaded
 			? { tone: "success", title: "Keys loaded", message: "Your key file is in use." }
 			: { tone: "success", title: "Key file saved", message: "Use Restart app in Environment, then enter your password." })

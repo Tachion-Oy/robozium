@@ -1,6 +1,3 @@
-// The restart flag and the restart action arrive as props. Every click answers at once:
-// unsaved edits are refused with a toast that says so, and the restart reminder is a
-// toast too, so the button never moves and keeps no state of its own.
 import { useState } from "react"
 import { showErrorToast, showNotificationToast } from "../../feedback/notices"
 import { Toast } from "../feedback/Toast"

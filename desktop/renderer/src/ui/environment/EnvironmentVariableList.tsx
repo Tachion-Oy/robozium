@@ -33,7 +33,6 @@ function VariableRow({ variable, editing, disabled, onEdit, onDelete, children }
 	children: ReactNode
 }) {
 	const { name } = variable.entry
-	// Delete asks first: a deleted key is costly to fetch again. Editing elsewhere ends the question.
 	const [confirming, setConfirming] = useState(false)
 	useEffect(() => { if (disabled) setConfirming(false) }, [disabled])
 	return (

@@ -6,8 +6,6 @@ test("native viewport keeps the requested zoom after a delayed resize", async ({
 		const window = BrowserWindow.getAllWindows()[0]
 		const resize = window.setContentSize.bind(window)
 		const originalZoom = window.webContents.getZoomFactor()
-		// Hold the native resize, then deliver it with its previous zoom. This
-		// reproduces a late resize overwriting zoom applied in the same operation.
 		window.setContentSize = (width, height) => {
 			Reflect.set(window, "completeTestResize", () => {
 				resize(width, height)
@@ -41,8 +39,6 @@ test("native viewport recovers when native synchronization resets its first zoom
 		const setZoom = contents.setZoomFactor.bind(contents)
 		const original = contents.getZoomFactor()
 		let reset = false
-		// Model a native synchronization arriving after the resize is visible and
-		// undoing the first zoom. Later assignments use the real API unchanged.
 		contents.setZoomFactor = zoom => {
 			setZoom(zoom)
 			if (!reset) { reset = true; setZoom(original) }

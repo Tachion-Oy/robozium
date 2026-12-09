@@ -4,7 +4,6 @@ import { test, json, prepareRun, start, replyBox, launchButton, view, project } 
 import { captureNative, setNativeViewport, waitForPanelLayout } from "./native"
 import type { Backend } from "./selection-fixture"
 
-// A leaving toast is hidden from assistive technology, but these checks follow it through its exit.
 const toast = (page: Page) => page.getByRole("alert", { includeHidden: true }).filter({ hasText: "Cancel failed" })
 const cancel = (page: Page) => page.locator(".agent-hud__cancel")
 
@@ -15,7 +14,6 @@ async function refusedCancel(page: Page, backend: Backend) {
 }
 
 async function freeze(page: Page) {
-	// The installed clock starts running, so pause ahead of the install time, never at it.
 	const now = new Date("2026-10-21T12:00:00Z")
 	await page.clock.install({ time: now.getTime() - 1000 })
 	await page.clock.pauseAt(now)
@@ -41,7 +39,6 @@ for (const theme of ["dark", "light"]) {
 		await waitForPanelLayout(page)
 		const bounds = (await notice.boundingBox())!
 		const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-		// The toast starts 1rem under the header, so it never covers the selectors.
 		const header = (await page.locator(".agent-hud__header").boundingBox())!
 		const headerBottom = header.y + header.height
 		expect(bounds.x).toBeGreaterThanOrEqual(0)
@@ -95,7 +92,6 @@ test("Dismiss plays the exit animation and preserves reply focus", async ({ desk
 	await expect(toast(page)).toHaveCount(0)
 	await expect(replyBox(page)).toBeFocused()
 	await expect(replyBox(page)).toHaveValue("Keep my draft")
-	// Keyboard users can dismiss and return to the same editor too.
 	await cancel(page).click()
 	await replyBox(page).focus()
 	await toast(page).getByRole("button", { name: "Dismiss error notification" }).focus()
@@ -184,7 +180,6 @@ test("removing a hovered toast resumes the others once the pointer is elsewhere"
 	await cancel(page).click()
 	const copy = page.getByRole("alert").filter({ hasText: "Copy failed" })
 	await expect(toast(page)).toBeVisible()
-	// The pointer stays still while the dismissed toast leaves, then moves to the HUD.
 	await copy.getByRole("button", { name: "Dismiss error notification" }).click()
 	await page.clock.runFor(250)
 	await expect(copy).toHaveCount(0)
@@ -216,12 +211,9 @@ test("a toast that waits for an answer stays, keeps one copy, and leaves with it
 	await backend.open({ awaitOverview: false })
 	const failure = page.getByRole("region", { name: "Notifications" }).locator(".agent-error-toast--visible", { hasText: "Could not load projects" })
 	await expect(failure).toBeVisible()
-	// Timed toasts leave after five seconds; this one stays through later failed reads, once.
 	await page.clock.fastForward(12_000)
 	await expect(failure).toHaveCount(1)
 	await expect(failure).toBeVisible()
-	// Dismiss always remains, so a toast never traps the controls beneath it. A
-	// dismissed problem stays hidden while it is unchanged, and returns with the view.
 	await failure.getByRole("button", { name: /^Dismiss/ }).click()
 	await expect(failure).toHaveCount(0)
 	await page.clock.fastForward(6_000)

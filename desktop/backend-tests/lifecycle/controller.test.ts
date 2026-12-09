@@ -48,7 +48,6 @@ const rootless = { host: { security: { rootless: true }, idMappings: { uidmap: r
 
 const id = "a".repeat(64)
 /** The first steps of a Podman build, as its plain output announces them. */
-// A local base image takes no time, so the output finishes one step that does.
 const BUILD_START = "[1/2] STEP 1/7: FROM docker.io/library/python:3.13-slim-bookworm AS python-deps\n[1/2] STEP 2/7: ENV UV_COMPILE_BYTECODE=1\n--> ec907f0aacd\n[1/2] STEP 3/7: WORKDIR /app\n"
 const hash = "b".repeat(64)
 function fixture(t: TestContext, options: FixtureOptions = {}) {
@@ -147,7 +146,6 @@ test("settings.json is UI preferences only and never configures the backend", t 
 	const file = path.join(profile, "settings.json")
 	for (const content of [
 		JSON.stringify({ theme: "light" }),
-		// Keys that earlier versions kept here no longer select an identity or a port.
 		JSON.stringify({ installationId: "abcdefabcdef", ports: { live: { api: 23001 } }, theme: "light" }),
 		"not json",
 	]) {
@@ -253,7 +251,6 @@ test("closing while a startup step finishes keeps the status at stopping", async
 	const started = new Promise<void>(resolve => { reached = resolve })
 	let release = () => {}
 	const released = new Promise<void>(resolve => { release = resolve })
-	// The image check answers after the close, as a command that had already finished does.
 	const { controller } = fixture(t, { intercept: async args => {
 		if (args[0] !== "image") return
 		reached()
@@ -360,7 +357,7 @@ for (const phase of ["build", "run", "readiness"]) test(`closing during ${phase}
 			if (args[0] !== phase) return
 			reached()
 			return new Promise((_resolve, reject) => command.signal?.addEventListener("abort", () => {
-				state.exists = true // Podman may have created a container just before cancellation.
+				state.exists = true
 				reject(new Error("cancelled"))
 			}, { once: true }))
 		}, controller: phase === "readiness" ? { fetch: async (_url, init) => {

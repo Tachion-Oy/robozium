@@ -1,15 +1,9 @@
-// Run vocabulary shared by payload validation, reconciliation and HUD consumers: the desktop's
-// frame kinds and the complete value sets the backend uses for roles, phases and statuses.
-// A value that one module alone reacts to lives in that module (run-payloads).
-
 /** Discriminant of RunFrame. The parser maps wire frames to these kinds; the last four have no wire frame of their own. */
 export const RunFrameKind = {
 	Message: "message",
 	MessageDelta: "message_delta",
 	ScriptOutput: "script_output",
 	Lifecycle: "run_lifecycle",
-	// Frames the parser derives from runtime events: a model call's start or success, a model retry,
-	// a model call's progress, and a notice the user should see.
 	LlmCall: "llm_call",
 	LlmRetry: "llm_retry",
 	LlmProgress: "llm_progress",

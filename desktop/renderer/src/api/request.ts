@@ -1,4 +1,3 @@
-// Apply a deadline to any abortable request; the caller owns its lifetime and accepted result.
 export const REQUEST_TIMEOUT_MS = 10_000
 
 /** A deadline expired; reads may try again, writes never do. */

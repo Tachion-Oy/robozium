@@ -51,6 +51,15 @@ transport types and parsing in the `*-api.ts` modules, state in their owning
 hooks, and presentation in `desktop/renderer/src/ui`. Never expose credentials
 to the renderer or the preload bridge.
 
+## Comments
+
+Write no comments, in Python, TypeScript, CSS, or workflows. Names and structure
+carry the meaning. The only exception is a comment marking a patch, a
+workaround, or something to fix later, and it says what to revisit. Tool
+directives such as `# type: ignore[...]`, `# noqa: ...`, `# pragma: no cover`,
+and `// eslint-disable-next-line` carry no explanation. JSDoc blocks are
+docstrings, not comments.
+
 ## Docstrings and prompts
 
 Explain behavior, constraints, ownership, and side effects that names and
@@ -58,8 +67,8 @@ annotations cannot convey. Match the surrounding docstring style; use `Args`,
 `Returns`, or `Raises` sections when they add useful information.
 
 RoboZ exposes tool and factory docstrings to the model as instructions. Write
-them to explain when to use the tool, what it does, and its constraints. Keep
-implementation notes in comments and avoid repeating the input schema. Apply
+them to explain when to use the tool, what it does, and its constraints. Avoid
+repeating the input schema. Apply
 the same care to skill instructions and model-visible field descriptions.
 
 ## Configuration and private data

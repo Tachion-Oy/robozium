@@ -55,7 +55,6 @@ test("empty and malformed model catalogues stay accessible and recover through r
 	const model = modelTrigger(page)
 	await expect(model).toHaveAttribute("title", "Model")
 	backend.handlers.set("GET /models", response => json(response, { models: [{ model_id: "one", label: 42 }], selected_model_id: "one" }))
-	// Opening an empty selector re-reads the catalogue.
 	await model.click()
 	await expect(page.getByRole("listbox", { name: "Base model" })).toContainText("Models unavailable")
 	await expect(notices(page)).toContainText("invalid selection response")
@@ -100,7 +99,6 @@ test("model read timeout and malformed acknowledgement preserve the confirmed ch
 	backend.handlers.set("GET /models", response => { read = response })
 	await backend.open()
 	await page.clock.install()
-	// Reload to put the initial catalogue deadline under the controlled clock.
 	await reloadApp(page)
 	await expect(page.locator(".agent-hud__model-selector--loading")).toHaveText("Loading models")
 	await page.clock.fastForward(10_001)
@@ -122,7 +120,6 @@ for (const recovery of ["refresh", "reselect"] as const) {
 	test(`a committed model write with a lost response recovers through ${recovery}`, async ({ desktop: { page }, backend }) => {
 		let selected = "one"
 		backend.handlers.set("GET /models", response => json(response, { ...catalogue, selected_model_id: selected }))
-		// Commit the choice but withhold acknowledgement, as a lost response would.
 		backend.handlers.set("POST /models", (_response, body) => { selected = (body as { model_id: string }).model_id })
 		await backend.open()
 		const model = modelTrigger(page)
@@ -134,7 +131,6 @@ for (const recovery of ["refresh", "reselect"] as const) {
 		await expect(notices(page)).toContainText("Request timed out")
 		await expect(model).toHaveAttribute("title", "First model")
 		if (recovery === "refresh") {
-			// Opening the selector after a failure reads the committed choice.
 			await model.click()
 			await expect(model).toHaveAttribute("title", "Second model")
 			await page.keyboard.press("Escape")
@@ -170,7 +166,6 @@ test("reconnect refreshes backend models while preserving the overview and cance
 	await view(page, "Environment")
 	let obsolete: ServerResponse | undefined
 	let closed = false
-	// The first reconnect's catalogue read stays in flight through a second outage.
 	backend.handlers.set("GET /models", response => { obsolete = response; response.on("close", () => { closed = true }) })
 	backend.handlers.set("GET /ready", response => json(response, { detail: "Restarting" }, 503))
 	await page.clock.fastForward(5_001)
@@ -183,7 +178,7 @@ test("reconnect refreshes backend models while preserving the overview and cance
 	await page.clock.fastForward(5_001)
 	await expect(backendNotice(page)).toContainText("Backend connection unavailable")
 	await expect.poll(() => closed).toBe(true)
-	selected = "one" // The restarted backend restores its configured default.
+	selected = "one"
 	backend.handlers.set("GET /models", response => json(response, { ...catalogue, selected_model_id: selected }))
 	backend.handlers.set("GET /ready", response => json(response, { status: "ready" }))
 	await backendNotice(page).getByRole("button", { name: "Retry", exact: true }).click()
@@ -250,7 +245,6 @@ test("Current Runs shows and switches its run's model, and the other screens kee
 	await expect(model).toHaveAttribute("title", "First model")
 	await view(page, "Current Runs")
 	await expect(model).toHaveAttribute("title", "Second model")
-	// Switching mid-run changes only this run, as before an image reply to a vision model.
 	await chooseModel(page, "First model")
 	await expect(model).toHaveAttribute("title", "First model")
 	await view(page, "Runs Overview")

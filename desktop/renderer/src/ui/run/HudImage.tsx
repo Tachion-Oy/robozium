@@ -1,8 +1,3 @@
-// Hub images load from the backend, which requires the renderer's Origin;
-// web images load from their https host without CORS, which most hosts do not
-// answer, and without a referrer. "Open original" opens either kind outside
-// the window. The viewer outlives message changes and returns focus to the
-// panel when its trigger is gone.
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react"
 import { resolveHudImageSource } from "../../links/hud-images"
 import { openExternalLink, openHubFile } from "../../links/open-link"
@@ -24,7 +19,6 @@ type ImageSelection = ResolvedImage & {
 const ImageViewerContext = createContext<(image: ImageSelection) => void>(() => {})
 /** The backend address of a hub file; without a provider, hub images are unavailable. */
 export const HubFileUrlContext = createContext<((path: string) => string) | null>(null)
-// Linked images must not place a button (or a fallback link) inside an anchor.
 export const HudImageLinkContext = createContext(false)
 
 /** `returnFocus` takes focus when the viewer closes after its trigger left the page. */
@@ -147,7 +141,6 @@ export function HudImage({ src, alt }: { src?: string; alt?: string }) {
 			aria-haspopup="dialog" aria-busy={status === "loading"}
 			onClick={(event) => {
 				const element = event.currentTarget.querySelector("img")!
-				// Reserve space before the full image reloads, so controls never jump.
 				open({ ...image, description, trigger: event.currentTarget,
 					width: element.naturalWidth || 720, height: element.naturalHeight || 480 })
 			}}>

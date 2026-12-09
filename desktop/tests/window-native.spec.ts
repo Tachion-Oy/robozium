@@ -22,7 +22,6 @@ async function pressZoom(app: ElectronApplication, keyCode: string) {
 }
 
 test("opening the log adds it beside the HUD and closing detaches it, keeping the HUD's width", async ({ desktop: { app, page } }) => {
-	// Xvfb's 1280px screen leaves room for the HUD plus the log's minimum width.
 	await resize(app, 660, 650)
 	await expect.poll(() => contentSize(app)).toEqual([660, 650])
 	await expect.poll(() => hudWidth(page)).toBe(660)
@@ -34,7 +33,6 @@ test("opening the log adds it beside the HUD and closing detaches it, keeping th
 	await expect.poll(() => contentSize(app)).toEqual([660, 650])
 	await expect.poll(() => hudWidth(page)).toBe(660)
 
-	// After the user resizes the open window, closing keeps the HUD's column.
 	await page.getByRole("button", { name: "Show message log", exact: true }).click()
 	await expect.poll(() => contentSize(app)).toEqual([1140, 650])
 	await resize(app, 1150, 700)
@@ -49,7 +47,6 @@ test("opening the log adds it beside the HUD and closing detaches it, keeping th
 test("the HUD and its header controls keep their place on every frame while the log opens and closes", async ({ desktop: { app, page } }) => {
 	await resize(app, 660, 650)
 	await expect.poll(() => contentSize(app)).toEqual([660, 650])
-	// Each animation frame records the HUD's width and both header menus' positions.
 	const record = () => page.evaluate(() => {
 		const frames: string[] = []
 		Object.assign(window, { hudFrames: frames })
@@ -95,12 +92,10 @@ test("zoom steps by a tenth and survives a reload; a restart opens at 100% and t
 	await pressZoom(app, "=")
 	await pressZoom(app, "=")
 	await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.2)
-	// A reload keeps the chosen zoom.
 	await reloadApp(page)
 	await expect(page.locator(".agent-hud__box")).toBeVisible()
 	await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.2)
 	await resize(app, 1000, 700)
-	// Neither the zoom nor the size is saved.
 	await expect(readFile(settings, "utf8")).rejects.toThrow()
 
 	const reopened = await reopen(app, profile, fakeBackend.url)
@@ -118,14 +113,12 @@ test("zoom steps by a tenth and survives a reload; a restart opens at 100% and t
 test("the edge zoom buttons step the zoom, stay usable on the overview and disable at the limits", async ({ desktop: { app, page } }) => {
 	const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true })
 	const zoomOut = page.getByRole("button", { name: "Zoom out", exact: true })
-	// The overview disables the divider buttons, never the zoom buttons.
 	await expect(page.getByRole("button", { name: "Move panel divider up" })).toBeDisabled()
 	await zoomIn.click()
 	await zoomIn.click()
 	await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.2)
 	await zoomOut.click()
 	await expect.poll(() => zoomFactor(app)).toBeCloseTo(1.1)
-	// A shortcut moves the same zoom, and the buttons follow it to each limit.
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(2.9))
 	await pressZoom(app, "=")
 	await expect.poll(() => zoomFactor(app)).toBeCloseTo(3)

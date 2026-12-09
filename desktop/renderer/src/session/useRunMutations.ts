@@ -1,5 +1,3 @@
-// Writes to the displayed run, bound to its session scope. The session reads
-// and reconciles the run; this hook only sends what the user asked for.
 import { useEffect, useRef, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
@@ -36,7 +34,6 @@ export function useRunMutations(client: DesktopApiClient, runSession: RunSession
 	const [replying, setReplying] = useState(false)
 	const [interrupting, setInterrupting] = useState(false)
 	const { run, scope, acknowledge } = runSession
-	// A new displayed run, retry or client ends the previous run's writes.
 	useEffect(() => () => {
 		active.current?.abort()
 		active.current = null
@@ -51,7 +48,6 @@ export function useRunMutations(client: DesktopApiClient, runSession: RunSession
 	const running = run?.status === RunStatus.Running
 	const canReply = Boolean(synchronized && run?.status === RunStatus.AwaitingUserInput && prompt)
 	const canInterrupt = synchronized && running && !prompt && !interrupting
-	// The interruption has taken effect once the agent asks or stops.
 	useEffect(() => {
 		if (synchronized && (prompt || !running)) setInterrupting(false)
 	}, [synchronized, prompt, running])
@@ -70,12 +66,10 @@ export function useRunMutations(client: DesktopApiClient, runSession: RunSession
 				showSecretsLocked(LOCKED_REPLY)
 				return "failed"
 			}
-			// Sent once per action; a failure keeps the draft and the next snapshot shows the outcome.
 			const send = async () => {
 				await withDeadline(signal, requestSignal => submitReply(client, run.runId, prompt.id, trimmed, requestSignal))
 				return true
 			}
-			// The backend attaches the run's staged attachments to the reply itself.
 			if (!await (attachments ? attachments.submit(send) : send())) return "ignored"
 			acknowledge(prompt.id)
 			return "acknowledged"
@@ -107,7 +101,6 @@ export function useRunMutations(client: DesktopApiClient, runSession: RunSession
 		const signal = AbortSignal.any([scope, controller.signal])
 		let accepted = false
 		try {
-			// Never repeated; an accepted interruption stays pending until a snapshot shows its effect.
 			accepted = await withDeadline(signal, requestSignal => interruptRun(client, run.runId, requestSignal))
 			if (!accepted) {
 				showErrorToast({ title: "Interrupt failed", message: "Could not interrupt the agent's current work.", detail: "The backend refused the interruption." })

@@ -516,7 +516,6 @@ def test_upload_retry_before_original_validation_finishes_stages_and_submits_onc
         parts = [part for message in run.calls[0] if isinstance(message["content"], list)
                  for part in message["content"]]
         assert sum(part["type"] == "image_url" for part in parts) == 1
-        # A retry arriving after acceptance must not stage the image for the next reply.
         assert run.client.post(url, params=params, content=data).status_code == 400
         assert run.client.get(url).json() == []
 

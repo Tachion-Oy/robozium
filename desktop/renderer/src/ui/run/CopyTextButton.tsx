@@ -1,4 +1,3 @@
-// Writes through the native clipboard bridge.
 import { useEffect, useRef, useState } from "react"
 import { showErrorToast } from "../feedback/ErrorToast"
 import { HudEdgeButton } from "../hud/HudEdgeButton"

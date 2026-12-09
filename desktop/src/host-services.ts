@@ -23,7 +23,6 @@ async function stopLeftover(service: HostServiceLayout, timeout: number, signal:
 	let pid: number
 	try {
 		pid = Number(readFileSync(service.pidFile, "utf8"))
-		// A reused PID runs something else; `ps` reads a process's command line on Linux and macOS alike.
 		const command = await runCommand("ps", ["-o", "args=", "-p", String(pid)], { cwd: "/", env: process.env, signal })
 		if (!command.includes(service.executable)) pid = 0
 	} catch {
@@ -174,7 +173,6 @@ export class HostServices {
 			let child: ChildProcess
 			try {
 				child = spawn(service.executable, service.arguments, {
-					// Each service leads its own process group, so its descendants stop with it.
 					cwd: entry.cwd, env: entry.env, detached: true, stdio: ["ignore", output, output],
 				})
 			} finally {

@@ -37,7 +37,6 @@ function tick(state: RunSessionState, time: string): RunSessionState {
 test("run reconciliation accepts live prefixes after recovery and rejects duplicate or completed chunks", () => {
 	const completed = message(6, "background", "Background")
 	const recovered = snapshot(session(), { frames: [completed] })
-	// An accepted fragment extends the live text; a rejected one leaves the HUD as it was.
 	const prefix = receive(recovered, delta(5, "active", "Prefix"))
 	expect(prefix.run.liveText).toBe("Prefix")
 	expect(prefix.run.events).toEqual([completed])
@@ -91,7 +90,6 @@ for (const source of ["SSE", "snapshot"] as const) {
 		const literal = '{"action":"prompt_user","value":"Show this JSON literally"}'
 		const events: RunFrame[] = [
 			script(1, "First"), retry(2), script(3, " continued"),
-			// The agent's call that asks is a tool call; the question arrives as its own record.
 			message(4, "call", '{"action":"prompt_user","value":"Continue?"}', null), script(5, "Second"),
 			message(6, "question", "Continue?", "user_prompt"),
 			{ type: "message", sequence: 7, id: "error", role: MessageRole.Error, kind: null, caller: null, content: "Problem", hiddenFromAgent: false },
@@ -120,7 +118,7 @@ test("a provider retry discards only its transient attempt and snapshot replay c
 	const beforeRetry = state
 	state = receive(state, retry(3))
 	expect(selectRunDisplay(state)).toMatchObject({ text: working, streaming: true, count: 2 })
-	expect(selectRunDisplay(beforeRetry).text).toBe("Abandoned") // Reducers leave earlier states untouched.
+	expect(selectRunDisplay(beforeRetry).text).toBe("Abandoned")
 	state = receive(state, delta(4, "attempt-2", "Success"), message(5, "attempt-2", "Success"))
 	state = snapshot(state, { frames: [delta(2, "attempt-1", "Abandoned"), retry(3), message(5, "attempt-2", "Success")] })
 	expect(state.hud.view.messages.map(item => item.text)).toEqual(["Earlier", "Success"])
@@ -157,7 +155,6 @@ test("an active prompt wins over later notifications while explicit history sele
 test("snapshot-only prompt changes retain a pinned notification and latest returns to the new question", () => {
 	let state = snapshot(session(), { status: RunStatus.AwaitingUserInput, promptId: "p1", prompt: "First?" })
 	state = receive(state, message(1, "background", "Background"))
-	// The question is current; select background, then replace the active prompt.
 	state = select(state, 0)
 	state = snapshot(state, { status: RunStatus.AwaitingUserInput, promptId: "p2", prompt: "Second?" })
 	expect(selectRunDisplay(state).text).toBe("Background")
@@ -214,7 +211,6 @@ test("ordinary completion never displaces pinned history and retry clears settli
 
 test("an interrupted generation keeps its cut-off text in the streaming style until the interrupt prompt", () => {
 	let state = receive(session(), message(1, "old", "Earlier"), delta(2, "cut", '{"action":"prompt_user","value":"Half a son'))
-	// The backend gives the streamed id to the next message: its interrupted-generation context.
 	state = receive(state, message(3, "cut", "The previous assistant generation was interrupted.", "interrupted_generation"))
 	expect(selectRunDisplay(state)).toMatchObject({ text: "action:prompt_user,value:Half a son", streaming: true })
 	state = snapshot(state, { status: RunStatus.AwaitingUserInput, promptId: "p1", prompt: "Action interrupted!" })
@@ -225,7 +221,6 @@ test("an acknowledged reply resumes the run until a snapshot shows another promp
 	let state = snapshot(session(), { status: RunStatus.AwaitingUserInput, promptId: "p1", prompt: "Continue?" })
 	state = reduceRunSession(state, { type: "replied", promptId: "p1" })!
 	expect(state.run.status).toBe("running")
-	// A snapshot taken before the reply still awaits the answered prompt.
 	state = snapshot(state, { status: RunStatus.AwaitingUserInput, promptId: "p1", prompt: "Continue?" })
 	expect(state.run).toMatchObject({ status: "running", prompt: null })
 	state = snapshot(state, { status: RunStatus.AwaitingUserInput, promptId: "p2", prompt: "Next?" })
@@ -239,13 +234,11 @@ test("a launch and an acknowledged reply show the agent working until visible ou
 	expect(selectRunDisplay(state)).toMatchObject({ text: "Continue?", streaming: false, count: 1 })
 	state = reduceRunSession(state, { type: "replied", promptId: "p1" })!
 	expect(selectRunDisplay(state)).toMatchObject({ text: working, streaming: true, index: 1, count: 2 })
-	// Earlier messages stay reachable, and a snapshot without new output keeps the indicator.
 	state = select(state, 0)
 	expect(selectRunDisplay(state).text).toBe("Continue?")
 	state = select(state, 1)
 	state = snapshot(state, { frames: [message(1, "q", "Continue?")] })
 	expect(selectRunDisplay(state).text).toBe(working)
-	// Leading JSON punctuation has no visible text yet.
 	state = receive(state, delta(2, "next", '{"'))
 	expect(selectRunDisplay(state)).toMatchObject({ text: working, streaming: true, count: 2 })
 	state = receive(state, delta(3, "next", "action", 1))
@@ -272,7 +265,6 @@ test("completed attempts retain no token frames and delta work does not traverse
 		for (let chunk = 0; chunk < 1000; chunk++) state = receive(state, delta(++sequence, `m${attempt}`, "x", chunk))
 		state = receive(state, message(++sequence, `m${attempt}`, `Complete ${attempt}`))
 	}
-	// Run records contain only the 100 completions; display boundaries stay in the HUD.
 	expect(state.run.events).toHaveLength(100)
 	expect(state.hud.history.breaks).toHaveLength(100)
 	expect(state.run.liveText).toBeNull()
@@ -378,7 +370,6 @@ test("agent messages and prompts render as Markdown while live text and scripts 
 })
 
 test("each tick adds a thinking line under the working indicator, with a token estimate once reasoning is reported", () => {
-	// No model call runs yet: no line.
 	const idle = session()
 	expect(tick(idle, "12:41:25").hud).toBe(idle.hud)
 	let state = tick(receive(idle, call(1, true)), "12:41:35")
@@ -386,7 +377,6 @@ test("each tick adds a thinking line under the working indicator, with a token e
 	state = tick(receive(state, progress(2, 7600)), "12:41:45")
 	expect(selectRunDisplay(state).text)
 		.toBe(`${working}\n12:41:35: Mock model thinking\n12:41:45: Mock model thinking, ~1,900 tokens`)
-	// The estimate belongs to the call in flight: a retry starts the next attempt without one.
 	state = tick(receive(state, retry(3)), "12:41:55")
 	expect(selectRunDisplay(state).text.split("\n").at(-1)).toBe("12:41:55: Mock model thinking")
 })
@@ -404,18 +394,14 @@ test("thinking lines leave with the working indicator and start again from none"
 test("while the model thinks after a tool call, thinking lines go under the tool call left on screen", () => {
 	const toolCall = '{"action":"run_file_command","value":"ls"}'
 	const shown = "action:run_file_command,value:ls"
-	// The tool call streams and completes. While the tool runs its text stays, without lines.
 	let state = receive(session(), call(1, true), delta(2, "tool", toolCall), call(3, false), message(4, "tool", toolCall, null))
 	expect(selectRunDisplay(state).text).toBe(shown)
 	expect(tick(state, "12:41:25").hud).toBe(state.hud)
-	// The next model call thinks: a line per tick under the tool call, with the token estimate once reported.
 	state = tick(receive(state, call(5, true)), "12:41:35")
 	expect(selectRunDisplay(state)).toMatchObject({ text: `${shown}\n12:41:35: Mock model thinking`, streaming: true })
 	state = tick(receive(state, progress(6, 400)), "12:41:45")
 	expect(selectRunDisplay(state).text).toBe(`${shown}\n12:41:35: Mock model thinking\n12:41:45: Mock model thinking, ~100 tokens`)
-	// The call's first text replaces the tool call and its lines.
 	expect(selectRunDisplay(receive(state, delta(7, "next", "Done"))).text).toBe("Done")
-	// A call that returns without streaming ends the lines; the tool call stays.
 	const returned = receive(state, call(7, false))
 	expect(selectRunDisplay(returned).text).toBe(shown)
 	expect(returned.hud.thinkingLines).toEqual([])
@@ -425,7 +411,6 @@ test("script output keeps its own lines: thinking lines are never added to it", 
 	const waiting = "12:41:30: No new notes from the web searchers.\n"
 	let state = receive(session(), script(1, waiting))
 	expect(tick(state, "12:41:35").hud).toBe(state.hud)
-	// The model is called with the script's lines still on screen.
 	state = tick(receive(state, call(2, true)), "12:41:40")
 	expect(selectRunDisplay(state).text).toBe(waiting)
 })

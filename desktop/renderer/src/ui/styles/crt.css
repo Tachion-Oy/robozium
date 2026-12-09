@@ -1,11 +1,3 @@
-/* ---------------------------------------------------------------------------
- * CRT effect utilities
- *
- * Designed to layer on any block container. They assume `position: relative`
- * on the host (added automatically via the base rule below) and use pseudo
- * elements so they never interfere with the DOM tree.
- * ------------------------------------------------------------------------- */
-
 .term-scanlines,
 .term-vignette {
   position: relative;
@@ -17,10 +9,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* Soft-edged beam rows: transparent at the top/bottom of each period,
-     peaking dark in the middle. The 0 / 1/3 / 2/3 / 1 stops give a smooth
-     triangular falloff that looks like an actual raster scan rather than
-     printed pinstripes. */
   background: repeating-linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0) 0,

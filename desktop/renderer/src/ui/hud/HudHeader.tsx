@@ -1,9 +1,3 @@
-// The model selector is supplied by the caller; secrets are unlocked in a dialog.
-// One row: the run selector on the left; the model and view selectors on the right,
-// then a folder button on every screen, so the selectors never move: it opens the run's
-// project on Current Runs, the hub elsewhere. On the guide, a badge names onboarding and
-// the button shows the guide's file. The theme toggle sits
-// on the left edge (HudCornerControls).
 import type { ReactNode } from "react"
 import { openHubFolder, openProjectFolder, showOnboardingFile } from "../../links/open-link"
 import { HudEdgeButton } from "./HudEdgeButton"
@@ -28,13 +22,10 @@ export function HudHeader({
 	modelSelector,
 	onSelectScreen,
 }: HudHeaderProps) {
-	// The run selector names the run on Current Runs; elsewhere it would look like the screen's subject.
-	// The guide is its own subject: its badge leads to the guide's file.
 	const onboarding = screen === "onboarding"
 	const showSubject = screen === "run" || onboarding
 	let subject = runSelector
 	let folder = { available: true, label: "Open hub folder", open: openHubFolder }
-	// A run's name is null until its project is known; the button waits for it.
 	if (screen === "run") {
 		folder = {
 			available: projectSlug !== null,

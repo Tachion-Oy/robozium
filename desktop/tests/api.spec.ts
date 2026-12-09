@@ -88,7 +88,7 @@ for (const status of [200, 500]) {
 				controller.abort()
 				source.error(controller.signal.reason)
 			},
-		}, { highWaterMark: 0 }) // Abort only when the client starts consuming the body.
+		}, { highWaterMark: 0 })
 		const nativeFetch = globalThis.fetch
 		globalThis.fetch = async () => new Response(body, { status })
 		try {
@@ -162,7 +162,6 @@ test("CR dispatches an event on an open stream and skips a later optional LF", a
 	const events = parseEventStream(body, controller.signal)
 	const deadline = setTimeout(() => controller.abort(), 1000)
 	try {
-		// Neither close the source nor send another chunk until this event arrives.
 		expect(await events.next()).toEqual({ value: 1, done: false })
 		source.enqueue(encode('\ndata: {"text":\r'))
 		source.enqueue(encode('\ndata: "ok"}\r\r'))
@@ -290,16 +289,13 @@ test("run parsing preserves the wire contract while normalizing retry controls",
 	} })
 	expect(parseRunEvent({ type: "runtime_event", sequence: 5, payload: { category: "llm", kind: "retrying", agent_name: "root" } }))
 		.toEqual({ type: "llm_retry", sequence: 5, agent: "root" })
-	// A model call's start and its success; their data is ignored.
 	expect(parseRunEvent({ type: "runtime_event", sequence: 10, payload: { category: "llm", kind: "started", level: "info", agent_name: "root", data: { call_id: "c1" } } }))
 		.toEqual({ type: "llm_call", sequence: 10, started: true })
 	expect(parseRunEvent({ type: "runtime_event", sequence: 11, payload: { category: "llm", kind: "succeeded", level: "info", agent_name: "root", data: { call_id: "c1" } } }))
 		.toEqual({ type: "llm_call", sequence: 11, started: false })
-	// A model call's progress carries the reasoning streamed so far; its other data is ignored.
 	expect(parseRunEvent({ type: "runtime_event", sequence: 9, payload: {
 		category: "llm", kind: "progress", level: "info", agent_name: "root", data: { call_id: "c1", reasoning_chars: 7600, stream_chunks: 40 },
 	} })).toEqual({ type: "llm_progress", sequence: 9, reasoningChars: 7600 })
-	// Notices: every error-level event, plus the informational "images omitted" the runtime addresses to the user.
 	const omitted = "Images are omitted for text-model because it cannot read them."
 	expect(parseRunEvent({ type: "runtime_event", sequence: 6, payload: { category: "llm", kind: "images_omitted", level: "info", agent_name: "root", message: omitted } }))
 		.toEqual({ type: "runtime_notice", sequence: 6, agent: "root", level: "info", message: omitted })
@@ -330,7 +326,7 @@ test("run parsing rejects malformed consumed fields and ignores unconsumed event
 		{ type: "runtime_event", payload: { category: "llm", kind: "started" } },
 	]) expect(() => parseRunEvent(value)).toThrow("invalid run data")
 	expect(parseRunEvent({ type: "future_event" })).toBeNull()
-	expect(parseRunEvent({ type: "llm_retry" })).toBeNull() // Only the parser creates this local control event.
+	expect(parseRunEvent({ type: "llm_retry" })).toBeNull()
 	expect(parseRunEvent({ type: "runtime_event", payload: { category: "tool", kind: "retrying" } })).toBeNull()
 	expect(parseRunEvent({ type: "runtime_event", payload: { category: "tool", kind: "started" } })).toBeNull()
 })

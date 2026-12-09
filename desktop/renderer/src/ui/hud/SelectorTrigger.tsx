@@ -1,4 +1,3 @@
-// The header selectors' trigger: a label and a caret that turns while open.
 import type { ComponentPropsWithRef, ReactNode } from "react"
 
 type SelectorTriggerProps = Omit<ComponentPropsWithRef<"button">, "children" | "aria-expanded"> & {

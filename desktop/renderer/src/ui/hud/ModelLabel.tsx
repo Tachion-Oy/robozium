@@ -1,12 +1,6 @@
 import { Fragment } from "react"
 import type { AvailableModel } from "../../models/models-api"
 
-// A model label with its speed tier and image support drawn as icons beside the name, then
-// its prices and provider: "GLM-5.3 · Fast · OpenRouter" shows a lightning bolt for Fast
-// (a brain for Deep reasoning), a picture when the model accepts images, then
-// "· ($0.07 / $1.40) · OpenRouter". The last part of a label with several parts is the
-// provider. Each icon's name stays its accessible name and tooltip. Icon paths adapted
-// from Lucide (ISC).
 const tiers: Record<string, string[]> = {
 	Fast: [
 		"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",

@@ -3,8 +3,6 @@ import type { Page } from "@playwright/test"
 import { test, captureNative, chooseModel, chooseView, documentUrl, preload, previewMessages, waitForPanelLayout, reloadApp } from "./native"
 import { expectFooterGeometry } from "./footer-geometry"
 
-// A copy button is renamed "... copied" while it confirms, so
-// these locate the buttons by position: agent output (top panel) first, user reply second.
 const copyButtons = (page: Page) => page.locator(".agent-hud__copy-text:not(.agent-hud__clear-reply)")
 const copyAgentButton = (page: Page) => copyButtons(page).nth(0)
 const copyReplyButton = (page: Page) => copyButtons(page).nth(1)
@@ -20,8 +18,6 @@ test("fixture history navigates without wrapping and retains selection with draf
 	const next = page.getByRole("button", { name: "Next agent message", exact: true })
 	const latest = page.getByRole("button", { name: "Jump to latest agent message", exact: true })
 	await expect(message).toContainText("Mock run ready.")
-	// One row: jump, step, indicator, step, jump, each as tall as the indicator; the image plus is square.
-	// The run view's entrance moves the row, so it is measured once it has come to rest.
 	await waitForPanelLayout(page)
 	const indicator = page.locator(".agent-hud__logo--actions")
 	const [firstBox, previousBox, markBox, nextBox, latestBox, plusBox] = await Promise.all(
@@ -38,7 +34,6 @@ test("fixture history navigates without wrapping and retains selection with draf
 	await expect(next).toBeDisabled()
 	await expect(latest).toBeDisabled()
 	await expect(page.locator(".agent-hud__logo--actions")).toHaveAttribute("data-agent-state", "awaiting-input")
-	// The run awaits a reply: it can be cancelled or dictated to, and Send waits for a draft.
 	for (const name of ["Cancel", "Record"]) await expect(footer.getByRole("button", { name, exact: true })).toBeEnabled()
 	for (const name of ["Interrupt", "Send"]) await expect(footer.getByRole("button", { name, exact: true })).toBeDisabled()
 	await previous.press("Enter")
@@ -69,7 +64,6 @@ test("fixture history navigates without wrapping and retains selection with draf
 	await expect(message).toContainText("Planning the next steps.")
 	await expect(reply).toHaveValue(" retained\n draft ")
 	await expect(page.getByRole("group", { name: "Panel divider: equal" })).toBeVisible()
-	// A reload keeps the backend's run but not the local draft or selection.
 	await reloadApp(page)
 	await page.getByRole("button", { name: "Open preview", exact: true }).click()
 	await expect(message).toContainText("Mock run ready.")
@@ -100,7 +94,6 @@ test("copy preserves exact text, expires feedback, clears stale feedback, and Cl
 	await reply.fill("changed")
 	await expect(copyReply).not.toHaveAttribute("data-copied")
 	await reply.fill(draft)
-	// The agent's message is copied as the backend sent it, not as rendered.
 	await copyAgent.click()
 	await expect(copyAgent).toHaveAttribute("data-copied", "true")
 	expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(previewMessages[2])
@@ -119,7 +112,6 @@ test("copy preserves exact text, expires feedback, clears stale feedback, and Cl
 	await copyReply.click()
 	await expect(copyReply).toHaveAttribute("data-copied", "true")
 	expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(" \n\t ")
-	// Unmount while success feedback still owns a timer.
 	await chooseView(page, "Runs Overview")
 })
 
@@ -129,7 +121,6 @@ test("copy failure reports an alert and retry preserves draft and selection", as
 	await reply.fill(" retry\nthis ")
 	await page.getByRole("button", { name: "Previous agent message", exact: true }).click()
 	const before = await agentText(page).textContent()
-	// Isolate the native clipboard boundary; the bridge and IPC validation remain real.
 	await app.evaluate(({ clipboard }) => {
 		Reflect.set(globalThis, "restoreClipboard", clipboard.writeText)
 		clipboard.writeText = () => { throw new Error("Test clipboard unavailable") }
@@ -197,8 +188,6 @@ for (const theme of ["dark", "light"]) {
 		await page.getByRole("button", { name: "Previous agent message", exact: true }).click()
 		await page.evaluate(async () => { await document.fonts.ready })
 		await expect(page.locator(".agent-hud__logo--actions > .robozium-mark")).toBeVisible()
-		// The screenshot tolerance cannot see a mark this small, so check that its mask
-		// image loads under the renderer's CSP and has a size.
 		expect(await page.evaluate(async () => {
 			const mark = document.querySelector(".agent-hud__logo--actions > .robozium-mark")!
 			const url = /url\("(.+)"\)/.exec(getComputedStyle(mark, "::before").maskImage)?.[1]
@@ -212,11 +201,9 @@ for (const theme of ["dark", "light"]) {
 		const copy = copyReplyButton(page)
 		await copy.click()
 		await expect(copy).toHaveAttribute("data-copied", "true")
-		// Pause just ahead of the page's own clock; the host time may already be behind it.
 		await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 50)
 		await copy.evaluate(element => Reflect.set(window, "originalCopy", element))
 		const placements = new Set<string>()
-		// At 100% the footer keeps one row down to the narrowest window; 125% reaches the wrap.
 		const zoom = 1.25
 		const setZoom = (factor: number) => app.evaluate(({ BrowserWindow }, factor) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor), factor)
 		await setZoom(zoom)
@@ -228,7 +215,6 @@ for (const theme of ["dark", "light"]) {
 			await expect(copy).toHaveAttribute("data-copied", "true")
 			expect(await copy.evaluate(element => element === Reflect.get(window, "originalCopy"))).toBe(true)
 			placements.add(await page.locator(".agent-hud__image").getAttribute("data-hud-action-placement") ?? "")
-			// The copy buttons stay in the right edge's column, beneath the message log toggle.
 			expect(await page.locator(".edge-controls").evaluate(column => {
 				const toggle = column.querySelector(".message-log-toggle")!.getBoundingClientRect()
 				const copies = [...column.querySelectorAll(".agent-hud__copy-controls button")].map(button => button.getBoundingClientRect())
@@ -247,8 +233,6 @@ for (const theme of ["dark", "light"]) {
 		await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1260)
 		await page.clock.resume()
 		await copy.blur()
-		// The footer places its buttons a frame after a resize, and the frames were held
-		// with the clock: wait until Send is back at the right edge before the capture.
 		await expect.poll(() => page.locator(".agent-hud__actions").evaluate(footer =>
 			Math.abs(footer.getBoundingClientRect().right - footer.querySelector(".agent-hud__send")!.getBoundingClientRect().right))).toBeLessThan(1)
 		const full = await captureNative(app, page, 1260, 780)
@@ -311,7 +295,6 @@ test("clipboard rejects other windows and documents without altering clipboard",
 	}, { preload, documentUrl })
 	expect(result).toBe("denied")
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].loadURL("about:blank"))
-	// Main sees the load finish before the page's new document is ready for script.
 	await page.waitForURL("about:blank")
 	expect(await page.evaluate(async () => {
 		try {

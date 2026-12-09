@@ -1,6 +1,3 @@
-// Window size limits, the startup size and zoom. The zoom shortcut uses the
-// platform's own modifier (Command on macOS, Control elsewhere).
-
 export interface Size { width: number; height: number }
 export interface WorkArea { width: number; height: number }
 export interface WindowLimits { minWidth: number; minHeight: number; maxWidth: number; maxHeight: number }

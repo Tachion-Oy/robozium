@@ -1,13 +1,3 @@
-/* HUD frame: base and light-theme presentation. */
-
-/* Base */
-
-/* ---------------------------------------------------------------------------
- * Agent HUD
- * ------------------------------------------------------------------------- */
-
-/* The HUD fills its pane: the whole window, or its side when the message log is
-   open. The shell takes the pointer; the wrapper lets it through. */
 .agent-hud {
   position: absolute;
   inset: 0;
@@ -20,10 +10,8 @@
 }
 
 .agent-hud__box {
-  /* Production default: poster-frame spacing for the finished shell. */
   --hud-pad-x: 3.6rem;
   --hud-pad-y: 2.025rem;
-  /* Room between the edge ticks and the header and footer controls. */
   --hud-pad-top: 2.5rem;
   --hud-pad-bottom: 2.6rem;
   --hud-section-gap: 1rem;
@@ -53,8 +41,6 @@
     linear-gradient(var(--hud-grid-color) 0 var(--hud-grid-line), transparent var(--hud-grid-line)),
     linear-gradient(90deg, var(--hud-grid-color) 0 var(--hud-grid-line), transparent var(--hud-grid-line));
   background-size: 3.5rem 3.5rem;
-  /* Built here (not from a:root var) so --hud-glow-scale resolves against this
-     element -- letting .agent-hud__box--inactive dim it. */
   box-shadow:
     0 0 10px rgba(64, 200, 255, calc(0.38 * var(--hud-glow-scale))),
     0 0 28px rgba(64, 200, 255, calc(0.18 * var(--hud-glow-scale))),
@@ -67,10 +53,6 @@
   justify-content: space-between;
 }
 
-/* The dark HUD's text: Share Tech Mono in a pale blue with a thin glow. Set on
-   the shell, so the message log and the toasts keep their own, and on the
-   password dialog, which is outside the shell. A picture's frame is a dim blue
-   line in a quiet halo. */
 :root[data-theme="dark"] :is(.agent-hud__box, .agent-hud__password-dialog) {
   --font-agent-input: var(--font-terminal-alt);
   --hud-input-text: color-mix(in oklab, var(--term-blue) 27%, white);
@@ -79,8 +61,6 @@
   --image-glow: 0 0 4px color-mix(in oklab, var(--term-blue) 50%, transparent), 0 0 14px color-mix(in oklab, var(--term-blue) 22%, transparent);
 }
 
-/* Dark HUD tuning: how strongly the accent is mixed into every edge, fill, label
-   and glow of the HUD's controls (light-theme.css describes each knob). */
 :root[data-theme="dark"] .agent-hud__box {
   --tune-edge: 1.8;
   --tune-fill: 1.6;
@@ -89,8 +69,6 @@
   --tune-hover-glow: 1.6;
 }
 
-/* The Agent and User labels sit centred on their panels' top edge: the header
-   row's margin and the panel gap leave room above them. */
 :root[data-theme="dark"] .agent-hud__box {
   --hud-panel-gap: 1.25rem;
 }
@@ -98,8 +76,6 @@
   margin-bottom: 1.25rem;
 }
 
-/* Fine and major ticks along the whole of the dark shell's top and bottom edges,
-   at the grid's own strength. */
 :root[data-theme="dark"] .agent-hud__box::after {
   --hud-tick: color-mix(in oklab, var(--term-blue) 20%, transparent);
   content: "";
@@ -114,12 +90,8 @@
     repeating-linear-gradient(90deg, var(--hud-tick) 0 1px, transparent 1px 0.875rem) bottom / 100% 2px no-repeat;
 }
 
-/* Idle HUD (waiting / streaming -- not awaiting a prompt): dim the blue edge
-   glow. Strength lives in --hud-inactive-glow-scale (one knob to tweak). */
-
 .agent-hud__box--inactive {
   --hud-glow-scale: var(--hud-inactive-glow-scale);
-  /* Dim the top-edge event badge uniformly while idle (same look, darker). */
   --hud-event-brightness: var(--hud-inactive-event-brightness);
 }
 
@@ -128,14 +100,7 @@
   justify-content: flex-start;
 }
 
-/* Model selection and view mode share the HUD's top edge. Its open menus cover
-   the edge control columns (z-index 21). */
-
-/* One header row: the project badge where the row starts, the model and view
-   selectors together on the right, then the project folder button. Each shares the
-   row; a shortened label stays available through its accessible name and tooltip. */
 .agent-hud__header {
-  /* The toasts start under it (error-toast.css). */
   anchor-name: --hud-header;
   position: relative;
   z-index: 22;
@@ -156,7 +121,6 @@
   margin-inline-start: auto;
 }
 
-/* The project folder button ends the row: a square as tall as the selectors. */
 .agent-hud__header .agent-hud__project-folder {
   flex: none;
   align-self: stretch;
@@ -167,7 +131,6 @@
   aspect-ratio: 1;
 }
 
-/* In dark it is framed as the selectors are: the same cut, edge and fill. */
 :root[data-theme="dark"] .agent-hud__header .agent-hud__project-folder {
   --btn-cut: 0.5625rem;
   --btn-fill-strength: 10%;
@@ -179,15 +142,10 @@
   --btn-edge: color-mix(in oklab, var(--term-blue) clamp(0%, 88% * var(--tune-hover-edge, 1), 100%), white);
 }
 
-/* What follows the selectors sits as close under them as the run view's panels do. */
-
 .agent-hud__header--overview {
   flex: 0 0 auto;
   margin-bottom: var(--hud-section-gap);
 }
-
-/* Run and status controls stay in normal flow, so their rendered height
-   defines the header row. */
 
 .agent-hud__header--row {
   flex: 0 0 auto;
@@ -202,7 +160,6 @@
   width: 100%;
 }
 
-/* The project badge starts the header row and stretches to the selectors' height. */
 .agent-hud__event-edge {
   display: flex;
   flex: 0 1 auto;
@@ -211,17 +168,10 @@
   z-index: 1;
   user-select: none;
   white-space: nowrap;
-  /* Uniform dim while idle: brightness() darkens fill + glow + text together
-     without adding translucency, so the look is unchanged and the box border
-     never shows through. Driven by .agent-hud__box--inactive. */
   filter: brightness(var(--hud-event-brightness, 1));
   transition: filter 160ms ease;
 }
 
-/* The badge names the project in the header and Environment's sections. It is a
-   label, not a button: in dark a glowing blue octagon with dark, unblurred text, cut
-   like the buttons. A clip removes box shadows, so the glow is a filter on the
-   label around it. */
 .agent-hud__event-label {
   --term-msg-color: var(--term-blue);
   --term-msg-glow: var(--term-glow-blue);
@@ -263,15 +213,6 @@
   filter: none;
 }
 
-/* All the widget's knobs live here, once. --loader-size drives a REGULAR octagon:
-   a square box whose corner cut = size / (2 + √2) gives eight equal-length
-   sides. The border is two thin lines (--loader-line) with a gap (--loader-gap)
-   between them -- the HUD box's `double` border colour (--hud-box-border) on an
-   octagon. The fill borrows the HUD input tint at low opacity, blurred.
-   --hud-logo-* / --hud-control-pad-* mirror .agent-hud__box so the reused seam
-   logo and Expand button render at exactly their HUD size. */
-
-/* The startup mark's size; a wait elsewhere (.agent-hud__busy) shows the same mark. */
 .agent-hud__loader,
 .agent-hud__busy {
   --hud-logo-size: 3.85rem;
@@ -297,19 +238,13 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  /* Only the Expand control is interactive — the octagon must not swallow
-     wheel/pan gestures in the surrounding gutter. */
   pointer-events: none;
   transform: scale(1);
-  /* Scale + fade is matched to the HUD box's --fade timing. */
   transition:
     opacity 220ms ease,
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* The fill: the panels' scan lines and bloom over the dark, an octagon inset by
-   the edge's width. The edge and its halo are the octagon behind it, which the
-   startup screen draws (startup.css). */
 .agent-hud__loader::before {
   --loader-inner-cut: calc(var(--loader-cut) - var(--loader-ring) * 0.586);
   content: "";
@@ -331,10 +266,6 @@
     radial-gradient(ellipse 75% 70% at 50% 45%, color-mix(in oklab, var(--term-blue) 10%, transparent), transparent 80%),
     var(--hud-input-bg);
 }
-/* Double-line octagon outline: eight painted bands (4 straight edges + 4 bevel
-   cuts), same construction as the HUD panels/buttons but each band carries two
-   parallel edge lines instead of one. --loader-stripe is the two-line pattern for
-   the straight edges; --loader-bevel the same for the 45deg corners. */
 
 .agent-hud__loader::after {
   content: "";
@@ -381,16 +312,10 @@
     var(--loader-cut) var(--loader-cut),
     var(--loader-cut) var(--loader-cut);
   background-repeat: no-repeat;
-  /* Blue edge glow tracing the octagon outline -- the same cyan bloom the HUD
-     box carries at rest (full strength, not the dimmed inactive variant). */
   filter:
     drop-shadow(0 0 6px rgba(64, 200, 255, 0.38))
     drop-shadow(0 0 16px rgba(64, 200, 255, 0.16));
 }
-
-/* At widths where the capped message rail no longer leaves a full outer
-   gutter, use a compact octagon inside the role-label gutter. Its right edge
-   remains clear of the flowing message-content column. */
 
 @media (max-width: 96rem) {
   .agent-hud__loader,
@@ -413,7 +338,6 @@
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* The clip box reaches below descenders (g, p, q) without changing the height. */
   padding-block: 0.15em;
   margin-block: -0.15em;
   vertical-align: bottom;
@@ -426,7 +350,6 @@
   }
 }
 
-/* In the header a long project name ends in an ellipsis. */
 .agent-hud__header .agent-hud__event-text {
   display: block;
   min-width: 0;
@@ -435,17 +358,12 @@
   text-overflow: ellipsis;
 }
 
-/* Light theme */
-
-/*  Light HUD shell, panels, controls and matrices  */
 :root[data-theme="light"] .agent-hud__event-label {
   --term-msg-color: var(--term-blue);
   --term-msg-accent: var(--term-blue);
   --term-msg-glow: none;
   filter: none;
 }
-/* The Agent and User labels stand half out of their panels' top edge: these gaps
-   leave room above them, below the selectors' lip and the agent panel. */
 :root[data-theme="light"] .agent-hud__header--row {
   margin-bottom: 1.45rem;
 }
@@ -456,8 +374,6 @@
   z-index: 24;
   filter: none;
 }
-/* Light: a flat plate. It names, and is not pressed, so it has no body as a key has.
-   An inner line of its own colour keeps its edge solid where it lands between pixels. */
 :root[data-theme="light"] .agent-hud__event-label .term-msg-badge {
   gap: 0.75rem;
   color: var(--hud-input-text);
@@ -528,21 +444,13 @@
   animation: none;
   max-width: min(32rem, 54cqw);
 }
-/* The light HUD's text is a step heavier than regular, for contrast with its
-   screens. Set where dark sets its own text (above), the password dialog being
-   outside the shell. */
 :root[data-theme="light"] :is(.agent-hud__box, .agent-hud__password-dialog) {
   font-weight: 500;
 }
-/* Sono is set with every letter as wide as the next (its MONO axis), and with
-   its small letters as tall as Source Code Pro's, 0.486 of the type size: the
-   face every size in the HUD was chosen for. Dialogs and toasts stand outside
-   the shell. */
 :root[data-theme="light"] :is(.agent-hud, .agent-hud__password-dialog, .agent-hud__image-dialog, .agent-error-toast) {
   font-size-adjust: 0.486;
   font-variation-settings: "MONO" 1;
 }
-/* The case's face: one flat colour inside the rail. */
 :root[data-theme="light"] .agent-hud__box::before {
   content: "";
   position: absolute;
@@ -619,20 +527,12 @@
   --hud-control-pad-x: 1.15rem;
   --hud-corner-control-size: 1.9rem;
   --hud-corner-control-gap: 0.22rem;
-  /* Centre the side controls between the inset rail seam and the panel seam,
-     not between the panel seam and the shell's outer edge. */
   --hud-corner-control-left: calc(
     0.61rem + var(--hud-light-inner-rail) / 2
   );
   clip-path: none;
-  /* The rail round the case's face is a little darker than the face. */
   --hud-light-rail-bg: color-mix(in oklab, var(--hud-control-ink) 7%, var(--hud-box-bg));
-  /* A solid base prevents the dark stream beneath the HUD from leaking
-     through antialiased pixels where the rounded inner surface meets the
-     inset rail. */
   background: var(--hud-light-rail-bg);
-  /* The opaque light shell covers the title without the dark shell's top
-     shadow. Keep its outer halo faint and centered on every edge. */
   box-shadow: inset 0 0 0 var(--hud-light-inner-rail) var(--hud-light-rail-bg),
     inset 0 1px 0 color-mix(in oklab, white clamp(0%, 38% * var(--tune-sheen, 1), 100%), transparent),
     0 0 1rem
@@ -644,6 +544,5 @@
   backdrop-filter: none;
   --hud-pad-x: 3.2rem;
   --hud-section-gap: 1.2rem;
-  /* Room above the User label (see the header row's margin). */
   --hud-panel-gap: 1.3rem;
 }

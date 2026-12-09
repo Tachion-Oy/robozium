@@ -24,7 +24,6 @@ export async function registerRendererProtocol(baseUrl: string, folder: string):
 				return new Response("Invalid path", { status: 400 })
 			}
 			const file = await realpath(path.join(root, pathname))
-			// Resolve symlinks before checking containment; lexical checks alone leak files.
 			const relative = path.relative(root, file)
 			if (relative === ".." || relative.startsWith(`..${path.sep}`)
 				|| path.isAbsolute(relative) || !(await stat(file)).isFile()) {

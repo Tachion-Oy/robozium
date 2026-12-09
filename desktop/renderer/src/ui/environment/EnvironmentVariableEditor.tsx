@@ -45,7 +45,6 @@ export function EnvironmentVariableEditor({
 			</div>
 			{entry.overridden && <p>Overridden by .env</p>}
 			<div className="flex flex-wrap items-center gap-3">
-				{/* Red, and lit while on, so it is plain that the value will be kept secret. */}
 				<HudButton variant="danger" role="switch" aria-checked={entry.secret} disabled={disabled}
 					onClick={() => onChange({ ...entry, secret: !entry.secret })}>
 					Secret

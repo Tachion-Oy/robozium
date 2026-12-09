@@ -1,5 +1,3 @@
-// Clips go to the backend through the desktop client under a longer
-// deadline.
 import { useEffect, useRef, useState } from "react"
 import { ApiError, type DesktopApiClient } from "../api/client"
 import { RequestTimeoutError, withDeadline } from "../api/request"
@@ -49,9 +47,7 @@ const AUDIO_LEVEL_CEILING = 0.2
 async function ignoreAudioContextError(operation: () => Promise<void> | undefined) {
 	try {
 		await operation()
-	} catch {
-		// The optional level monitor must not block recording or cleanup.
-	}
+	} catch {}
 }
 
 function startAudioLevelMonitor(
@@ -222,10 +218,8 @@ export function useDictation({
 		} catch (error) {
 			if (controller.signal.aborted || cancelledRef.current) return
 			if (error instanceof ApiError && error.detail && SETUP_STATUSES.has(error.status ?? 0)) {
-				// Locked, missing or disabled keys are setup to finish, not failures.
 				showNotificationToast({ tone: "info", title: "Dictation unavailable", message: error.detail })
 			} else {
-				// The server's own reason, when it gave one, names the provider and the failure.
 				showErrorToast({
 					title: "Transcription failed",
 					message: error instanceof ApiError && error.detail

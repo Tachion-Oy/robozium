@@ -1,5 +1,3 @@
-// Compose completed output with the active prompt and select the one display. Nothing here changes state.
-// The message list changes with messages/prompts; token updates only replace live text.
 import { isTerminal } from "../run/run-contracts"
 import type { RunPrompt, RunSessionState } from "../session/session-reducer"
 import { streamingText, type HudMessage, type RecordedHudMessage } from "./hud-messages"
@@ -45,7 +43,6 @@ export function initialMessageList(): HudMessageList {
 export function buildMessageList(completed: readonly RecordedHudMessage[], prompt: RunPrompt | null): HudMessageList {
 	const messages: HudMessage[] = [...completed]
 	let activePromptId: string | null = null
-	// A wait without text, as after a failed model call, leaves the latest output in view.
 	if (prompt && prompt.text !== "") {
 		const match = [...completed].reverse().find(message => message.source === "message" && message.text === prompt.text)
 		activePromptId = match?.id ?? `prompt:${prompt.id}`
@@ -63,9 +60,7 @@ export function selectRunDisplay(state: RunSessionState | null): HudDisplay {
 	const promptIndex = view.activePromptId === null ? undefined : view.indices.get(view.activePromptId)
 	const live = promptIndex === undefined ? run.liveText : null
 	const liveDisplay = live === null ? "" : streamingText(live)
-	// Live text without visible characters yet, such as leading JSON punctuation, shows the agent working.
 	const working = promptIndex === undefined && !isTerminal(run.status) && (live === null ? hud.awaitingOutput : !liveDisplay.trim())
-	// Live text or the working indicator follows the messages as one more item.
 	const extra = live !== null || working
 	const count = view.messages.length + (extra ? 1 : 0)
 	const currentIndex = promptIndex ?? Math.max(0, count - 1)
@@ -74,9 +69,7 @@ export function selectRunDisplay(state: RunSessionState | null): HudDisplay {
 	if (index === view.messages.length && extra) {
 		let id = "working"
 		if (live !== null && run.streamMessage) id = `message:${run.streamMessage.id}`
-		// The thinking lines go under the working indicator or the text left on screen, such as the last tool call.
 		const text = [working ? AGENT_WORKING_TEXT : liveDisplay, ...hud.thinkingLines].join("\n")
-		// Settled text stays in the streaming style: it was never a completed HUD message.
 		return { id, text, contentType: "plain-text", streaming: !isTerminal(run.status), working, index, currentIndex, count }
 	}
 	const message = view.messages[index]

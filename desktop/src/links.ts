@@ -1,5 +1,3 @@
-// Validate link targets from the renderer before the shell opens them.
-// Main owns the hub directory; the renderer only names a hub-relative path or a project.
 import { realpath } from "node:fs/promises"
 import path from "node:path"
 import { locations } from "./backend-layout.ts"

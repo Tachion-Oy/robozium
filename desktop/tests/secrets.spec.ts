@@ -42,7 +42,6 @@ test("locked secrets ask for the password over Runs Overview, and a wrong one ke
 	await dialog(page).getByRole("button", { name: "Unlock" }).click()
 	await expect(dialog(page)).toHaveCount(0)
 	expect(writes(backend, "/credentials/unlock").map(request => request.body)).toEqual([{ password: "wrong" }, { password: "correct horse" }])
-	// Once unlocked, a launch goes ahead without asking again.
 	await launchButton(page, "existing-project").click()
 	await expect(page.getByRole("status", { name: "Run status" })).toContainText("existing-project")
 })
@@ -54,12 +53,10 @@ test("a pending unlock ignores Escape, and Escape cancels afterwards", async ({ 
 	await backend.open()
 	await password(page).fill("secret")
 	await password(page).press("Enter")
-	// The dialog shows the wait and takes no input until the outcome arrives.
 	await expect(dialog(page).getByRole("status", { name: "Unlocking…" })).toBeVisible()
 	await expect(dialog(page).locator(".agent-hud__busy-content")).toHaveAttribute("inert", "")
 	await page.keyboard.press("Escape")
 	await expect(dialog(page)).toBeVisible()
-	// The wait shows before the request reaches the mock backend.
 	await expect.poll(() => pending).toBeDefined()
 	json(pending!, { detail: "Could not unlock secrets" }, 400)
 	await expect(dialog(page).getByRole("alert")).toBeVisible()
@@ -72,7 +69,6 @@ test("a pending unlock ignores Escape, and Escape cancels afterwards", async ({ 
 test("Cancel after an unlock reply lost to the deadline locks the backend, so a launch asks again", async ({ desktop: { page }, backend }) => {
 	let status = locked
 	backend.handlers.set("GET /credentials", response => json(response, status))
-	// The backend unlocks but its reply never arrives.
 	backend.handlers.set("POST /credentials/unlock", () => { status = unlocked })
 	backend.handlers.set("POST /credentials/clear", response => { status = locked; json(response, status) })
 	prepareRun(backend)
@@ -117,7 +113,6 @@ test("a reply while locked asks for the password and keeps the draft when cancel
 	prepareRun(backend)
 	backend.handlers.set("GET /run/run-one", response => json(response, snapshot({ status: "awaiting_user_input", current_prompt_id: "p1", current_prompt: "Question" })))
 	await start(page, backend)
-	// Secrets were locked elsewhere; the backend now refuses provider work.
 	status = locked
 	backend.handlers.set("POST /run/run-one/reply", response => json(response, { detail: "Unlock secrets before using providers" }, 423))
 	await replyBox(page).fill("Answer")
@@ -127,7 +122,6 @@ test("a reply while locked asks for the password and keeps the draft when cancel
 	await expect(lockedAlert(page)).toContainText("Unlock secrets before replying. Your draft has been kept.")
 	await expect(replyBox(page)).toHaveValue("Answer")
 	expect(writes(backend, "/run/run-one/reply")).toHaveLength(1)
-	// The status was read again, so the next reply asks before sending.
 	await replyBox(page).press("Enter")
 	await expect(dialog(page)).toBeVisible()
 	await dialog(page).getByRole("button", { name: "Cancel" }).click()

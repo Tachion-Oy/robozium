@@ -1,5 +1,3 @@
-// The HUD fills its pane. The caller supplies the message log pane and owns whether it is open.
-// The right edge holds the message log toggle with the copy controls beneath it.
 import { useRef, type CSSProperties, type ReactNode } from "react"
 import type { MessageLogState } from "../../log/useMessageLog"
 import { HudCopyControls } from "../run/HudCopyControls"

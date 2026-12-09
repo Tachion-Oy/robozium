@@ -1,7 +1,3 @@
-// The saved settings as read from the backend, with this app's unsaved edits on
-// top. This owner never writes: useEnvironmentMutations does, and App passes each
-// write's outcome here. Polling runs only while the screen is visible, and a new
-// client starts over.
 import { useEffect, useRef, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
@@ -102,7 +98,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 	const [viewIsStale, setViewIsStale] = useState(false)
 	const dirtyRef = useRef(false)
 	const editingRef = useRef(false)
-	// The write checks read refs, so the first render's functions stay current.
 	const writesRef = useRef(writes)
 
 	useEffect(() => { editingRef.current = editor !== null }, [editor])
@@ -140,7 +135,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 			setViewIsStale(true)
 		}
 	}, [client, visible, refreshVersion])
-	// A new client starts from its own settings, discarding the previous client's edits.
 	useEffect(() => () => {
 		setView(null)
 		setChangedEntries([])
@@ -263,7 +257,6 @@ export function useEnvironmentDraft(client: DesktopApiClient, visible: boolean, 
 				suggestions: previous.suggestions.filter(item => item.source !== name),
 			})
 		},
-		// A reset also forgets the removed suggestions and the last example error.
 		reset: () => {
 			reload()
 			lastLoadError.current = ""

@@ -141,7 +141,6 @@ test("a listed ID that is not a container ID is refused", async () => {
 
 test("the container runs rootless on the host's loopback and DNS servers, with its variables in a private file that is removed after", async t => {
 	const backend = container(t)
-	// The host's resolver list as systemd-resolved and a router both write it; a scoped address is left out.
 	const resolverFile = path.join(path.dirname(backend.environmentFile), "resolv.conf")
 	writeFileSync(resolverFile, "# Generated\nnameserver 127.0.0.53\noptions edns0\nnameserver fe80::1%3\nnameserver 192.168.1.1\nsearch home\n")
 	let environment = ""
@@ -183,7 +182,6 @@ test("a run clears an earlier container's record, so Podman can record the new o
 test("the recorded container is stopped by a command that needs no app; a missing one is no error and a malformed record stops nothing", async t => {
 	const backend = container(t)
 	const directory = path.dirname(backend.idFile)
-	// A stand-in Podman that records how it was called, with the engine's environment.
 	const podman = path.join(directory, "podman"), calls = path.join(directory, "calls")
 	writeFileSync(podman, `#!/bin/sh\nprintf '%s\\n' "$* CONTAINER_HOST=\${CONTAINER_HOST-unset}" >> '${calls}'\n`, { mode: 0o700 })
 	process.env.CONTAINER_HOST = "ssh://remote"
@@ -195,7 +193,6 @@ test("the recorded container is stopped by a command that needs no app; a missin
 
 	writeFileSync(backend.idFile, `${id}\n`)
 	assert.equal(spawnSync(command[0], command.slice(1), { env }).status, 0)
-	// Twice: a start still in flight when the app died is caught by the second stop.
 	const stop = `stop --ignore --time 30 ${id} CONTAINER_HOST=unset`
 	assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), [stop, stop])
 

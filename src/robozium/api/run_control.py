@@ -29,9 +29,6 @@ from robozium.hub.application import AttachmentSettings
 logger = logging.getLogger(__name__)
 
 
-# Share of a model's window a conversation may fill when a run switches to it.
-# The rest absorbs the difference between models' token counts and the tool
-# results added since the last model call.
 _SWITCH_FILL_LIMIT = 0.85
 
 
@@ -68,9 +65,7 @@ class RunControl:
         self._cancel_background = False
         self._thread: threading.Thread | None = None
         self._pipe: EventPipe | None = None
-        # Agents running on the root's pipe: the root, plus any it has delegated to.
         self._agents_running = 0
-        # Input tokens the provider counted for the root agent's last model call.
         self._conversation_tokens: int | None = None
         self._background_pipes: tuple[EventPipe, ...] = ()
         self._background_threads: set[threading.Thread] = set()
@@ -206,7 +201,6 @@ class RunControl:
                     name=f"{thread_name}-attachments",
                 )
                 self._cleanup_thread.start()
-                # Publish a live worker before releasing the lock used by deletion.
                 thread.start()
             except Exception as exc:
                 self._thread = None
@@ -227,7 +221,6 @@ class RunControl:
             foreground = self._thread
         if foreground is not None:
             foreground.join()
-        # Workers can start further background work while unwinding.
         while True:
             with self._lock:
                 background = [
@@ -259,7 +252,6 @@ class RunControl:
                 with self._lock:
                     self._background_threads.add(threading.current_thread())
                     cancelled = self._cancel_background
-                # initialize() resets the pipe: reapply a host cancellation.
                 if cancelled:
                     pipe.cancel()
 
@@ -273,7 +265,6 @@ class RunControl:
                 else:
                     self._agents_running -= 1
             elif isinstance(event, MessageEvent) and self._agents_running == 1:
-                # Only the root is running, so this is its own model call.
                 tokens = event.message.token_input
                 if tokens is not None:
                     self._conversation_tokens = tokens
@@ -370,7 +361,6 @@ class RunControl:
 
             result = self._attachments.add(file, upload_id)
             if upload_id is not None:
-                # Remember results after send/delete until this run terminates.
                 self._upload_results[upload_id] = result
             return result
 
@@ -425,8 +415,6 @@ class RunControl:
                     self._registry.cancel(self._prompt_id)
                 elif self._can_interrupt:
                     thread = self._thread
-        # Pipe cancellation may execute provider callbacks. Keep these and
-        # subscriber notifications outside the lifecycle lock.
         for pipe in pipes:
             pipe.cancel()
         if queued:
@@ -500,7 +488,6 @@ class RunControl:
             thread = self._thread
         if thread is not None:
             thread.join(max(0.0, deadline - time.monotonic()))
-        # The root can start background work while it unwinds.
         with self._lock:
             background = tuple(self._background_threads)
         for thread in background:

@@ -32,17 +32,13 @@ test("the overview shows backend statuses and polls every three seconds only whi
 	for (const [slug, label] of [["running", "RUNNING"], ["waiting", "WAITING"], ["cancelling", "CANCELLING"], ["syncing", "SYNCING"], ["dormant", "DORMANT"]]) {
 		const status = row(page, `${slug}-project`).getByText(label, { exact: true })
 		await expect(status).toBeVisible()
-		// Only the resting state is regular weight, so active states stand out in either theme.
 		await expect(status).toHaveCSS("font-weight", slug === "dormant" ? "400" : "700")
 	}
-	// Dark marks a live project with a lit lamp and one at rest with a hollow one.
 	await expect(row(page, "running-project").locator(".agent-hud__row-status")).toHaveAttribute("data-live")
 	await expect(row(page, "dormant-project").locator(".agent-hud__row-status")).not.toHaveAttribute("data-live")
-	// A hovered row's text takes no filter: one is redrawn off screen with its glow on every hover.
 	await row(page, "running-project").hover()
 	await expect(row(page, "running-project").locator(".agent-hud__project-summary")).toHaveCSS("filter", "none")
 	await expect(row(page, "running-project")).toContainText("2m ago")
-	// A live run opens, a dormant project launches; Launch or Open comes first.
 	await expect(row(page, "running-project").getByRole("button")).toHaveText(["Open", "Edit", "Cancel", "Delete"])
 	await expect(launchButton(page, "running-project")).toHaveCount(0)
 	await expect(row(page, "dormant-project").getByRole("button")).toHaveText(["Launch", "Edit", "Cancel", "Delete"])
@@ -54,7 +50,6 @@ test("the overview shows backend statuses and polls every three seconds only whi
 	const before = listings(backend)
 	await page.clock.fastForward(3000)
 	await expect.poll(() => listings(backend)).toBe(before + 1)
-	// A failed read keeps the last rows.
 	backend.handlers.set("GET /projects", response => json(response, { detail: "Busy" }, 503))
 	await page.clock.fastForward(3000)
 	await expect.poll(() => listings(backend)).toBe(before + 2)
@@ -79,12 +74,10 @@ test("New Project creates once, saves the chosen capabilities, then launches and
 	await backend.open()
 	await page.getByRole("button", { name: "New Project", exact: true }).click()
 	await expect(selector(page).getByRole("heading", { name: "New Project" })).toBeVisible()
-	// The submit button is renamed "Launching…" while the launch is pending.
 	const launch = selector(page).locator('button[type="submit"]')
 	await expect(launch).toHaveAccessibleName("Launch")
 	await expect(capability(page, "base tool")).toBeDisabled()
 	await expect(capability(page, "base tool")).toHaveAttribute("aria-checked", "true")
-	// Each capability is badged with its kind.
 	await expect(capability(page, "base tool").locator(".agent-hud__capability-badge")).toHaveText("Tool")
 	await expect(capability(page, "notes").locator(".agent-hud__capability-badge")).toHaveText("Skill")
 	await expect(launch).toBeDisabled()
@@ -133,15 +126,12 @@ test("Edit restores saved choices, and Escape or Cancel returns to the overview"
 	await expect(selector(page).getByRole("heading", { name: "Project: existing-project" })).toBeFocused()
 	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "true")
 	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "false")
-	// An existing project's name shows in a read-only field until Rename.
 	await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("existing-project")
 	await expect(page.getByRole("textbox", { name: "Project name" })).not.toBeEditable()
 	await page.keyboard.press("Escape")
 	await expect(selector(page)).toHaveCount(0)
-	// The row itself is not a button: clicking it does nothing.
 	await row(page, "existing-project").getByText("existing-project").click()
 	await expect(selector(page)).toHaveCount(0)
-	// Hovering the row, its buttons included, only tints it; the arrow cursor says it is not clickable.
 	const background = () => row(page, "existing-project").evaluate(element => getComputedStyle(element).backgroundColor)
 	await page.mouse.move(0, 0)
 	const resting = await background()
@@ -159,18 +149,14 @@ test("a skill steps through off, always on and on demand, and launches with the 
 	prepareRun(backend)
 	await backend.open()
 	await row(page, "existing-project").getByRole("button", { name: "Edit", exact: true }).click()
-	// The legend names the three chip colours without a hover.
 	await expect(selector(page).getByRole("list", { name: "Chip colours" }).getByRole("listitem")).toHaveText(["Off", "On demand", "Always on"])
-	// The saved on-demand choice is the third checkbox state.
 	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "mixed")
 	await capability(page, "notes").click()
 	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "false")
-	// Off steps to the loading the skill declares, then to the other one.
 	await capability(page, "notes").click()
 	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "true")
 	await capability(page, "notes").click()
 	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "mixed")
-	// A tool has no third state.
 	await capability(page, "web search").click()
 	await capability(page, "web search").click()
 	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "false")
@@ -221,7 +207,6 @@ for (const theme of ["dark", "light"]) {
 		await backend.open()
 		if (theme === "light") await page.getByRole("button", { name: "Toggle color theme" }).click()
 		await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
-		// Layout offsets, since the view scales in as it opens.
 		const tableGap = async () => {
 			await expect(page.locator(".agent-hud__table-header")).toBeVisible()
 			return page.locator(".agent-hud__box").evaluate(box => {
@@ -246,7 +231,6 @@ for (const theme of ["dark", "light"]) {
 		await expect(page.getByRole("form", { name: "Capability selector" })).toBeVisible()
 		expect(await headerMargin()).toBe(freshMargin)
 		await page.getByRole("button", { name: "Cancel", exact: true }).click()
-		// The run ends while its HUD is open; the overview it returns to keeps the same gap.
 		backend.handlers.set("GET /run/run-one", response => json(response, snapshot({ status: "cancelled" })))
 		await view(page, "Current Runs")
 		await expectOverview(page)
@@ -342,7 +326,6 @@ test("Rename saves the new name on Enter, keeps the draft, and reports a refusal
 	const field = page.getByRole("textbox", { name: "Project name" })
 	const launch = selector(page).getByRole("button", { name: "Launch", exact: true })
 
-	// Escape restores the name and locks the field, not the screen, and sends nothing.
 	await expect(field).not.toBeEditable()
 	await selector(page).getByRole("button", { name: "Rename", exact: true }).click()
 	await expect(field).toBeFocused()
@@ -356,7 +339,6 @@ test("Rename saves the new name on Enter, keeps the draft, and reports a refusal
 	await expect(launch).toBeEnabled()
 	expect(writes(backend)).toEqual([])
 
-	// The opened field has its text selected, so typing replaces the name.
 	await selector(page).getByRole("button", { name: "Rename", exact: true }).click()
 	await page.keyboard.type("New Name")
 	await page.keyboard.press("Enter")
@@ -374,7 +356,6 @@ test("Rename saves the new name on Enter, keeps the draft, and reports a refusal
 		{ method: "POST", path: "/projects/existing-project/rename", body: { name: "New Name" } },
 		{ method: "POST", path: "/projects/existing-project/rename", body: { name: "New Name" } },
 	])
-	// The renamed project's title has the focus, so Escape leaves the screen.
 	await page.keyboard.press("Escape")
 	await expect(row(page, "new-name")).toBeVisible()
 	await expect(row(page, "existing-project")).toHaveCount(0)
@@ -428,8 +409,6 @@ for (const theme of ["dark", "light"]) {
 			await expect(launchButton(page, longName)).toBeVisible()
 			expect(await page.evaluate(() => document.documentElement.scrollHeight === innerHeight
 				&& document.documentElement.scrollWidth === innerWidth)).toBe(true)
-			// The table never scrolls sideways: buttons that do not fit beside the summary
-			// wrap below it, starting at its left edge.
 			expect(await page.locator(".agent-hud__table-scroll").evaluate(scroller => {
 				const rows = [...scroller.querySelectorAll(".agent-hud__project-row")].map(row => ({
 					summary: row.querySelector(".agent-hud__project-summary")!.getBoundingClientRect(),
@@ -452,8 +431,6 @@ test("light-theme row actions center their uppercase labels at the untrimmed hei
 	if (await page.locator("html").getAttribute("data-theme") !== "light") await page.getByRole("button", { name: "Toggle color theme" }).click()
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	const button = row(page, "existing-project").getByRole("button", { name: "Delete", exact: true })
-	// The trim keeps the untrimmed height: compare free-standing copies, outside the row's
-	// flex layout that stretches its buttons, with and without the trim.
 	const [actual, untrimmed] = await button.evaluate(element => {
 		const measure = (untrimmed: boolean) => {
 			const copy = element.cloneNode(true) as HTMLElement
@@ -478,7 +455,6 @@ test("light-theme row actions center their uppercase labels at the untrimmed hei
 		const pixel = (x: number, y: number) => [...bitmap.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)]
 		const background = pixel(Math.floor(width / 2), 3)
 		const inkRows: number[] = []
-		// Skip the border and rounded corners; a row has ink when a pixel departs from the fill.
 		for (let y = 2; y < height - 2; y++) {
 			for (let x = 6; x < width - 6; x++) {
 				if (pixel(x, y).reduce((sum, value, index) => sum + Math.abs(value - background[index]), 0) > 90) { inkRows.push(y); break }

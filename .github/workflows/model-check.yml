@@ -1,6 +1,5 @@
 name: Model check
 
-# Pings every catalogue model with live credentials, so it never runs on pull requests.
 on:
   push:
     tags: ["v*"]

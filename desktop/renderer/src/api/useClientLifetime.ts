@@ -1,4 +1,3 @@
-// A lifetime for requests that should end with the current client.
 import { useCallback, useEffect, useRef } from "react"
 
 /** Returns the current client's signal; a new client or unmount aborts the previous one. */

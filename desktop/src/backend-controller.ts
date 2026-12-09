@@ -31,8 +31,6 @@ interface BackendOptions {
 	pollInterval?: number
 }
 
-// Where a startup that builds the image sits on the progress bar. The build fills it up
-// to `built`; the renderer fills the rest as the screen fades on ready.
 const STARTUP_PROGRESS = { built: 0.9, hostServices: 0.93, backend: 0.96 }
 
 const LABELS = {
@@ -149,7 +147,6 @@ export class BackendController {
 		}
 
 		this.closing = true
-		// Runs exist only on a backend that became ready.
 		const runsPossible = this.status.state === "ready"
 		this.status = { state: "stopping", message: "Stopping runs and the backend…" }
 		this.startupAbort.abort()
@@ -180,18 +177,15 @@ export class BackendController {
 		this.buildId = this.readBuildId()
 
 		await this.verifyRuntimeOwnership()
-		// One guard for the app's lifetime, also when startup is retried.
 		if (this.disarmExitGuard === undefined) {
 			this.disarmExitGuard = this.armExitGuard()
 		}
 		const built = await this.ensureImage()
 
-		// Started first, so the backend's first dependency check finds them.
 		this.report({ state: "starting", message: "Starting host services…", ...built && { progress: STARTUP_PROGRESS.hostServices } })
 		await this.hostServices.start(this.layout, this.options.mode, this.options.source, this.startupAbort.signal)
 		this.report({ state: "starting", message: "Starting the backend…", ...built && { progress: STARTUP_PROGRESS.backend } })
 		const containers = await this.ownedContainers()
-		// A running container from this image and these mounts is kept, such as one a crash left behind.
 		if (!(containers.length === 1 && containers[0].running && containers[0].current)) {
 			await this.removeContainers(containers)
 			await this.runContainer()
@@ -233,7 +227,6 @@ export class BackendController {
 			commands.push(stopService)
 		}
 
-		// Starting the guard returns the function that calls it off.
 		const disarm = startGuard(commands, stopContainer.env)
 		return disarm
 	}
@@ -297,9 +290,6 @@ export class BackendController {
 		const labelsMatch = Object.entries(expectedLabels).every(([label, expected]) => {
 			return container.labels?.[label] === expected
 		})
-		// The hub mounts may come from any hub folder this installation used before, such as
-		// a container left running by a crash after a new folder was chosen. The labels prove
-		// ownership, and startup recreates the container with the current folder.
 		const mountsMatch = this.layout.mounts.every(expected => {
 			const anyHubSource = isInside(expected.source, this.layout.hub)
 			return container.mounts.some(mount => {
@@ -323,15 +313,12 @@ export class BackendController {
 		if (cachedBuildId === this.buildId) {
 			return false
 		}
-		// An image from another build means an update; none at all means a first launch.
 		const updating = cachedBuildId !== undefined
 
 		let dockerfile = ""
 		try {
 			dockerfile = readFileSync(path.join(this.options.source, "Dockerfile"), "utf8")
-		} catch {
-			// Progress then weighs steps as the build announces them; the build reports a missing file itself.
-		}
+		} catch {}
 		const progress = new BuildProgress(dockerfile, updating)
 		const building = (fraction: number): BackendStatus => ({
 			state: "starting",
@@ -350,7 +337,6 @@ export class BackendController {
 			timeout: 1800_000,
 			log: output => {
 				this.log(output)
-				// Output flushed after shutdown aborted startup must not overwrite its status.
 				this.report(building(progress.push(output)))
 			},
 		}))
@@ -387,28 +373,22 @@ export class BackendController {
 	private async stopBackend(runsPossible: boolean): Promise<void> {
 		try {
 			await this.pendingStartup
-		} catch {
-			// Failed or cancelled startup still needs ownership-checked cleanup.
-		}
+		} catch {}
 		try {
 			if (!this.ownershipVerified) {
 				return
 			}
 
-			// Shutdown has its own deadlines; startup's signal is already cancelled.
 			const cleanup = () => ({ signal: AbortSignal.timeout(45_000), timeout: 45_000 })
 			const containers = await this.ownedContainers(cleanup())
 			if (runsPossible) await this.stopRuns(containers)
 			if (containers.length > 0) {
 				const ids = containers.map(container => container.id)
-				// The stop's deadline starts after the runs are cancelled, which can take its own 20 s.
 				await this.engine.stop(ids, backendStopTimeoutSeconds, this.call(cleanup()))
 			}
 		} finally {
-			// After the container, so no backend call is cut off mid-script.
 			await this.hostServices.stop()
 		}
-		// Everything stopped, so nothing is left for the guard; a failed stop leaves it armed.
 		this.disarmExitGuard?.()
 		this.disarmExitGuard = undefined
 	}

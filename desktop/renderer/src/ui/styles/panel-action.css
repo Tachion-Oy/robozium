@@ -1,4 +1,3 @@
-/* Text-style action buttons inside panels: Copy diagnostic, Launch, Install. */
 .agent-hud__panel-action {
   --panel-action-ink: color-mix(in oklab, var(--term-lime) clamp(0%, 80% * var(--tune-fill, 1), 100%), white);
   -webkit-appearance: none;

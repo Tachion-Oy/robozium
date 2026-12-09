@@ -42,16 +42,12 @@ from robozium.hub.utils import load_hub
 OPENROUTER = "openrouter"
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 MEMORY_LABEL = "Memory"
-# Reasoning models spend output tokens before replying; leave room for one word.
 MAX_OUTPUT_TOKENS = 1024
 TIMEOUT_S = 45.0
-# Replies are stochastic; a model fails a probe only when every attempt does.
 PROBE_ATTEMPTS = 5
 PARALLEL_MODELS = 8
 TEXT_PROMPT = "Reply with exactly one word: hello"
 AGENT_GREETING = "hi"
-# Agent models run in JSON mode, and some providers then refuse a request that
-# never mentions JSON.
 IMAGE_PROMPT = 'What colour is this square? Reply as JSON: {"colour": "<one word>"}'
 CHECK_PROJECT = "model-check"
 
@@ -139,10 +135,6 @@ def metadata_problems(
     parameters = published.get("supported_parameters") or []
     if "tools" not in parameters:
         problems.append("provider does not list tool support")
-    # Requests carry temperature unless the catalogue opts out; with
-    # require_parameters, a model whose providers omit it cannot be routed.
-    # A listed temperature can still be refused, and leaving it out never
-    # is, so the probes decide whether sending it works.
     if spec.accepts_temperature and "temperature" not in parameters:
         problems.append("accepts_temperature is True, provider omits temperature")
     return problems
@@ -192,7 +184,7 @@ def _probes(
         for _ in range(PROBE_ATTEMPTS):
             try:
                 reply = ping(endpoint, messages)
-            except Exception as error:  # Report every provider failure, then continue.
+            except Exception as error:
                 failure = _failure(error)
                 continue
             if accept(reply):
@@ -242,9 +234,9 @@ def check_model(
     )
     try:
         endpoint.materialize()
-    except ValueError as error:  # The adapter's missing-credential error.
+    except ValueError as error:
         return ModelResult(label, endpoint, unavailable=str(error), required=required)
-    except Exception as error:  # Any other setup error is a failure, never a skip.
+    except Exception as error:
         return ModelResult(label, endpoint, unavailable=_failure(error))
     agent = None if build_agent is None else build_agent(configured)
     text, image = _probes(endpoint, ping, agent)
@@ -298,7 +290,6 @@ def build_orchestrator(endpoint: LLMEndpoint) -> Agent:
         tempfile.TemporaryDirectory(prefix="model-check-") as hub_dir,
         tempfile.TemporaryDirectory(prefix="model-check-tool-data-") as tool_data_dir,
     ):
-        # The backend layout sets this in the container; this throwaway hub gets its own.
         os.environ[env.TOOL_DATA_DIR] = tool_data_dir
         sandbox = Sandbox(Path(hub_dir)).for_project(CHECK_PROJECT)
         project = Project(sandbox=sandbox, slug=CHECK_PROJECT)
@@ -339,7 +330,7 @@ def run_checks(
                 ping=ping,
                 build_agent=None if label == MEMORY_LABEL else build_agent,
             )
-        except Exception as error:  # One model's defect must not hide the others.
+        except Exception as error:
             return ModelResult(label, endpoint, unavailable=_failure(error))
 
     with ThreadPoolExecutor(PARALLEL_MODELS) as pool:
@@ -370,7 +361,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if any(endpoint.api_name == OPENROUTER for endpoint in selected.values()):
         try:
             published = fetch_openrouter_models()
-        except Exception as error:  # Without the listing, metadata cannot be judged.
+        except Exception as error:
             print(f"FAIL {OPENROUTER} model listing: {_failure(error)}")
             return 1
     try:
@@ -382,7 +373,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             build_agent=build_orchestrator,
         )
     finally:
-        # Configured models may share one client, so close each once, after all probes.
         for client in {id(e.client): e.client for e in models.values()}.values():
             client.close()
     for result in results:

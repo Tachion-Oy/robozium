@@ -10,7 +10,6 @@ import { resolveBackendLayout, type BackendLayout, type HostServiceLayout } from
 import { endpointType } from "../../src/host-endpoints.ts"
 import { HostServices } from "../../src/host-services.ts"
 
-// A stand-in service: it listens on its socket, then behaves as its mode says.
 const SERVICE = `
 const net = require("node:net")
 const [address, mode] = process.argv.slice(2)
@@ -136,7 +135,6 @@ for (const mode of ["serve", "stubborn"]) test(`the exit guard's command stops a
 test("the exit guard's commands leave other modes' services and a reused PID alone", async t => {
 	const { layout, service, services } = fixture(t)
 	assert.deepEqual(services.stopRecorded(layout, "mock"), [])
-	// The recorded PID now runs something else: this test, not the service's script.
 	const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" })
 	t.after(() => other.kill("SIGKILL"))
 	writeFileSync(service.pidFile, String(other.pid))

@@ -1,4 +1,3 @@
-// The Dependencies view's records: loaded when the view opens, replaced by Check Now.
 import { useEffect, useState } from "react"
 import type { HostServiceStatus } from "../../../src/bridge"
 import type { DesktopApiClient } from "../api/client"
@@ -48,7 +47,6 @@ export function useDependencies(client: DesktopApiClient, visible: boolean): Dep
 		void load()
 		return () => controller.abort()
 	}, [client, visible])
-	// A new client starts from its own records.
 	useEffect(() => () => {
 		setRecords([])
 		setHostServices([])

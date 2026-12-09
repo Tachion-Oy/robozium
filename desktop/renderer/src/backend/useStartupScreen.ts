@@ -34,7 +34,6 @@ export function useStartupScreen(backendReady: boolean, stopping: boolean): Star
 	const [closing, setClosing] = useState(false)
 	const closingNow = useRef(false)
 
-	// Nothing follows the close but the exit, so the screen stays.
 	const close = useCallback(() => {
 		closingNow.current = true
 		setClosing(true)
@@ -53,7 +52,6 @@ export function useStartupScreen(backendReady: boolean, stopping: boolean): Star
 			if (closingNow.current) return await untilExit
 			return result
 		} catch (error) {
-			// The close ends a pending restart; its failure must not uncover the window.
 			if (closingNow.current) return await untilExit
 			setMode(null)
 			setBusy(false)

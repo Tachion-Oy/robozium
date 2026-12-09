@@ -12,7 +12,6 @@ function fixture(t: TestContext) {
 	const profile = path.join(directory, "profile")
 	mkdirSync(profile)
 	const location = { file: path.join(profile, "hub-folder"), defaultFolder: path.join(directory, "home/Robozium-Hub"), earlierFolder: path.join(profile, "live/hub") }
-	// Choices are checked against a temporary folder of their own, so the fixture itself is not one.
 	const temporary = path.join(directory, "tmp")
 	mkdirSync(temporary)
 	return { directory, profile, location, temporary }

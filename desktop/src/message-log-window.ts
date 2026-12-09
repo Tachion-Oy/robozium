@@ -1,6 +1,3 @@
-// The message log is added beside the HUD instead of taking part of its width.
-// The pane minima are named so tests can match them against the workspace.css
-// layout.
 import { windowLimits, type Size, type WorkArea } from "./window.ts"
 
 /** CSS pixel minima of the log layouts in workspace.css: HUD + log side by side, or stacked. */
@@ -108,7 +105,6 @@ export class MessageLogWindow {
 			this.open = true
 			this.expand()
 		} else {
-			// Closing detaches the log: the HUD keeps its width.
 			this.apply(this.closedSize())
 			this.open = false
 			this.baseline = null

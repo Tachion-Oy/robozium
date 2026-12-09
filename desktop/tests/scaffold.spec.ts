@@ -10,7 +10,6 @@ async function expectPanelGeometry(page: Page, layout: "top" | "equal" | "bottom
 	const geometry = await page.locator(".agent-hud__panels").evaluate(container => {
 		const panels = [...container.querySelectorAll<HTMLElement>(".agent-hud__replyBox")]
 		const bounds = panels.map(panel => panel.getBoundingClientRect())
-		// The composer's hidden image input precedes its text column.
 		const content = panels.map(panel => panel.querySelector<HTMLElement>(":scope > :not(input)")!)
 		return {
 			contained: bounds.every(rect => rect.x >= 0 && rect.y >= 0
@@ -67,7 +66,6 @@ async function headerRow(page: Page) {
 		return {
 			ordered: selectors.length === 2 && folder !== null && controls.every((rect, index) => index === 0 || rect.x >= controls[index - 1].right)
 				&& Math.abs(controls.at(-1)!.right - row.right) < 1 && (!badge || Math.abs(controls[0].x - row.x) < 1),
-			// The badge and the folder button are as tall as the selectors; the button is square.
 			centred: controls.every(rect => Math.abs(middle(rect) - middle(controls[0])) < 1
 				&& Math.abs(rect.height - controls.at(-1)!.height) < 1)
 				&& (!folder || Math.abs(controls.at(-1)!.width - controls.at(-1)!.height) < 1),
@@ -104,7 +102,6 @@ for (const theme of ["dark", "light"]) {
 			await reloadApp(page)
 			if (theme === "light") await page.getByRole("button", { name: "Toggle color theme" }).click()
 			for (const state of ["idle", "top", "equal", "bottom"]) {
-				// The backend keeps the first zoom's run, which the second opens again.
 				if (state === "top") await page.getByRole("button", { name: zoom === 1 ? "Launch" : "Open preview", exact: true }).click()
 				else if (state !== "idle") await page.getByRole("button", { name: "Move panel divider up" }).click()
 				const geometry = await page.getByRole("group", { name: /^Panel divider:/ }).getByRole("button")
@@ -182,7 +179,6 @@ for (const theme of ["dark", "light"]) {
 		await expect(view).toHaveAccessibleName("Current Runs")
 		await expect(page.locator(".agent-hud__replyBox--agent")).toContainText("Mock run ready.")
 		await reply.fill("First line")
-		// Shift+Enter adds a line; Enter would send the reply.
 		await reply.press("Shift+Enter")
 		await reply.pressSequentially("Last line")
 		const draft = "First line\nLast line"
@@ -227,7 +223,6 @@ for (const theme of ["dark", "light"]) {
 		await chooseView(page, "Runs Overview")
 		await chooseView(page, "Current Runs")
 		await expect(reply).toHaveValue(draft)
-		// A reload keeps the backend's run but not the local draft or divider.
 		await reloadApp(page)
 		await page.getByRole("button", { name: "Open preview", exact: true }).click()
 		await expect(reply).toHaveValue("")
@@ -290,14 +285,12 @@ test("loads the built React script, stylesheet, and fonts through the local prot
 })
 
 test("starting and reading backend data causes no Content Security Policy violation", async ({ desktop: { page } }) => {
-	// A caught eval is reported only as an event, never on the console.
 	await page.addInitScript(() => {
 		const violations: string[] = []
 		Object.assign(window, { violations })
 		document.addEventListener("securitypolicyviolation", event => violations.push(event.violatedDirective))
 	})
 	await reloadApp(page)
-	// The model catalogue is validated before its selector enables.
 	await expect(modelTrigger(page)).toBeEnabled()
 	expect(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)).toEqual([])
 })
@@ -307,14 +300,10 @@ test("switches themes with the keyboard and mouse while retaining focus", async 
 	const toggle = page.getByRole("button", { name: "Toggle color theme" })
 	expect(await page.locator(".agent-hud__header button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
 		.toEqual(["Mock model", "Runs Overview", "Open hub folder"])
-	// The left edge's column: the zoom buttons, the toggle at its centre showing only
-	// its glyph, then the divider buttons.
 	expect(await page.locator(".agent-hud__corner-controls button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
 		.toEqual(["Zoom in", "Zoom out", "Toggle color theme", "Move panel divider up", "Move panel divider down"])
 	await expect(toggle).toHaveText("")
 	await expect(root).toHaveAttribute("data-theme", "dark")
-	// The left edge (its divider buttons are disabled here, its zoom buttons are not),
-	// then the right edge (its copy buttons are disabled here), then the header.
 	await page.keyboard.press("Tab")
 	await expect(page.getByRole("button", { name: "Zoom in", exact: true })).toBeFocused()
 	await page.keyboard.press("Tab")
@@ -343,8 +332,6 @@ test("a theme switch that overtakes the previous one's fade raises no error", as
 	const root = page.locator("html")
 	const toggle = page.getByRole("button", { name: "Toggle color theme" })
 	await expect(root).toHaveAttribute("data-theme", "dark")
-	// Two clicks in one task: the second switch skips the first one's fade before it has begun.
-	// The fixture fails the test on any page error, which is where the skipped fade used to surface.
 	await toggle.evaluate((button: HTMLElement) => {
 		button.click()
 		button.click()
@@ -369,7 +356,6 @@ for (const theme of ["dark", "light"]) {
 		}
 		expect(fakeBackend.requests.filter(request => request.method === "POST").map(request => [request.path, request.body]))
 			.toEqual([["/models", { model_id: "mock-fast" }]])
-		// The backend keeps the chosen model; the view and theme start over.
 		await reloadApp(page)
 		await expect(modelTrigger(page)).toHaveAccessibleName("Mock fast model")
 		await expect(viewTrigger(page)).toHaveAccessibleName("Runs Overview")
@@ -383,7 +369,6 @@ for (const theme of ["dark", "light"]) {
 		await model.focus()
 		await model.press("Enter")
 		await expect(model).toHaveAttribute("aria-controls", await menu.getAttribute("id") as string)
-		// The open menu focuses the selected option; arrows move through enabled options.
 		await expect(modelOption(page, "Mock model")).toBeFocused()
 		await page.keyboard.press("ArrowDown")
 		await expect(modelOption(page, "Mock fast model")).toBeFocused()
@@ -608,7 +593,6 @@ test("rejects the version request from a different window", async ({ desktop: { 
 
 test("rejects the version request from a different document in the main window", async ({ desktop: { app, page } }) => {
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].loadURL("about:blank"))
-	// Main sees the load finish before the page's new document is ready for script.
 	await page.waitForURL("about:blank")
 	expect(await page.evaluate(async () => {
 		try {

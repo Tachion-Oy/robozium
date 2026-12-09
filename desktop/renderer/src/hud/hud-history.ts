@@ -1,5 +1,3 @@
-// Build completed HUD history, group script chunks and preserve identities during recovery.
-// Live append and recovered history use the same event projection; breaks belong only to display.
 import { RunFrameKind, type RunRecord } from "../run/run-contracts"
 import { extendScriptMessage, toHudMessage, toScriptMessage, type HudScriptMessage, type RecordedHudMessage } from "./hud-messages"
 

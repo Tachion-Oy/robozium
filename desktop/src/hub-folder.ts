@@ -51,7 +51,6 @@ export function resolveHubFolder(location: HubFolderLocation, profile: string): 
 			throw new HubFolderError(`Projects from an earlier version are in ${location.earlierFolder}, inside the app's data. `
 				+ `Move that folder's contents into a hub folder such as ${location.defaultFolder}, then choose it.`)
 		}
-		// The default comes from the layout; a checkout's throwaway default lies inside its own data.
 		mkdirSync(location.defaultFolder, { recursive: true, mode: 0o700 })
 		return location.defaultFolder
 	}

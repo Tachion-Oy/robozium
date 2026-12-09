@@ -1,11 +1,3 @@
-// The files of a tool and skill folder that its robozium.json imports: the catalog, the
-// example files it lists, and everything inside its listed packages except hidden entries
-// (.venv, .git, .env) and compiled caches, since the backend installs each package's pinned
-// requirements itself. Browse hands over every file of the folder and the catalog picks from
-// them. A dropped folder is read through its directory handle, or its entry when Chromium
-// offers no handle, and only the listed paths are opened, so a whole checkout with a virtual
-// environment is never read. The backend validates the catalog itself; entries that cannot be
-// found are left for it to reject.
 import type { DropEvent } from "react-dropzone"
 
 export const CATALOG_FILE = "robozium.json"
@@ -32,7 +24,6 @@ type DroppedItem = DataTransferItem & { getAsFileSystemHandle?: () => Promise<Fi
  */
 export async function catalogFiles(event: DropEvent | FileSystemFileHandle[]): Promise<File[]> {
 	if (Array.isArray(event)) return []
-	// Browse answers through the file input; a drop may land on any control of the row.
 	if (event.type === "change" && event.target instanceof HTMLInputElement) return browsed(Array.from(event.target.files ?? []))
 	const transfer = (event as { dataTransfer?: DataTransfer | null }).dataTransfer
 	if (event.type !== "drop" || !transfer) return []
@@ -147,7 +138,6 @@ function fromEntry(entry: FileSystemDirectoryEntry): Folder {
 		list: () => new Promise((resolve, reject) => {
 			const reader = entry.createReader()
 			const children: Child[] = []
-			// Each call answers a batch; an empty one ends the listing.
 			const next = () => reader.readEntries(batch => {
 				if (batch.length === 0) return resolve(children)
 				children.push(...batch.map(child => ({ name: child.name, directory: child.isDirectory })))

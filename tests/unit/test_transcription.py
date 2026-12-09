@@ -53,7 +53,6 @@ def test_disabled_transcription_is_a_setup_state(
 def test_missing_transcription_key_names_the_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Key files are read from the working directory; an empty one has none.
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     endpoint = load_hub(start=tmp_path).settings.transcription_endpoint
@@ -86,8 +85,6 @@ def test_transcribe_route_returns_text(tmp_path: Path) -> None:
 
 
 def test_transcribe_route_accepts_codec_parameter(tmp_path: Path) -> None:
-    # Chrome's MediaRecorder labels the upload "audio/webm;codecs=opus"; the
-    # codec parameter must not trip the bare-type allowlist.
     application = create_app(
         deployment=_deployment(
             MockTranscriptionEndpoint(["dictated command"]), tmp_path

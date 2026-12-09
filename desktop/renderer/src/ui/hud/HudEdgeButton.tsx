@@ -1,5 +1,3 @@
-// Shared visual primitive for the small square buttons on the HUD edges and beside the
-// message mark. Feature components supply the icon, label, action and disabled behavior.
 import type { ComponentPropsWithRef } from "react"
 
 const variants = {

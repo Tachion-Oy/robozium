@@ -49,7 +49,6 @@ class RunViewTruncationRule(TypedDict):
 class RunViewMessagePayload(TypedDict):
     role: Role
     content: str
-    # The message's RoboZ truncation as the stream sends it: one rule or a list.
     truncation: RunViewTruncationRule | list[RunViewTruncationRule]
     message_kind: MessageKind | None
     caller: str | None
@@ -69,7 +68,6 @@ class RunViewLifecycleEntry(TypedDict):
 
 class RunViewScriptOutputPayload(TypedDict):
     content: str
-    # The tool that printed the output.
     caller: str | None
 
 

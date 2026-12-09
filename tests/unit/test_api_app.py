@@ -370,7 +370,6 @@ def test_model_switch_is_refused_when_the_conversation_does_not_fit(
                 self.pipe = EventPipe()
 
             def invoke(self) -> None:
-                # The run's last model call took 125,000 input tokens.
                 message = Message(role=Role.ASSISTANT, content="{}", token_input=125_000)
                 for sink in event_sinks:
                     sink(RunLifecycleEvent(kind="started", agent_name="root", sequence=0))
@@ -984,7 +983,6 @@ def test_api_reply_without_active_prompt_returns_400(tmp_path: Path) -> None:
         if data["status"] in ("completed", "failed"):
             break
         if data["status"] == "awaiting_user_input":
-            # Unblock once so the run can finish; this keeps the "no active prompt" check deterministic.
             client.post(f"/run/{run_id}/reply", json={"content": "finish"})
         time.sleep(0.05)
 
@@ -1574,7 +1572,6 @@ def test_api_delete_busy_project_returns_409(tmp_path: Path) -> None:
     response = client.delete(f"/projects/{TEST_PROJECT_SLUG}")
     assert response.status_code == 409
     assert "active run" in response.json()["detail"]
-    # Folder is left intact while a run is live.
     assert load_hub(start=tmp_path).project(TEST_PROJECT_SLUG).root.is_dir()
 
 
@@ -1591,8 +1588,6 @@ def test_api_cancel_then_delete_flow(tmp_path: Path) -> None:
     assert stream.status_code == 409
     assert "finished" in stream.json()["detail"]
 
-    # Delete is gated on the worker thread fully unwinding; poll past any brief
-    # window where it is still alive (409) until it settles.
     deadline = time.monotonic() + 15.0
     response = client.delete(f"/projects/{TEST_PROJECT_SLUG}")
     while response.status_code == 409 and time.monotonic() < deadline:
@@ -1807,16 +1802,13 @@ def test_real_orchestrator_reads_top_level_workspace_file(
     The transcript must contain the marker from outside the current project.
     """
     base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
-    assert base_dir.is_relative_to(tmp_path.resolve()), base_dir  # writes stay in tmp
+    assert base_dir.is_relative_to(tmp_path.resolve()), base_dir
 
     marker = "ROBOZ-CV-MARKER-7F3A91"
     cv_file = base_dir / "workspace" / "CV" / "cv-marker.txt"
     cv_file.parent.mkdir(parents=True)
     cv_file.write_text(marker, encoding="utf-8")
 
-    # Two scripted LLM turns: read the planted file, then stop. The real
-    # orchestrator has no ask-at-start tool, so with this mock it never prompts the
-    # user -- the run goes straight from the file read to completion.
     endpoint = MockLLMEndpoint(
         responses=[
             {
@@ -1850,9 +1842,6 @@ def test_real_orchestrator_reads_top_level_workspace_file(
     run_id = _create_run(client).json()["run_id"]
     assert application.state.run_manager.start_run(run_id)
 
-    # Poll until the run reaches a terminal status. "completed" and "failed" are
-    # both terminal, so we stop on either, then assert it was the good one -- a
-    # crashed run gives a clear assertion instead of a 20s timeout.
     deadline = time.monotonic() + 20.0
     view = client.get(f"/run/{run_id}").json()
     while view["status"] not in ("completed", "failed"):
@@ -1987,7 +1976,6 @@ def test_failed_model_call_is_a_notice_and_the_run_waits_without_prompt_text(
     wait_for_prompt("About to simulate an LLM failure. Reply to continue.")
     assert client.post(f"/run/{run_id}/reply", json={"content": "go"}).status_code == 200
 
-    # The scripted model call fails: the cause is a notice, and the prompt has no text.
     wait_for_prompt("")
     notices = [
         event.message

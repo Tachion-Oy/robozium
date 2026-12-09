@@ -321,7 +321,6 @@ def test_standalone_resource_is_monitored_without_an_agent_tool(tmp_path):
     standalone = Standalone("standalone")
     hub = configured_hub(hub, additional_dependencies=(standalone, standalone))
     with TestClient(create_app(deployment=hub)) as client:
-        # A check requested while the startup check runs returns its pending record.
         _settled_record(client, standalone.dependency_id)
         records = client.post("/admin/dependencies/check").json()
         found = [r for r in records if r["dependency_id"] == standalone.dependency_id]

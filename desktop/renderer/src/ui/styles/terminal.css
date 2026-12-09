@@ -1,7 +1,3 @@
-/* ---------------------------------------------------------------------------
- * Caret
- * ------------------------------------------------------------------------- */
-
 @keyframes term-blink {
   0%,
   49% {
@@ -33,10 +29,6 @@
   box-shadow: var(--term-glow-error);
 }
 
-/* Startup intro reveal: each animating message renders its full text so the
-   line wrapping is fixed from the start; the untyped tail stays in layout but
-   invisible, and the caret paints with zero layout width so it can't push the
-   wrapping around. Result: text reveals in place with no reflow. */
 .term-reveal-pending {
   opacity: 0;
 }
@@ -67,9 +59,6 @@
   left: auto;
 }
 
-/* Startup intro: when a message settles, fade its tag / emphasis decoration in
-   over a plain-looking, pixel-aligned copy of the same content underneath — so
-   the styling materialises instead of popping and the glyphs never move. */
 .intro-emph {
   position: relative;
   display: block;
@@ -87,7 +76,6 @@
   animation: intro-emph-fade var(--intro-emphasis-fade) ease both;
 }
 
-/* Live stream log settles faster than the startup intro. */
 .intro-emph--fast .intro-emph__rich {
   animation-duration: var(--live-emphasis-fade);
 }
@@ -111,9 +99,6 @@
   }
 }
 
-/* Underlay keeps the tag / emphasis LAYOUT (padding, nowrap) so it lines up
-   exactly with the rich layer, but drops the decoration so it reads as plain
-   phosphor while the rich layer fades in on top. */
 .intro-emph__plain .term-tag {
   background: transparent;
   box-shadow: none;
@@ -132,8 +117,6 @@
 }
 
 .term-prompt {
-  /* Layout (flex row / gap / top margin) lives on the element in
-     TerminalPrompt.tsx and C64Loader.tsx; this rule owns the phosphor look. */
   font-family: var(--font-terminal);
   color: var(--term-agent);
   text-shadow: var(--term-glow-agent);
@@ -168,20 +151,7 @@
     0 0 10px color-mix(in oklab, var(--term-agent) 78%, transparent);
 }
 
-/* ---------------------------------------------------------------------------
- * Message rows
- *
- * Each row is a 2-col grid: a fixed-width role badge gutter + flowing
- * content. All per-role styling flows through two vars set on the row
- * itself (`--term-msg-color`, `--term-msg-glow`), so badge / tag / emphasis
- * children pick up the right accent automatically via `var(--term-msg-color)`
- * without needing per-role rules of their own.
- * ------------------------------------------------------------------------- */
-
 .term-msg {
-  /* Row grid (2 cols: badge gutter + content), gap, baseline align and top
-     margin live on the element in TerminalMessage.tsx. This rule owns the
-     per-role colour/glow vars and the phosphor look they drive. */
   --term-msg-color: var(--term-green);
   --term-msg-glow: var(--term-glow-green);
   font-family: var(--font-terminal);
@@ -222,26 +192,16 @@
   min-width: 0;
 }
 
-/* Tight dark-mode body phosphor: preserve the hue and close halo while
-   dropping the broad 12/24/40px layers that are costly during reveal. */
 :root[data-theme="dark"] .term-msg-content {
   text-shadow:
     0 0 1px var(--term-msg-color),
     0 0 4px color-mix(in oklab, var(--term-msg-color) 82%, transparent);
 }
 
-/* Compact live log: collapse each message's whitespace so markdown blank lines
-   and double spacing cram into flowing text (`white-space: normal` inherits into
-   the cross-fade layers). Length is bounded to ~3 lines by character budget in
-   `renderMessageContent` rather than a height clip — clipping would slice the
-   phosphor glow at a hard edge. Scoped to the live log only; the startup intro
-   keeps its multi-line layout. */
 .term-log--clamp .term-msg-content {
   white-space: normal;
 }
 
-/* Script output is line-oriented (one progress line per entry), so its rows keep
-   their line breaks; `cleanTailText` bounds them to the newest lines instead. */
 .term-log--clamp .term-msg[data-role="script"] .term-msg-content {
   white-space: pre-wrap;
 }
@@ -250,9 +210,6 @@
   cursor: pointer;
 }
 
-/* Keep expandable rows distinct without animating broad text-shadow layers,
-   which are costly to repaint across long transcript lines. The normal tight
-   body phosphor remains unchanged while a role-tinted fill marks the row. */
 :root[data-theme="dark"]
   .term-log--scrollable
   .term-msg--hoverable,
@@ -275,8 +232,6 @@
   );
 }
 
-/* Expansion swaps the rendered character budget, so use a brief phosphor
-   settle on the content rather than exposing an abrupt text reflow. */
 .term-msg--expanded .term-msg-content {
   animation: term-msg-open 150ms ease-out both;
 }
@@ -314,17 +269,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
- * Role badge (inverted label on a filled field for most roles; tool + system
- * use the same cell + padding with a transparent fill and an inset ring).
- *
- * Colors are pulled from the message's --term-msg-color so a single rule
- * skins every role. Top/bottom insets give a subtle neon-tube sheen.
- * ------------------------------------------------------------------------- */
-
-/* Permanent compact bloom shared by large labels and inline tag pills. It
-   retains near-field phosphor mass, attenuates the wider bloom, and removes
-   the 40px layer. */
 .term-msg-badge,
 .term-tag {
   --term-label-outer-glow:
@@ -340,7 +284,6 @@
   display: inline-block;
   padding: 0 0.5ch;
   background: var(--term-msg-color);
-  /* Tight outer halation fattens the block edge before the compact bloom. */
   box-shadow:
     var(--term-badge-sheen),
     0 0 1.5px color-mix(in oklab, var(--term-msg-color) 75%, transparent),
@@ -353,34 +296,18 @@
   user-select: none;
 }
 
-/* Inner label span -- only reason this exists is so we can apply a real
-   Gaussian blur to the glyphs without blurring the badge box + halo. The
-   inline-block keeps the filter from collapsing. No `will-change`: a GPU
-   layer per label exhausts the tile budget in a long log, and unrasterized
-   labels then paint blank while scrolling.
-   Color is a dark tint of the role instead of pure `--term-bg` so the
-   cutout reads as dim phosphor rather than vector ink, and the text-shadow
-   lets same-color bleed leak back into the blurred edges. */
 .term-msg-badge-label,
 .term-tag-label {
   display: inline-block;
   color: color-mix(in oklab, var(--term-bg) 78%, var(--term-msg-color) 22%);
-  /* Fattens the glyphs in the same ink color, so blur has more mass to
-     soften -- restores the previous chunkier look while the filter below
-     actually diffuses the edges. */
   -webkit-text-stroke: 0.9px color-mix(in oklab, var(--term-bg) 78%, var(--term-msg-color) 22%);
   text-shadow:
     0 0 1px color-mix(in oklab, var(--term-msg-color) 85%, transparent),
     0 0 3px color-mix(in oklab, var(--term-msg-color) 55%, transparent),
     0 0 6px color-mix(in oklab, var(--term-msg-color) 30%, transparent);
-  /* Cranked intentionally so the softening is obvious -- dial down to
-     taste. 0.45px was imperceptible, 2px is over-the-top. Adjust from here. */
   filter: blur(0.5px);
 }
 
-/* Script + system, and the log's bottom row: same outer size as a filled pill;
-   ring drawn inset so it doesn't grow the badge vs other roles. (Tool uses the filled-pill style like
-   agent — its glyphs are punched out of the lime fill.) */
 .term-msg[data-role="script"] .term-msg-badge,
 .term-msg[data-role="system"] .term-msg-badge,
 .term-log-footer .term-msg-badge {
@@ -401,14 +328,6 @@
   filter: none;
 }
 
-/* ---------------------------------------------------------------------------
- * Inline emphasis + inline tag
- *
- * - `.term-emph` is text-only glow.
- * - `.term-tag` is an inverted mini-badge (box + sheen); cutout text uses
- *   `.term-tag-label`, same stack as `.term-msg-badge-label` (blur on glyphs only).
- * ------------------------------------------------------------------------- */
-
 .term-emph {
   color: color-mix(in oklab, var(--term-msg-color) 40%, white 60%);
   text-shadow:
@@ -422,13 +341,6 @@
 
 .term-tag {
   display: inline-block;
-  /* The 0.5ch side padding gives the pill breathing room, but the negative
-     margin cancels its contribution to inline advance: the pill occupies the
-     same width as its bare text. This keeps tag geometry identical to the flat
-     reveal text and across every render path (intro cross-fade, demo log, live
-     log), so nothing shifts when a line settles or when the intro log swaps to
-     the static demo log as the HUD appears. The background bleeds 0.5ch over
-     the adjacent whitespace, which is blank in every place a tag is used. */
   padding: 0 0.5ch;
   margin: 0 -0.5ch;
   background: var(--term-msg-color);
@@ -439,26 +351,6 @@
     var(--term-label-outer-glow);
   white-space: nowrap;
 }
-
-/* ---------------------------------------------------------------------------
- * Opening banner (new-process card)
- *
- * A double-bordered info card. The card title ("NEW PROCESS") floats on the top border the
- * same way a classic fieldset/legend does -- punched INTO the frame, not
- * painted over it.
- *
- * Earlier iterations rendered the whole frame with box-drawing chars
- * (╔══╗ ║ ╚══╝). VT323 has those glyphs but their advance width does NOT
- * match its ASCII space, so "50 chars per row" in text did not equal "same
- * pixel width" on screen and the right edge drifted. `border-style: double`
- * gives us the same visual vocabulary (two parallel amber strokes) with
- * guaranteed alignment.
- *
- * Color layers (all amber -- hue discipline sells the CRT illusion):
- *   - card border / arrow  : dim amber, soft halo (structure, not content)
- *   - title / field values : hot white-tinted amber + strong halo (neon)
- *   - field labels         : mid amber, normal phosphor
- * ------------------------------------------------------------------------- */
 
 .term-banner {
   display: flex;
@@ -473,10 +365,6 @@
   max-width: 100%;
 }
 
-/* The info card itself. `border-style: double` = same visual vocabulary as
-   ╔══╗ / ╚══╝ box-drawing chars, without the font-metric alignment
-   problem. Ambient box-shadow adds the outer CRT bloom so the card reads
-   as a glass panel, not a plain border. */
 .term-banner-card {
   position: relative;
   border: 3px double
@@ -490,8 +378,6 @@
   min-width: 0;
 }
 
-/* Title sits on the top double border (fieldset-style placement). Uses the
-   same filled badge + “cutout” label treatment as the message role gutter. */
 .term-banner-card-title {
   --term-msg-color: var(--term-green);
   --term-msg-glow: var(--term-glow-green);
@@ -510,9 +396,6 @@
   padding: 0 0.6ch;
 }
 
-/* 3-col grid: label | arrow | value. `display: contents` on each row lets
-   dt/arrow/dd flow directly into the parent grid tracks, so arrows and
-   values line up across rows no matter how wide a label gets. */
 .term-banner-card-body {
   display: grid;
   grid-template-columns: max-content max-content 1fr;
@@ -555,18 +438,6 @@
 }
 
 
-/* ---------------------------------------------------------------------------
- * Terminal log scroll clip
- *
- * Overflow is hidden at the top (old lines scroll off upward). A mask keeps
- * the clip edge soft so copy fades under the title instead of shearing against
- * a hard rectangle. The fade is tied to the log box top, which sits flush
- * under the title row in the flex column. Bottom stays fully opaque so the live tail reads at full strength.
- * ------------------------------------------------------------------------- */
-
-/* Live-log entry: fade the whole log in once its data has hydrated, so the
-   message history settles in as one soft step instead of popping mid-load.
-   Matches the HUD's own hud-view-in timing. */
 @keyframes term-log-in {
   from {
     opacity: 0;
@@ -589,18 +460,12 @@
 }
 
 .term-log {
-  /* Reserve the scrollbar's space permanently so toggling overflow between
-     hidden and auto (HUD dismissed) never reflows the log. Anchoring is off
-     because the column-reverse pin + manual hold in TerminalLog own scroll
-     positioning. */
   scrollbar-gutter: stable;
   scrollbar-width: auto;
   scrollbar-color:
     color-mix(in oklab, var(--term-blue) 65%, transparent)
     color-mix(in oklab, var(--term-blue) 12%, transparent);
   overflow-anchor: none;
-  /* Rows fade in from the top; the second layer keeps the scrollbar gutter
-     unmasked, so the fade never dims the scrollbar. */
   --term-scrollbar-size: 12px;
   --term-log-fade: linear-gradient(to bottom, transparent, #000 8vh);
   mask-image: var(--term-log-fade), linear-gradient(#000, #000);

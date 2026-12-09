@@ -38,7 +38,6 @@ test("a failed load offers Retry in a toast, then the variables show with secret
 	await openEnvironment(page, backend)
 	const failure = toast(page, "Could not load settings")
 	await expect(failure).toContainText("Storage unavailable")
-	// The panel keeps its layout: no retry row appears under the lead line.
 	await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(0)
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment({
 		entries: [entry("PLAIN_SETTING", "visible"), entry("API_KEY", null, true)], overrides: ["API_KEY"],
@@ -73,7 +72,6 @@ test("a save while a restart is already pending says the restart is still needed
 	credentials(backend).restart = true
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment({ entries: [entry("A", "1")] })))
 	backend.handlers.set("POST /credentials/environment", response => json(response, { status: "saved" }))
-	// A pending restart keeps the HUD on Environment, so the overview never shows.
 	await backend.open({ awaitOverview: false })
 	await expect(panel(page)).toBeVisible()
 	await panel(page).getByRole("button", { name: "Delete A" }).click()
@@ -90,7 +88,6 @@ test("returning after the work stopped shows no Runs are active toast from the e
 	await openEnvironment(page, backend)
 	await expect(toast(page, "Runs are active")).toBeVisible()
 	await view(page, "Runs Overview")
-	// The work stops while another screen shows, and the first reading on return is slow.
 	idle = true
 	backend.handlers.set("GET /credentials/environment", response => { pending = response })
 	await view(page, "Environment")
@@ -116,7 +113,6 @@ test("a new secret is validated, encrypted with a confirmed password and saved o
 	await editor(page).getByRole("button", { name: "Apply" }).click()
 	await expect(alert(page, "Invalid variable")).toContainText("reserved _ENCRYPTED suffix")
 	await alert(page, "Invalid variable").getByRole("button", { name: "Dismiss" }).click()
-	// A name that starts with a digit is told so, not about the suffix it does not have.
 	await editor(page).getByLabel("Name").fill("13241234")
 	await editor(page).getByRole("button", { name: "Apply" }).click()
 	await expect(alert(page, "Invalid variable")).toContainText("starting with a letter or an underscore")
@@ -126,7 +122,6 @@ test("a new secret is validated, encrypted with a confirmed password and saved o
 	await expect(editor(page).getByLabel("Value for API_KEY")).toHaveAttribute("type", "password")
 	await editor(page).getByRole("button", { name: "Apply" }).click()
 	await expect(panel(page).getByLabel("Current value for API_KEY")).toHaveText("●●●●●●●●")
-	// The password is asked for only in the dialog, twice for a new encryption.
 	await expect(saveForm(page).getByLabel("Encryption password")).toHaveCount(0)
 	const submit = saveForm(page).getByRole("button", { name: "Encrypt and save" })
 	await submit.click()
@@ -159,7 +154,6 @@ test("saved encryption asks for its password once, and a refused save closes the
 	await expect(prompt.getByLabel("Confirm password")).toHaveCount(0)
 	await prompt.getByLabel("Encryption password").fill("wrong")
 	await prompt.getByLabel("Encryption password").press("Enter")
-	// The modal dialog closes, so the reason and the rest of the window are never hidden behind it.
 	await expect(prompt).toHaveCount(0)
 	await expect(alert(page, "Could not save settings")).toContainText("Wrong password")
 	await expect(panel(page).getByRole("button", { name: "Restart app" })).toBeEnabled()
@@ -200,10 +194,8 @@ test("a save that the backend accepted is reported as saved even when reading th
 	await saveForm(page).getByRole("button", { name: "Save" }).click()
 	await expect(page.getByRole("status").filter({ hasText: "Settings saved" })).toBeVisible()
 	await expect(alert(page, "Could not save settings")).toHaveCount(0)
-	// The settings are read again from scratch once the backend answers, so nothing reads as unsaved.
 	fail = false
 	await expect(panel(page).getByLabel("Current value for A")).toHaveText("2")
-	// The suggestion the user removed stays removed, so nothing reads as unsaved.
 	await expect(panel(page).getByRole("button", { name: "Delete SUGGESTED" })).toHaveCount(0)
 	await expect(saveForm(page).getByRole("button", { name: "Save" })).toBeDisabled()
 	expect(saves(backend)).toHaveLength(1)
@@ -227,7 +219,6 @@ test("a refused save keeps the edits, and polling does not overwrite them", asyn
 	await expect(panel(page).getByLabel("Current value for A")).toHaveText("2")
 	await page.clock.fastForward(30_000)
 	expect(saves(backend)).toHaveLength(1)
-	// The edit was made against the first revision the screen loaded.
 	expect(saves(backend)[0].body).toMatchObject({ revision: "r1" })
 })
 
@@ -296,7 +287,6 @@ test("reset deletes the saved settings on its click, once", async ({ desktop: { 
 	const reset = saveForm(page).getByRole("button", { name: "Reset environment" })
 	await reset.click()
 	await expect.poll(() => pending).toBeDefined()
-	// A second click while the reset runs is not another reset.
 	await expect(reset).toBeDisabled()
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment()))
 	json(pending!, { status: "reset" })
@@ -334,7 +324,6 @@ test("an import's wait mark centres on the HUD, not on the window, while the mes
 	await writeFile(path.join(folder, "tools", "search", "__init__.py"), "")
 	credentials(backend)
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment()))
-	// The upload stays pending, so the wait lasts.
 	backend.handlers.set("POST /credentials/environment/import", () => undefined)
 	await openEnvironment(page, backend)
 	await page.getByRole("button", { name: "Show message log" }).click()
@@ -342,7 +331,6 @@ test("an import's wait mark centres on the HUD, not on the window, while the mes
 	await panel(page).getByLabel("Choose tool or skill folder").setInputFiles(folder)
 	const wait = page.getByRole("status", { name: "Importing local_tool…" })
 	await expect(wait).toBeVisible()
-	// Side by side, then stacked under the HUD.
 	for (const width of [1260, 1000]) {
 		await setNativeViewport(app, page, width, 780, 1)
 		const [mark, hud] = await Promise.all([wait.locator(".agent-hud__logo"), page.locator(".workspace__panes > .agent-hud")]
@@ -373,23 +361,19 @@ test("importing a folder uploads the files its catalog lists under their relativ
 	backend.handlers.set("POST /credentials/environment/import", response => json(response, { detail: "An imported folder named local_tool already exists" }, 409))
 	await openEnvironment(page, backend)
 	const picker = panel(page).getByLabel("Choose tool or skill folder")
-	// The chooser accepts a folder only once settings have loaded, as Browse shows.
 	await expect(panel(page).getByRole("button", { name: "Browse folder" })).toBeEnabled()
 	await picker.setInputFiles(folder)
 	await expect(alert(page, "Import failed")).toContainText("already exists")
 	await expect(panel(page).getByLabel("Selected tool or skill folder")).toHaveValue("local_tool")
-	// A refused import changes nothing, so the app stays unlocked.
 	await expect(toast(page, "Restart required")).toHaveCount(0)
 	const imported = { name: "local_tool", active: false, error: null, variables: ["LOCAL_TOOL_KEY"],
 		capabilities: [{ name: "local_tool", kind: "tool", selectable: true, loading: null }] }
 	let pending: ServerResponse | undefined
 	backend.handlers.set("POST /credentials/environment/import", response => { pending = response })
 	await panel(page).getByRole("button", { name: "Import", exact: true }).click()
-	// The screen shows the wait and takes no input until the outcome arrives.
 	await expect(page.getByRole("status", { name: "Importing local_tool…" })).toBeVisible()
 	await expect(panel(page).locator(".agent-hud__busy-content").first()).toHaveAttribute("inert", "")
 	current = environment({ imports: [imported] })
-	// The catalog is read before the upload starts, so the request may arrive after the busy state.
 	await expect.poll(() => pending).toBeDefined()
 	status.restart = true
 	json(pending!, { imported, suggestions: [{ name: "LOCAL_TOOL_KEY", value: "", secret: false, source: "local_tool", folder: "local_tool" }] })
@@ -398,14 +382,12 @@ test("importing a folder uploads the files its catalog lists under their relativ
 	await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText("Tool local_tool found and imported. Available after restart.")
 	await expect(toast(page, "Restart required")).toContainText("Restart to apply your changes.")
 	await expect(panel(page)).toContainText("Available on next start")
-	// Until Restart app, only Environment stays open: no runs and no dependency checks.
 	await viewTrigger(page).click()
 	const menu = page.getByRole("listbox", { name: "HUD view" })
 	await expect(menu.getByRole("option", { name: "Runs Overview", exact: true })).toBeDisabled()
 	await expect(menu.getByRole("option", { name: "Dependencies", exact: true })).toBeDisabled()
 	await expect(menu.getByRole("option", { name: "Environment", exact: true })).toBeEnabled()
 	await page.keyboard.press("Escape")
-	// More imports and settings stay available.
 	await expect(panel(page).getByRole("button", { name: "Browse folder" })).toBeEnabled()
 	const uploads = backend.requests.filter(request => request.path === "/credentials/environment/import")
 	expect(uploads).toHaveLength(2)
@@ -491,10 +473,8 @@ const checkout: Tree = {
 	"README.md": "",
 	tools: { search: {
 		"__init__.py": "", nested: { "helper.py": "" }, __pycache__: { "helper.cpython-313.pyc": "" }, ".env": "SECRET=value\n",
-		// Hidden entries inside a package are skipped by name, never opened.
 		".venv": null,
 	} },
-	// A virtual environment whose links point out of the tree: Chromium refuses to read it, and the drop never asks.
 	".venv": null,
 }
 const uploaded = ["dropped_tool/robozium.json", "dropped_tool/.env.example", "dropped_tool/tools/search/__init__.py", "dropped_tool/tools/search/nested/helper.py"]
@@ -554,8 +534,6 @@ test("dropping a real checkout reads only the catalog paths and never its virtua
 	await writeFile(path.join(folder, ".env.example"), "REAL_KEY=\n")
 	await writeFile(path.join(folder, "tools", "search", "__init__.py"), "")
 	await writeFile(path.join(folder, "README.md"), "")
-	// A virtual environment as uv makes one: its interpreter links out of the tree. A folder
-	// nobody may list stands for whatever else Chromium refuses to read; the import never asks.
 	await symlink("/usr/bin/env", path.join(folder, ".venv", "bin", "python"))
 	await chmod(path.join(folder, ".venv", "locked"), 0)
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment()))
@@ -564,7 +542,6 @@ test("dropping a real checkout reads only the catalog paths and never its virtua
 	await openEnvironment(page, backend)
 	const form = page.getByRole("form", { name: "Import tool or skill" })
 	await expect(form.getByRole("button", { name: "Browse folder" })).toBeEnabled()
-	// The DevTools protocol drops the real folder as the desktop does, so Chromium offers its handle.
 	const box = (await form.boundingBox())!
 	const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 	const data = { items: [], files: [folder], dragOperationsMask: 1 }
@@ -642,7 +619,6 @@ test("removing an import asks for confirmation, keeps it on failure, and asks fo
 })
 
 test("Restart app covers the HUD until the app exits, expects the outage, and a close shows Stopping", async ({ desktop: { app, page }, backend }) => {
-	// The relaunch never finishes, as when the app is about to exit.
 	await app.evaluate(({ ipcMain }) => {
 		ipcMain.removeHandler("desktop:relaunch")
 		ipcMain.handle("desktop:relaunch", () => new Promise<void>(() => {}))
@@ -651,13 +627,11 @@ test("Restart app covers the HUD until the app exits, expects the outage, and a 
 	await openEnvironment(page, backend)
 	await panel(page).getByRole("button", { name: "Restart app" }).click()
 	await expect(page.locator(".startup[data-stage='loading']")).toBeVisible()
-	// The covered HUD is inert: keyboard focus never reaches its controls.
 	await expect(page.locator(".backend-startup__app")).toHaveAttribute("inert", "")
 	for (let step = 0; step < 6; step++) {
 		await page.keyboard.press("Tab")
 		expect(await page.evaluate(() => Boolean(document.activeElement?.closest(".backend-startup__app")))).toBe(false)
 	}
-	// The backend goes away during the restart: an expected outage, not a failure toast.
 	const before = backend.requests.filter(request => request.path === "/ready").length
 	backend.handlers.set("GET /ready", response => json(response, { detail: "Restarting" }, 503))
 	await expect.poll(() => backend.requests.filter(request => request.path === "/ready").length, { timeout: 10_000 }).toBeGreaterThan(before)
@@ -674,11 +648,9 @@ test("while the backend is disconnected, Environment stops reading the settings"
 	const reads = () => backend.requests.filter(request => request.path === "/credentials/environment").length
 	backend.handlers.set("GET /ready", response => json(response, { detail: "Backend gone" }, 503))
 	backend.handlers.set("GET /credentials/environment", response => json(response, { detail: "Backend gone" }, 503))
-	// The next readiness check fails, which disconnects the HUD.
 	await page.clock.fastForward(5001)
 	await expect(toast(page, "Backend unavailable")).toBeVisible()
 	const disconnected = reads()
-	// The settings poll every two seconds while connected; disconnected, they wait.
 	await page.clock.fastForward(10_000)
 	expect(reads()).toBe(disconnected)
 })
@@ -699,7 +671,6 @@ test("Restart app refuses unsaved edits and restarts once they are saved", async
 	await panel(page).getByRole("button", { name: "Confirm deleting A" }).click()
 	const restart = panel(page).getByRole("button", { name: "Restart app" })
 	await restart.click()
-	// The toast only informs; the button stays live and nothing is remembered.
 	await expect(toast(page, "Unsaved changes")).toContainText("Save or undo your changes before restarting.")
 	expect(await relaunches()).toBe(0)
 	await expect(restart).toBeEnabled()
@@ -708,6 +679,5 @@ test("Restart app refuses unsaved edits and restarts once they are saved", async
 	await restart.click()
 	await expect.poll(relaunches).toBe(1)
 	await expect(panel(page).getByRole("button", { name: "Restarting…" })).toBeDisabled()
-	// The loading screen stays until the app exits; this stub never does.
 	await expect(page.locator(".startup[data-stage='loading']")).toBeVisible()
 })

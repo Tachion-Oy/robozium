@@ -8,7 +8,6 @@ import path from "node:path"
 import { locations } from "../src/backend-layout"
 
 export const desktopRoot = path.resolve(import.meta.dirname, "..")
-// Use Xvfb even when the host has Wayland; keep screenshot density reproducible.
 export const launchArgs = (backendUrl: string) =>
 	[desktopRoot, `--backend-url=${backendUrl}`, "--ozone-platform=x11", "--force-device-scale-factor=1"]
 export const documentUrl = "robozium://app/index.html"
@@ -83,7 +82,6 @@ function previewHandlers(): Map<string, Handler> {
 			json(response, models())
 		}],
 		["GET /capabilities", response => json(response, [])],
-		// As the mock backend: an empty monitor and environment, so their views load.
 		["GET /admin/dependencies", response => json(response, [])],
 		["GET /credentials/environment", response => json(response, {
 			revision: "r1", entries: [], overrides: [], requires_password: false, idle: true,
@@ -113,7 +111,7 @@ function capabilityDefault(method: string, url: string): Handler | undefined {
 export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBackend; desktop: { app: ElectronApplication; page: Page } }>({
 	/** Extra Chromium switches, such as a fake microphone. */
 	launchSwitches: [[], { option: true }],
-	// eslint-disable-next-line no-empty-pattern -- Playwright fixtures must destructure their first argument.
+	// eslint-disable-next-line no-empty-pattern
 	fakeBackend: async ({}, use) => {
 		const handlers = previewHandlers()
 		const requests: FakeBackend["requests"] = []
@@ -125,17 +123,14 @@ export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBac
 				response.end()
 				return
 			}
-			// Recorded on arrival, so a test that clears the list never sees an earlier request.
 			const entry: FakeBackend["requests"][number] = { method: request.method!, path: request.url!, body: undefined }
 			requests.push(entry)
 			const chunks: Buffer[] = []
 			for await (const chunk of request) chunks.push(chunk as Buffer)
 			const bytes = Buffer.concat(chunks)
 			const type = request.headers["content-type"] ?? ""
-			// Image uploads stay bytes and multipart uploads raw text; everything else this app sends is JSON.
 			entry.body = !bytes.length ? undefined : type === "application/octet-stream" ? bytes
 				: type.startsWith("multipart/") ? bytes.toString() : JSON.parse(bytes.toString())
-			// A handler for the exact URL wins over one for its path without the query.
 			const pathname = request.url!.split("?", 1)[0]
 			const handler = handlers.get(`${request.method} ${request.url}`) ?? handlers.get(`${request.method} ${pathname}`)
 				?? capabilityDefault(request.method!, request.url!)
@@ -153,7 +148,6 @@ export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBac
 			await new Promise<void>(resolve => server.close(() => resolve()))
 		}
 	},
-	// A cold runner can take most of a test's budget to launch; time that apart.
 	desktop: [async ({ playwright, launchSwitches, fakeBackend }, use, testInfo) => {
 		const directory = await mkdtemp(path.join(tmpdir(), "robozium-scaffold-"))
 		const logs: string[] = []
@@ -171,14 +165,10 @@ export const test = base.extend<{ launchSwitches: string[]; fakeBackend: FakeBac
 			child.stdout?.on("data", chunk => logs.push(String(chunk)))
 			child.stderr?.on("data", chunk => logs.push(String(chunk)))
 			const page = await app.firstWindow()
-			// The app shows its window once the startup screen is rendered; focus follows it.
 			await expect.poll(() => app?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(true)
 			const errors: string[] = []
 			page.on("pageerror", error => errors.push(error.message))
-			// Actions wait for a stable element, and a reduced-motion change reaches the page
-			// only with its next rendering update, so both need drawn frames.
 			await waitForDrawing(app, page)
-			// The app opens at 1080x720; tests check the layout at a fixed 1260x780.
 			await setNativeViewport(app, page, 1260, 780, 1)
 			await skipIntro(page)
 			await expect(page.locator(".agent-hud__box")).toBeVisible()
@@ -224,7 +214,6 @@ export async function skipIntro(page: Page) {
 	await page.emulateMedia({ reducedMotion: null })
 	await page.evaluate(() => {
 		for (const animation of document.getAnimations()) {
-			// The activity logo pulses indefinitely, and an endless animation cannot be finished.
 			if (animation.effect?.getTiming().iterations !== Infinity) animation.finish()
 		}
 	})
@@ -273,7 +262,6 @@ export async function chooseModel(page: Page, label: string) {
 export async function waitForPanelLayout(page: Page) {
 	await page.evaluate(async () => {
 		await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-		// The activity logo pulses indefinitely; wait only for finite transitions.
 		const animations = document.getAnimations()
 			.filter(animation => animation.effect?.getTiming().iterations !== Infinity)
 		await Promise.allSettled(animations.map(animation => animation.finished))
@@ -330,18 +318,12 @@ export async function setNativeViewport(app: ElectronApplication, page: Page, wi
 		window.setContentSize(width, height)
 		return previousZoom
 	}, { width, height })
-	// A pending native resize can overwrite a zoom set alongside it. Wait for
-	// the renderer to observe the new dimensions before changing its zoom.
 	await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight]))
 		.toEqual([width / previousZoom, height / previousZoom])
-	// A later native synchronization can still reset zoom after the size arrives.
-	// Converge setup on both the actual zoom and renderer dimensions before testing.
 	let stale = false
 	try {
 		await expect.poll(async () => {
 			if (stale) {
-				// A zoom the host recorded but the renderer never applied waits for a
-				// frame: repaint the window and change the page so the renderer draws.
 				await page.evaluate(() => {
 					const root = document.documentElement
 					root.style.opacity = root.style.opacity === "0.999" ? "" : "0.999"
@@ -349,7 +331,6 @@ export async function setNativeViewport(app: ElectronApplication, page: Page, wi
 			}
 			const factor = await app.evaluate(({ BrowserWindow }, { zoom, stale }) => {
 				const contents = BrowserWindow.getAllWindows()[0].webContents
-				// Setting the same factor again is a no-op, so change it first to force a reapply.
 				if (stale) {
 					contents.invalidate()
 					contents.setZoomFactor(zoom === 1 ? 1.1 : 1)
@@ -369,16 +350,10 @@ export async function setNativeViewport(app: ElectronApplication, page: Page, wi
 }
 
 export async function captureNative(app: ElectronApplication, page: Page, width: number, height: number) {
-	// Leaving a hovered control starts its transitions; let them finish too.
 	await page.mouse.move(0, 0)
-	// A theme switch fades through a view transition; capture the settled view.
 	await expect(page.locator("html[data-theme-switching]")).toHaveCount(0)
 	await waitForPanelLayout(page)
-	// A resize can leave parts of the surface unpainted; repaint all of it before capturing.
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.invalidate())
-	// Wait for two frames. A test's installed clock replaces requestAnimationFrame with one
-	// that follows its timers, not the screen, and the capture was then the frame before the
-	// page's last change. A new ResizeObserver reports when the page is next rendered.
 	await page.evaluate(async () => {
 		for (let frame = 0; frame < 2; frame++) {
 			await new Promise<void>(resolve => {

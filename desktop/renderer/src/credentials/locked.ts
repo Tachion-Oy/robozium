@@ -1,4 +1,3 @@
-// The backend refuses provider work with HTTP 423 while encrypted secrets are locked.
 import { ApiError } from "../api/client"
 import { showErrorToast } from "../feedback/notices"
 import type { CredentialsState } from "./useCredentials"

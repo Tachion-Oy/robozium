@@ -52,17 +52,13 @@ export function TerminalLog({
 		if (!box) return
 		const content = (box.firstElementChild ?? box) as HTMLElement
 		const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
-		// The row being read while scrolled up, and how far below the box's top edge
-		// it sat. Measured from the box, so the box itself may move on screen.
 		let anchor: { row: Element; offset: number } | null = null
-		// Where the last correction below left the scroll position.
 		let correctedScrollTop: number | null = null
 		let slide: Animation | null = null
 
 		const rememberAnchor = () => {
 			anchor = null
 			if (!scrollable || box.scrollTop >= 0) return
-			// Reading position is fixed; a running slide would move it.
 			slide?.finish()
 			const top = box.getBoundingClientRect().top
 			for (const row of content.children) {
@@ -74,36 +70,25 @@ export function TerminalLog({
 			}
 		}
 
-		// A correction scrolls too. Only the user's own scrolling picks a new reading position.
 		const handleScroll = () => {
 			if (box.scrollTop === correctedScrollTop) return
 			rememberAnchor()
 		}
 
 		const preserveScrollPosition = () => {
-			// How much of the column the box cannot show: zero while the box still
-			// shrink-wraps it. Layout heights, so a running slide's transform does
-			// not count.
 			const hidden = content.offsetHeight - box.clientHeight
 			const previousHidden = lastHidden.current
 			lastHidden.current = hidden
 			if (!scrollable) box.scrollTop = 0
-			// Scrolled up: rows around the view change height (appends, the
-			// newest row typing out); keep the row being read where it is.
 			if (anchor?.row.isConnected) {
 				const offset = anchor.row.getBoundingClientRect().top - box.getBoundingClientRect().top
 				box.scrollTop += offset - anchor.offset
-				// The browser rounds the scroll position. The remembered offset stays as it
-				// was, so the next correction makes up for the rounding instead of adding to it.
 				correctedScrollTop = box.scrollTop
 				return
 			}
 			if (previousHidden === null || reducedMotion.matches) return
-			// The rows above moved up only by what no longer fits. With room below,
-			// the box grew downward and they did not move at all.
 			const pushed = hidden - previousHidden
 			if (pushed <= 0) return
-			// Continue from wherever a running slide has got to.
 			const offset = slide?.playState === "running"
 				? new DOMMatrixReadOnly(getComputedStyle(content).transform).m42
 				: 0
@@ -140,7 +125,6 @@ export function TerminalLog({
 	return (
 		<div className="flex flex-1 min-h-0 w-full items-start pb-[3vh]">
 			<div ref={boxRef} className={logClasses}>
-				{/* Keep the final badge / tag halo inside the overflow clip. */}
 				<div className="mx-auto flex w-full max-w-336 flex-col pb-6">
 					{children}
 				</div>

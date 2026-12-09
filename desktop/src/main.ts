@@ -17,7 +17,6 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 app.setName("Robozium")
-// Shows the window even if the renderer never reports its first render.
 const PAINT_TIMEOUT_MS = 5000
 const UNMANAGED = "This launch uses a backend it does not manage."
 const mode = process.argv.includes("--mock") ? "mock" : "live"
@@ -28,18 +27,15 @@ const { profile, source, preload, renderer, onboarding, hubFolder: hubFolderLoca
 })
 
 async function start(): Promise<void> {
-	// A launch given a backend connects to it and leaves its lifecycle and hub to whoever started it.
 	const givenBackend = backendUrl(process.argv)
 	const hubFolder = givenBackend === null ? hubFolderLocation : null
 	mkdirSync(profile, { recursive: true, mode: 0o700 })
 	app.setPath("userData", profile)
-	// A second process must not take over or stop the same installation's backend.
 	if (!app.requestSingleInstanceLock()) { app.exit(0); return }
 	await app.whenReady()
 
 	const theme = readSettings(profile).theme
 	nativeTheme.themeSource = theme
-	// A fixed size that leaves other windows visible; the user may resize further.
 	const size = startupSize(screen.getPrimaryDisplay().workArea)
 	const window = new BrowserWindow({
 		...size,
@@ -68,9 +64,7 @@ async function start(): Promise<void> {
 	const startBackend = async () => {
 		try {
 			await backend?.start()
-		} catch {
-			// The controller exposes startup failures through its status for the UI.
-		}
+		} catch {}
 	}
 	let closing = false
 	/** Whether to start again after the exit, as Restart app asks. */
@@ -81,7 +75,6 @@ async function start(): Promise<void> {
 	 */
 	const quit = async (restart = false) => {
 		if (closing) {
-			// Closing during a restart exits without starting again.
 			if (!restart) relaunch = false
 			return
 		}
@@ -95,13 +88,11 @@ async function start(): Promise<void> {
 		} catch (error) { console.error("Backend shutdown failed:", error); app.exit(1) }
 	}
 	const logWindow = new MessageLogWindow(window, bounds => screen.getDisplayMatching(bounds))
-	// GNOME's frame metrics settle when its native title bar is first shown.
 	window.once("show", () => window.setContentSize(size.width, size.height))
 	window.setMinimumSize(640, 420)
 	window.on("will-resize", () => { if (logWindow.open) logWindow.manuallyResized = true })
 	window.on("resize", () => logWindow.resized())
 	window.on("close", event => { event.preventDefault(); void quit() })
-	// The lock above makes later launches exit; bring this window forward instead, also while it closes.
 	app.on("second-instance", () => {
 		if (window.isMinimized()) window.restore()
 		window.show()
@@ -110,7 +101,6 @@ async function start(): Promise<void> {
 	app.on("before-quit", event => { event.preventDefault(); void quit() })
 	window.setMenuBarVisibility(false)
 	const contents = window.webContents
-	// Every start opens at 100%, as it opens at one size; the zoom is never remembered.
 	let zoom = 1
 	/** The zoom and which way it can still move; the edge buttons disable at the limits. */
 	const zoomState = () => {
@@ -126,19 +116,15 @@ async function start(): Promise<void> {
 	contents.on("before-input-event", (event, input) => {
 		const direction = zoomShortcut(input, process.platform)
 		if (direction === null) return
-		// Match logical keys across layouts/keypads and suppress the menu's second step.
 		event.preventDefault()
 		changeZoom(direction)
 	})
-	// A reload resets the document's zoom; keep the chosen one.
 	contents.on("dom-ready", () => contents.setZoomFactor(zoom))
 	contents.setWindowOpenHandler(() => ({ action: "deny" }))
 	contents.on("will-navigate", event => event.preventDefault())
 	contents.on("will-frame-navigate", event => event.preventDefault())
 	contents.on("will-redirect", event => event.preventDefault())
 	contents.on("will-attach-webview", event => event.preventDefault())
-	// Only the bundled document's main frame may record audio, for dictation, and the
-	// bundled document may read a folder the user dropped on it.
 	contents.session.setPermissionCheckHandler((requester, permission, origin, details) =>
 		permissionAllowed(window, requester, rendererUrl, permission, details)
 		|| droppedFolderReadAllowed(rendererUrl, requester, permission, origin, details))
@@ -146,7 +132,6 @@ async function start(): Promise<void> {
 		callback(permissionRequestAllowed(window, requester, rendererUrl, permission, details)))
 
 	const requireTrustedDocument = (event: IpcMainInvokeEvent) => {
-		// Only this window's main document may use desktop operations.
 		if (window.isDestroyed() || event.sender !== contents
 			|| event.senderFrame !== contents.mainFrame
 			|| event.senderFrame.url !== rendererUrl) {
@@ -180,7 +165,6 @@ async function start(): Promise<void> {
 	ipcMain.handle("desktop:set-theme", (event, theme: unknown) => {
 		requireTrustedDocument(event)
 		if (!isAppTheme(theme)) throw new TypeError("Theme must be dark or light.")
-		// The window follows the choice even when saving it fails.
 		nativeTheme.themeSource = theme
 		window.setBackgroundColor(themeBackground[theme])
 		saveSettings(profile, { theme })
@@ -260,7 +244,6 @@ async function start(): Promise<void> {
 	ipcMain.handle("desktop:use-hub-folder", event => {
 		requireTrustedDocument(event)
 		if (!hubFolder || !pickedHubFolder) throw new Error("Choose a hub folder first.")
-		// Checked again: the folder may have changed while the confirmation was open.
 		saveHubFolder(hubFolder, checkHubFolderChoice(pickedHubFolder, profile, app.getPath("temp")).folder)
 		pickedHubFolder = null
 		return hubFolderStatus()
@@ -272,8 +255,6 @@ async function start(): Promise<void> {
 		const failure = await shell.openPath(folder)
 		if (failure) throw new Error(failure)
 	})
-	// The window shows once the startup screen is rendered in its fonts, so its first frame is
-	// the intro. A renderer that never reports it still shows the window.
 	const painted = new Promise<void>(resolve => {
 		ipcMain.handle("desktop:painted", event => {
 			requireTrustedDocument(event)
@@ -292,7 +273,6 @@ async function main(): Promise<void> {
 		await start()
 	} catch (error) {
 		console.error("Robozium could not start:", error)
-		// Without a window the failure would otherwise be visible only in a terminal.
 		dialog.showErrorBox("Robozium could not start", error instanceof Error ? error.message : String(error))
 		app.exit(1)
 	}

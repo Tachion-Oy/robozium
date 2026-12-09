@@ -1,8 +1,3 @@
-// The empty catch carries a comment for the desktop lint rules; the
-// trigger markup lives in SelectorTrigger; the menu opens leftward from the trigger's
-// right edge (the run selector's, which starts the row, rightward from its left edge)
-// and scrolls its options within the room left in the window. The message log's
-// selector is a terminal badge whose menu rises from it within the log pane.
 import {
 	type KeyboardEvent as ReactKeyboardEvent,
 	type ReactNode,
@@ -99,10 +94,6 @@ export function SelectorDropdown<Value extends string>({
 		}
 	}, [isOpen])
 
-	// The menu may use the window from its left edge to the trigger's right edge (the run
-	// menu from the trigger's left edge to the window's right edge), and from the
-	// trigger's bottom edge down, so it never overflows the window. The log's menu may use
-	// its terminal frame, which clips it, from the trigger's left edge right and from its top edge up.
 	useLayoutEffect(() => {
 		const menu = menuRef.current
 		const trigger = triggerRef.current
@@ -153,14 +144,11 @@ export function SelectorDropdown<Value extends string>({
 		const settleSelection = async () => {
 			try {
 				if (await shouldClose) setIsOpen(false)
-			} catch {
-				// A rejected selection keeps the menu open.
-			}
+			} catch {}
 		}
 		void settleSelection()
 	}
 
-	// The view and run selectors add their own classes to the model selector's.
 	let selectorClass = "agent-hud__model-selector agent-hud__model-selector--ready"
 	let triggerClass = ""
 	if (variant === "view" || variant === "run") {
@@ -182,7 +170,6 @@ export function SelectorDropdown<Value extends string>({
 		onClick: toggleMenu,
 	}
 	let trigger = <SelectorTrigger {...triggerProps} label={triggerContent} open={isOpen} className={triggerClass} />
-	// The log's selector takes the terminal's classes: its trigger is a badge like the pager's.
 	if (variant === "log") {
 		selectorClass = "term-log-selector"
 		menuClass = "term-log-selector__menu"

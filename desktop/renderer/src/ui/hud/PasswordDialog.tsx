@@ -1,5 +1,3 @@
-// The one place the user types a secrets password: a modal dialog that holds focus
-// until the password is accepted or the dialog is cancelled. Failures show in place.
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react"
 import { HudBusy } from "./HudBusy"
 import { HudButton } from "./HudButton"
@@ -26,7 +24,6 @@ export function PasswordDialog({ open, title, children, label, confirm = false, 
 	const [pending, setPending] = useState(false)
 	const dialog = useRef<HTMLDialogElement>(null)
 	const passwordInput = useRef<HTMLInputElement>(null)
-	// The native modal dialog keeps the rest of the HUD inert and returns focus on close.
 	useEffect(() => {
 		const element = dialog.current
 		if (!element) return

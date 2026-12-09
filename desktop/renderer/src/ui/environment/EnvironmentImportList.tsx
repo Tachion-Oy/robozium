@@ -1,4 +1,3 @@
-// One group per imported catalog: its name, status and Remove, then its tools and skills.
 import { useState } from "react"
 import type { EnvironmentImport } from "../../environment/environment-api"
 import { CapabilityItem } from "../hud/CapabilityItem"

@@ -1,5 +1,3 @@
-// The Record level meter's segments, showing how far a startup that rebuilds the
-// backend has come.
 import type { ReactNode } from "react"
 import "./startup-progress.css"
 

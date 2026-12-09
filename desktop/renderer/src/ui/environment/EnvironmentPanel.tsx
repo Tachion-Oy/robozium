@@ -1,8 +1,3 @@
-// The draft and its writes arrive as props from App, so unsaved edits
-// survive leaving the screen, and App supplies Restart app.
-// Four sections: the hub folder, the key file, imported tools and skills, and the
-// variables. Loading, a failed read and a blocked edit are toasts, so the settings never
-// shift; an import in progress shows the wait over the whole screen.
 import { useEffect, useState, type KeyboardEvent } from "react"
 import { Toast } from "../feedback/Toast"
 import type { EnvironmentDraft } from "../../environment/useEnvironmentDraft"
@@ -28,7 +23,6 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 	onRestart: () => Promise<void>
 }) {
 	const { view, editor, editable, idle, loadFailed, loadError } = draft
-	// A read that finishes quickly shows no loading toast at all.
 	const loading = !view && !loadFailed
 	const [slowLoad, setSlowLoad] = useState(false)
 	useEffect(() => {
@@ -36,7 +30,6 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 		const timer = window.setTimeout(() => setSlowLoad(true), 600)
 		return () => window.clearTimeout(timer)
 	}, [loading])
-	// The folder being imported: null before its name is read, undefined when no import runs.
 	const [importing, setImporting] = useState<string | null | undefined>(undefined)
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -60,7 +53,6 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 					<div className="agent-hud__sections pb-4">
 						<section aria-label="Hub folder" className="agent-hud__panel agent-hud__section">
 							<h3 className="agent-hud__section-heading"><HudBadge>Hub folder</HudBadge></h3>
-							{/* Opening stays available during runs; changing the folder waits for them. */}
 							<EnvironmentHubFolder hub={hub} disabled={!idle || editor !== null} />
 						</section>
 						<fieldset disabled={!editable} className="agent-hud__sections">

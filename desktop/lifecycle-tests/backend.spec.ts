@@ -15,7 +15,6 @@ import { installTestClient } from "../tests/transport"
 const desktop = path.resolve(import.meta.dirname, "..")
 const podman = execFileSync("which", ["podman"], { encoding: "utf8" }).trim()
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-// An 8×4 PNG.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAIAAAA8r+mnAAAAEUlEQVR4nGNQOJCAFTFQTwIAyM0oAY5QpvwAAAAASUVORK5CYII=", "base64")
 interface Runtime {
 	directory: string
@@ -80,22 +79,15 @@ const test = base.extend<{ runtime: Runtime }>({
 							execFileSync(podman, ["rm", "--force", id], { stdio: "pipe" })
 						}
 						try {
-							// Untagging keeps the layers, which Podman would delete with the image, for the next test's build cache.
 							execFileSync(podman, ["untag", `localhost/${project}-api`], { stdio: "pipe" })
-						} catch {
-							// Startup may not have built an image in this mode.
-						}
+						} catch {}
 					}
 					let buildLog = ""
 					try {
 						buildLog = await readFile(resolveBackendLayout(path.join(profile, "mock")).containerLog, "utf8")
-					} catch {
-						// Startup may fail before a container log exists.
-					}
+					} catch {}
 					await testInfo.attach("container.log", { body: buildLog, contentType: "text/plain" })
 				} finally {
-					// A process of an app that has just ended can still be writing its caches into the
-					// profile. Removal then fails as not empty, so it tries again until the writing stops.
 					await rm(directory, { recursive: true, force: true, maxRetries: 10 })
 				}
 			}
@@ -136,13 +128,11 @@ test("Podman startup failure presents an accessible retry that starts the backen
 	await writeFile(path.join(directory, "bin/podman"), `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellQuote(commands)}\nif [ "$1" = info ] && [ ! -f ${shellQuote(enabled)} ]; then exit 1; fi\nexec ${shellQuote(podman)} "$@"\n`, { mode: 0o700 })
 	const app = await runtime.launch()
 	const page = await app.firstWindow()
-	// The failure shows in a toast over the loading screen once the launch animation has played.
 	await expect(toast(page, "Robozium could not start")).toContainText("Podman is unavailable", { timeout: 15_000 })
 	await expect(page.getByRole("button", { name: "New Project", exact: true })).toHaveCount(0)
 	await setNativeViewport(app, page, 640, 420, 1.25)
 	expect(await page.evaluate(() => document.documentElement.scrollHeight === innerHeight)).toBe(true)
 	const retry = await page.getByRole("button", { name: "Retry", exact: true }).boundingBox()
-	// About the 24px pointer target; zoomed layout lands a little either side of it.
 	expect(retry!.height).toBeGreaterThan(22)
 	expect(retry!.height).toBeLessThan(60)
 	const screenshot = testInfo.outputPath("startup-error.png")
@@ -162,7 +152,6 @@ test("initial renderer readiness times out, stops polling, and retries without P
 	const abortedReady = page.waitForEvent("requestfailed", request => request.url() === `http://127.0.0.1:${port}/ready`)
 	await page.route(`http://127.0.0.1:${port}/ready`, async route => {
 		readinessRequests++
-		// Leave the first request pending to exercise the renderer's timeout/abort.
 		if (!blocked) await route.continue()
 	})
 	await test.step("Abort the timed-out request and stop polling", async () => {
@@ -225,7 +214,6 @@ test("an outage preserves the HUD, and after recovery the lost run returns to th
 	await reply.fill("retained across outage")
 	await reply.evaluate(element => Reflect.set(window, "originalEditor", element))
 	await expect(page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll")).toContainText("Hello! I generated a text artifact")
-	// Advance the isolated mock through HTTP; reply controls arrive in PR 9.
 	const runId = (await (await fetch(`http://127.0.0.1:${port}/projects`, { headers: { Origin: "robozium://app" } })).json() as { slug: string; run_id: string }[])
 		.find(project => project.slug === "outage-project")!.run_id
 	await replyToMock(port, runId)
@@ -239,14 +227,12 @@ test("an outage preserves the HUD, and after recovery the lost run returns to th
 	await page.getByRole("listbox", { name: "Base model" }).getByRole("option").last().click()
 	const chosenModel = await model.getAttribute("title")
 	await test.step("Detect the outage and retry without restarting Podman", async () => {
-		// Stop this disposable backend externally; connection Retry must not restart it.
 		execFileSync(podman, ["stop", "--time", "5", container], { stdio: "pipe" })
 		await expect(toast(page, "Backend")).toContainText("Backend connection unavailable", { timeout: 12_000 })
 		const outageCommands = await readFile(commands, "utf8")
 		await page.getByRole("button", { name: "Retry", exact: true }).click()
 		await expect(toast(page, "Backend")).toContainText("Backend connection unavailable")
 		expect(await readFile(commands, "utf8")).toBe(outageCommands)
-		// Run reads reconnect quietly while the backend is away; the HUD stays mounted.
 		await expect(reply).toHaveValue("retained across outage")
 		expect(await reply.evaluate(element => element === Reflect.get(window, "originalEditor"))).toBe(true)
 		await expect(page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll")).toHaveText(selectedOutput!)
@@ -294,7 +280,6 @@ test("an outage preserves the HUD, and after recovery the lost run returns to th
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 		const recoveredRequests = readinessRequests
 		await expect.poll(() => readinessRequests, { timeout: 7000 }).toBeGreaterThan(recoveredRequests)
-		// The unsent draft belonged to the lost run, so the next run starts empty.
 		await row.getByRole("button", { name: "Launch", exact: true }).click()
 		await expect(reply).toHaveValue("")
 	})
@@ -303,7 +288,6 @@ test("an outage preserves the HUD, and after recovery the lost run returns to th
 test("a duplicate launch focuses the first window and cannot stop its backend", async ({ runtime }) => {
 	const { app } = await launchConnected(runtime)
 	const { container } = await ownedBackend(runtime.profile)
-	// Count the first window's focus requests; window managers differ in what focus looks like.
 	await app.evaluate(({ BrowserWindow }) => {
 		const window = BrowserWindow.getAllWindows()[0]
 		const focus = window.focus.bind(window)
@@ -351,7 +335,6 @@ test("closing and reopening preserves project data and reuses the backend image"
 	await createAndLaunch(page, "Native lifecycle")
 	await expect(page.getByRole("status", { name: "Run status" })).toContainText("native-lifecycle")
 	await chooseView(page, "Runs Overview")
-	// A second project with the same name is refused, and the selector keeps the draft.
 	await createAndLaunch(page, "Native lifecycle")
 	await expect(page.getByRole("alert")).toContainText("Project already exists")
 	await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Native lifecycle")
@@ -366,8 +349,6 @@ test("closing and reopening preserves project data and reuses the backend image"
 		expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true)
 		expect(await exited).toEqual([0, null])
 		expect(execFileSync(podman, ["inspect", "--format", "{{.State.Running}}", container], { encoding: "utf8" }).trim()).toBe("false")
-		// The desktop pressed Stop on the run, and the API finished its own shutdown, which
-		// the engine's stop timeout would otherwise have cut short with a kill.
 		const { stdout, stderr } = spawnSync(podman, ["logs", container], { encoding: "utf8", timeout: 15_000 })
 		expect(stdout + stderr).toContain('"POST /projects/native-lifecycle/cancel HTTP/1.1" 200')
 		expect(stdout + stderr).toContain("Agent finished: orchestrator (status=cancelled)")
@@ -382,11 +363,9 @@ test("closing and reopening preserves project data and reuses the backend image"
 		await installTestClient(reopenedPage, `http://127.0.0.1:${port}`)
 		const projects = await reopenedPage.evaluate(async () => await window.testApi.request("/projects") as { slug: string }[])
 		expect(projects.some(item => item.slug === "native-lifecycle")).toBe(true)
-		// The run ended with the window: the project is dormant and launches again.
 		await expect(reopenedPage.locator(".agent-hud__project-row", { hasText: "native-lifecycle" }).getByRole("button", { name: "Launch", exact: true })).toBeVisible()
 		expect(execFileSync(podman, ["image", "inspect", "--format", "{{.Id}}", `localhost/${project}-api`], { encoding: "utf8" }).trim()).toBe(image)
 		expect((await readFile(commands, "utf8")).split("\n").filter(line => line.startsWith("build "))).toHaveLength(1)
-		// Rename moves the project's folder with its data, and the renamed project launches.
 		await reopenedPage.locator(".agent-hud__project-row", { hasText: "native-lifecycle" }).getByRole("button", { name: "Edit", exact: true }).click()
 		const selector = reopenedPage.getByRole("form", { name: "Capability selector" })
 		await selector.getByRole("button", { name: "Rename", exact: true }).click()
@@ -411,7 +390,6 @@ test("ending the app without closing it still stops its backend, and the app sta
 		socket.once("error", () => resolve(false))
 	})
 	expect(running()).toBe("true")
-	// A kill lets nothing in the app run on its way out: only its exit guard is left to stop the backend.
 	const exited = once(app.process(), "exit")
 	app.process().kill("SIGKILL")
 	await exited
@@ -462,7 +440,6 @@ test("UI starts a project run, answers its prompts and returns to the overview a
 	const status = page.getByRole("status", { name: "Run status" })
 	await expect(output).toContainText("Hello! I generated a text artifact")
 	await expect(status).toContainText("Awaiting input")
-	// The artifact link opens the generated file from this installation's hub.
 	await app.evaluate(({ shell }) => {
 		const opened: string[] = []
 		Reflect.set(globalThis, "openedPaths", opened)
@@ -472,13 +449,11 @@ test("UI starts a project run, answers its prompts and returns to the overview a
 	await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedPaths"))).toEqual([
 		expect.stringMatching(/\/hub\/projects\/desktop-output\/documents\/generated-note\.txt$/),
 	])
-	// Both prompts are answered through the HUD: Enter first, then Send.
 	const reply = page.getByRole("textbox", { name: "Reply text", exact: true })
 	await reply.fill("Continue the mock")
 	await reply.press("Enter")
 	await expect(output).toHaveText("Thanks. One more thing before I finish?")
 	await expect(reply).toHaveValue("")
-	// The last reply carries an image; the backend serves staged files to the renderer's previews.
 	await page.getByLabel("Choose files").setInputFiles({ name: "mock.png", mimeType: "image/png", buffer: png })
 	await reply.fill("Finish the mock")
 	await expect(page.locator(".agent-hud__send")).toBeEnabled()
@@ -506,7 +481,6 @@ test("a failed model call shows its cause as a toast, keeps the last message in 
 	const { app, page } = await launchConnected(runtime)
 	await installTestClient(page, `http://127.0.0.1:${port}`)
 	await page.evaluate(() => window.testApi.request("/projects", { method: "POST", json: { name: "Failing model" } }))
-	// The mock backend fails one model call, as a rejected key, for a project carrying this marker.
 	await writeFile(path.join(profile, "mock/hub/projects/failing-model/.mock-scenario"), "llm-error")
 	await page.reload()
 	await page.locator(".agent-hud__project-row", { hasText: "failing-model" }).getByRole("button", { name: "Launch", exact: true }).click()
@@ -515,11 +489,9 @@ test("a failed model call shows its cause as a toast, keeps the last message in 
 	const status = page.getByRole("status", { name: "Run status" })
 	const question = "About to simulate an LLM failure. Reply to continue."
 	await expect(output).toHaveText(question)
-	// The message arrives before the snapshot that carries its prompt; a reply needs the prompt.
 	await expect(status).toContainText("Awaiting input")
 	await reply.fill("Go on")
 	await reply.press("Enter")
-	// The cause is a toast only. The run waits without a prompt of its own, so the panel returns to the last message.
 	await expect(toast(page, "Runtime error")).toContainText("the provider rejected the API key")
 	await expect(output).toHaveText(question)
 	await expect(status).toContainText("Awaiting input")
@@ -649,7 +621,6 @@ test("a secret saved in Environment is in use at once, is asked for after Restar
 		await save(page).getByRole("button", { name: "Reset environment" }).click()
 		await expect(page.getByRole("status").filter({ hasText: "Environment reset" })).toBeVisible()
 		;({ app, page } = await restartApp(app, page))
-		// No password is asked for: the HUD under the startup screen stays usable.
 		await page.getByRole("button", { name: "New Project", exact: true }).click()
 		await expect(page.getByRole("form", { name: "Capability selector" })).toBeVisible()
 		await expect(unlock(page)).toHaveCount(0)
@@ -730,7 +701,6 @@ test("a save refused for a wrong password closes the dialog and says why, and Re
 for (const view of ["Environment", "Runs Overview"] as const) test(`Restart app from ${view} shows no error over the Stopping screen while the backend is down`, async ({ runtime }) => {
 	const { app, page } = await launchConnected(runtime)
 	if (view === "Environment") {
-		// A save, so Restart app is the step the user takes next.
 		await chooseView(page, "Environment")
 		await page.getByRole("button", { name: "Add variable" }).click()
 		const editor = page.getByRole("form", { name: "Variable editor" })
@@ -743,7 +713,6 @@ for (const view of ["Environment", "Runs Overview"] as const) test(`Restart app 
 		await chooseView(page, "Runs Overview")
 		await expect(page.getByRole("button", { name: "New Project", exact: true })).toBeVisible()
 	}
-	// Every error toast the window shows is recorded, however briefly it shows.
 	const errors: string[] = []
 	page.on("console", message => { if (message.text().startsWith("ERROR TOAST ")) errors.push(message.text()) })
 	await page.evaluate(() => {
@@ -755,7 +724,6 @@ for (const view of ["Environment", "Runs Overview"] as const) test(`Restart app 
 	})
 	await app.evaluate(({ app }) => {
 		app.relaunch = () => undefined
-		// The window outlives the stopped backend, as on a slow exit, where the error showed.
 		const exit = app.exit.bind(app)
 		app.exit = code => { setTimeout(() => exit(code), 6000) }
 	})
@@ -763,7 +731,6 @@ for (const view of ["Environment", "Runs Overview"] as const) test(`Restart app 
 	if (view === "Environment") {
 		await page.getByRole("region", { name: "Environment settings" }).getByRole("button", { name: "Restart app" }).click()
 	} else {
-		// Closing the window from Runs Overview, whose project list polls every few seconds.
 		await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
 	}
 	await expect(page.locator(".startup .startup__label")).toHaveAttribute("data-label", "stopping")

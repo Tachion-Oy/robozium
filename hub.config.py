@@ -41,7 +41,6 @@ GPT_OSS: Final = cerebras.configured().gpt_oss_120b
 MEMORY_ENDPOINT: Final = with_openrouter_policy(
     OPENROUTER.z_ai__glm_5_3, reasoning_effort="high"
 )
-# Labels tell users which models answer quickly and which reason longer for hard tasks.
 FAST_MODELS: Final = {
     "GLM-5.3 FlashX": OPENROUTER.z_ai__glm_5_3_flashx,
     "DeepSeek V4.1 Flash": OPENROUTER.deepseek__deepseek_v4_1_flash_1017,

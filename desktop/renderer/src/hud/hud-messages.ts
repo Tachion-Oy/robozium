@@ -1,5 +1,3 @@
-// Interpret validated message content for the plain-text HUD. No history or selection state.
-// Backend payload validation lives in run/run-payloads; these types describe display content.
 import { MessageRole, RunFrameKind, UserMessageKind, type RunRecord } from "../run/run-contracts"
 
 type MessageEvent = Extract<RunRecord, { type: typeof RunFrameKind.Message }>

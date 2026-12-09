@@ -46,14 +46,10 @@ jobs:
           # A stalled mirror otherwise hangs until the job limit; give it two tries of two minutes.
           sudo timeout 120 apt-get update || sudo timeout 120 apt-get update
           sudo apt-get install -y xvfb ./desktop/release/robozium-desktop_*_amd64.deb
-          # apt installs the rootless container engine with the app; nothing else needs setting up.
           dpkg-deb --field ./desktop/release/robozium-desktop_*_amd64.deb Depends | grep -qw podman
-          # The onboarding guide ships as a plain file the user can open from the HUD.
           dpkg -L robozium-desktop | grep '/resources/onboarding\.md$' >/dev/null || { echo "The package does not ship onboarding.md."; exit 1; }
           test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
           mkdir -p "$ROBOZIUM_HOME"
-          # A fresh home: the installed app keeps its profile in ~/.config/Robozium.
-          # The runner sets XDG_CONFIG_HOME, which Electron prefers over HOME.
           HOME="$ROBOZIUM_HOME" XDG_CONFIG_HOME="$ROBOZIUM_HOME/.config" \
             xvfb-run -a robozium --mock > "$RUNNER_TEMP/robozium.log" 2>&1 &
           ready=""
@@ -63,7 +59,6 @@ jobs:
           done
           test -n "$ready" || { echo "The installed app's backend never became ready."; exit 1; }
           test -d "$ROBOZIUM_HOME/.config/Robozium/mock/hub" || { echo "The profile is not in ~/.config/Robozium."; exit 1; }
-          # Quitting stops this installation's container; nothing keeps running.
           kill -TERM "$(pgrep -o -x robozium)"
           for _ in $(seq 1 60); do pgrep -x robozium >/dev/null || break; sleep 1; done
           if pgrep -x robozium >/dev/null; then echo "The installed app did not exit."; exit 1; fi
@@ -76,14 +71,12 @@ jobs:
       - name: Upgrade from the latest release and keep user data
         env:
           UPGRADE_LOG: ${{ runner.temp }}/robozium.log
-        # Before the first release, this build is reinstalled over itself.
         run: |
           old="$(ls previous-release/*.deb 2>/dev/null || ls desktop/release/robozium-desktop_*_amd64.deb)"
           node desktop/packaging/check-upgrade.mjs "$old" desktop/release/robozium-desktop_*_amd64.deb
       - name: Print the app's and the backend's logs
         if: ${{ failure() }}
         shell: bash
-        # The cause of a backend that never became ready is in these files, not in the steps above.
         run: |
           tail -v -n 200 "$RUNNER_TEMP/robozium.log" || true
           find "$RUNNER_TEMP/robozium-home" /tmp/robozium-upgrade-* -path '*/.runtime/logs/*.log' \

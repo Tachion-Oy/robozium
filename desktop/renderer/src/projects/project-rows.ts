@@ -1,4 +1,3 @@
-// Rows come from the desktop projects API, already in camel case; the marks below are this app's own.
 /**
  * Runs Overview is project-centric: every project is one row. "Running"/"waiting"
  * is just the status of a project that currently has a live run; everything else

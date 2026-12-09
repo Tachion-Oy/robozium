@@ -2,8 +2,6 @@ import { expect, type Page } from "@playwright/test"
 
 export async function expectFooterGeometry(page: Page, advanceClock = false) {
 	await expect.poll(async () => {
-		// ResizeObserver schedules placement on an animation frame. Keep those
-		// frames moving when a test freezes the two-second clipboard timer.
 		if (advanceClock) await page.clock.runFor(50)
 		return page.locator(".agent-hud__actions").evaluate(footer => {
 			const bounds = footer.getBoundingClientRect()
@@ -16,7 +14,6 @@ export async function expectFooterGeometry(page: Page, advanceClock = false) {
 				const a = button.getBoundingClientRect(), b = icon.getBoundingClientRect()
 				return [Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 1
 					&& Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 1
-					// Not collapsed: the image plus is as small as a capital letter (about 9 px at 1x).
 					&& b.width > 6 && b.height > 6]
 			})
 			return {

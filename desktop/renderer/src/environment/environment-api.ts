@@ -1,5 +1,3 @@
-// Read and replace the runtime's saved settings and secrets (`.env.encrypt`).
-// useEnvironmentDraft owns the view and its edits, useEnvironmentMutations the writes; requests here have no local state.
 import { z } from "zod"
 import { type DesktopApiClient } from "../api/client"
 import { parsePayload } from "../api/payload"

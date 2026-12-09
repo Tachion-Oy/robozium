@@ -1,4 +1,3 @@
-// The log rows are a selector over the shown run's retained events.
 import { useMemo, type ReactNode } from "react"
 import { TerminalBackdrop } from "../terminal/TerminalBackdrop"
 import { TerminalStream } from "../terminal/TerminalStream"

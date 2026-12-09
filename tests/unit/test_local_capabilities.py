@@ -108,7 +108,6 @@ def test_imported_capabilities_get_the_download_folder_at_inspection_and_per_run
     _package(tmp_path, source=_DOWNLOADER)
     hub = load_hub(config_file=config)
     assert "downloader" in {label.name for label in hub.capabilities()}
-    # Dependency inspection builds every capability without a run.
     hub.definition.external_dependencies()
     project = hub.project("quotes")
     definition = hub.configure_deployment(
@@ -463,7 +462,6 @@ def test_an_imported_folder_whose_requirements_conflict_is_skipped(tmp_path, mon
     loaded = load_local_packages(tmp_path)
     assert [cap.name for values in loaded.capabilities.values() for cap in values] == ["good"]
     assert "Could not install" in loaded.broken["b_conflict"]
-    # Together first; then the folders one at a time.
     assert installs == [["a_good", "b_conflict"], ["a_good"], ["a_good", "b_conflict"]]
 
 

@@ -1,5 +1,3 @@
-// The displayed run's state and every change to it. One reducer handles each action once:
-// it reconciles SSE and snapshots into run data and updates what the HUD keeps in the same step.
 import { isTerminal, RunFrameKind, RunStatus, type RunCall, type RunDelta, type RunProgress, type RunRecord, type RunView } from "../run/run-contracts"
 import type { RunUpdate } from "../run/run-updates"
 import { initialHistory, updateHudHistory, type HudHistory } from "../hud/hud-history"
@@ -145,10 +143,8 @@ function applyDelta(state: RunSessionState, frame: RunDelta): RunSessionState {
 	const stream = previous.streamMessage
 	const run = { ...previous, streamSequence: Math.max(previous.streamSequence, frame.sequence) }
 	const duplicateChunk = stream?.id === frame.id && frame.chunk <= stream.chunk
-	// Snapshot recovery does not advance the SSE cursor: a delayed prefix may still be needed.
 	if (frame.sequence <= previous.streamSequence || duplicateChunk || previous.completedMessageIds.has(frame.id)
 		|| frame.sequence <= (previous.retrySequences.get(frame.agent) ?? -1)) return { run, hud: state.hud }
-	// Text still on show continues. Otherwise this fragment starts the text and closes the script output before it.
 	let liveText = frame.delta
 	let breakAfter: number | null = frame.sequence
 	if (previous.liveText !== null && stream?.id === frame.id) {
@@ -189,7 +185,6 @@ function settleLiveText(state: RunSessionState, events: readonly RunRecord[]): S
 			case RunFrameKind.ScriptOutput:
 				return { live: null, discarded: false }
 			case RunFrameKind.Message:
-				// A completion without HUD text, such as a tool action, leaves its text visible.
 				if (messageText(event) !== null) return { live: null, discarded: false }
 				break
 		}
@@ -217,7 +212,6 @@ function applyRecords(
 	const newOutput = hud.history.messages.at(-1)?.id !== state.hud.history.messages.at(-1)?.id
 	const awaitingOutput = !newOutput && !run.prompt && (state.hud.awaitingOutput || settled.discarded)
 	const reasoning = settleReasoning(state.hud.reasoning, received)
-	// A retry that discards the attempt's text has the model thinking again; a finished run has no model call.
 	const thinking = !isTerminal(run.status) && (hud.thinking || settled.discarded)
 	return { run: { ...run, liveText: settled.live }, hud: { ...hud, reasoning, awaitingOutput, thinking } }
 }
@@ -238,25 +232,20 @@ function snapshotPrompt(previous: RunPrompt | null, view: RunView): RunPrompt | 
 
 function applySnapshot(state: RunSessionState, view: RunView): RunSessionState {
 	const previous = state.run
-	// Token fragments, progress and a call's start and success are transient and are not recovered from history.
 	const received = view.frames.filter(frame => frame.type !== RunFrameKind.MessageDelta
 		&& frame.type !== RunFrameKind.LlmProgress && frame.type !== RunFrameKind.LlmCall)
 	const merged = mergeEvents(previous, received)
-	// A snapshot still awaiting an answered prompt was taken before the reply.
 	const answered = view.promptId !== null && previous.acknowledgedPrompts.has(view.promptId)
 	const run: RunState = {
 		...merged, synchronized: true, error: view.error ?? previous.error,
 		status: answered && view.status === RunStatus.AwaitingUserInput ? RunStatus.Running : view.status,
 		prompt: answered ? null : snapshotPrompt(previous.prompt, view),
 	}
-	// A new prompt closes the script output before it, at the last event known when the prompt
-	// first appeared. Repeated polls show the same prompt and leave that position alone.
 	let breakAfter: number | null = null
 	if (run.prompt && run.prompt.id !== previous.prompt?.id) {
 		if (received.length > 0) breakAfter = received.reduce((sequence, event) => Math.max(sequence, event.sequence), -1)
 		else breakAfter = Math.max(merged.events.at(-1)?.sequence ?? -1, previous.streamSequence)
 	}
-	// A prompt takes the place of live text.
 	const settled = run.prompt ? { live: null, discarded: false } : settleLiveText(state, received)
 	return applyRecords(state, run, received, breakAfter, settled)
 }
@@ -273,7 +262,6 @@ function applyReply(state: RunSessionState, promptId: string): RunSessionState {
 		prompt: previous.prompt?.id === promptId ? null : previous.prompt,
 		status: previous.status === RunStatus.AwaitingUserInput ? RunStatus.Running : previous.status,
 	}
-	// No model call runs during a prompt: one that failed or was interrupted ended there.
 	return { run, hud: { ...updateHistoryAndView(state, run, null), awaitingOutput: true, thinking: false } }
 }
 

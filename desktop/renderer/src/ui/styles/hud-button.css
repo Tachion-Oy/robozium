@@ -1,6 +1,3 @@
-/* Shared HUD action buttons: the row buttons and chips in both themes, and the
-   key every light button is. */
-
 .agent-hud__row-action {
   border: 1px solid transparent;
   background: transparent;
@@ -11,13 +8,10 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  /* Every button is at least as wide as a six-letter label, so neighbouring rows
-     line up whichever label (Open or Launch) comes first. */
   min-width: calc(6ch + 6 * 0.08em + 1.1rem + 2px);
   cursor: pointer;
 }
 
-/* A tool or skill to choose for a launch. */
 .agent-hud__option {
   white-space: normal;
   text-align: left;
@@ -27,7 +21,6 @@
   opacity: 0.8;
 }
 
-/* A listed tool or skill wears a button's colours but is not one: no hover. */
 .agent-hud__capability-static {
   cursor: default;
 }
@@ -37,9 +30,6 @@
   cursor: default;
 }
 
-/* Each kind of button has one colour, from which a theme draws its edge, fill,
-   label and glow. A tool or skill is blue, as listed in Environment, and green
-   once chosen; a chosen skill the agent loads on demand is amber. */
 .agent-hud__row-tools,
 .agent-hud__option {
   --accent: var(--term-blue);
@@ -59,18 +49,8 @@
   --accent: var(--term-red);
 }
 
-/* Dark: a cut-corner outline in a quiet halo of the button's colour. The fill is
-   an octagon drawn by ::before and the edge by ::after, as one even-odd shape, so
-   it is equally wide on its straight and cut sides. The button itself is not
-   clipped, so its own shadow is the halo: a shadow follows a rounded box, and
-   1.7 times the cut puts the curve on the middle of each cut corner and nowhere
-   outside the octagon. A filter would be blurred again whenever a row is redrawn.
-   The large start buttons and the enlarged image's two controls wear this dress
-   too; the image's are not given the buttons' class, since light keeps their
-   plain look. */
 :root[data-theme="dark"] :is(.agent-hud__row-action, .agent-hud__start, .agent-hud__image-toolbar > :is(a, button)) {
   --ring-cut: 0.42rem;
-  /* Wider than a hairline: at a zoom between whole pixels 1px comes out uneven. */
   --ring-width: 1.5px;
   --edge: color-mix(in oklab, var(--accent) 90%, transparent);
   --fill: color-mix(in oklab, var(--accent) 14%, transparent);
@@ -85,10 +65,6 @@
     inset 0 0 6px color-mix(in oklab, var(--accent) calc(12% * var(--halo-lift)), transparent);
 }
 
-/* A label in letters is centred on its capitals: its line is trimmed to their
-   height and the padding gives the trimmed space back. Untrimmed, the room a line
-   keeps for descenders leaves the capitals sitting high. A start button's label
-   is lettering art, already centred, and keeps its own padding. */
 :root[data-theme="dark"] :is(.agent-hud__row-action, .agent-hud__image-toolbar > :is(a, button)) {
   padding-block: calc(0.4rem + (1lh - 1cap) / 2);
   text-box: trim-both cap alphabetic;
@@ -97,7 +73,6 @@
 :root[data-theme="dark"] :is(.agent-hud__row-action, .agent-hud__start, .agent-hud__image-toolbar > :is(a, button))::before {
   content: "";
   position: absolute;
-  /* Out over the button's own 1px border. */
   inset: -1px;
   z-index: -2;
   pointer-events: none;
@@ -115,11 +90,8 @@
   background: var(--edge);
 }
 
-/* The cut-corner outline: an octagon and one inset by the edge's width, as a
-   single even-odd shape. The panels' labels (hud-panels.css) wear it too. */
 :root[data-theme="dark"] :is(.agent-hud__row-action, .agent-hud__start, .agent-hud__image-toolbar > :is(a, button))::after,
 .agent-hud__panel-label::after {
-  /* Where the inner outline's cut meets its straight side, for an even width. */
   --ring-inner: calc(var(--ring-cut) + var(--ring-width) * 0.4142);
   content: "";
   position: absolute;
@@ -140,13 +112,11 @@
   );
 }
 
-/* A chip names its capability and its kind; each of the two is centred as a label is. */
 :root[data-theme="dark"] :is(.agent-hud__capability-static, .agent-hud__option) > span,
 :root[data-theme="light"] :is(.agent-hud__capability-static, .agent-hud__option) > span {
   text-box: trim-both cap alphabetic;
 }
 
-/* A tool or skill not yet chosen is paler; chosen, it has a fuller fill. */
 :root[data-theme="dark"] .agent-hud__option {
   color: color-mix(in oklab, var(--accent) 60%, white);
 }
@@ -156,7 +126,6 @@
   color: color-mix(in oklab, var(--accent) 75%, white);
 }
 
-/* Lit: under the pointer, focused from the keyboard, or armed to delete. */
 :root[data-theme="dark"] :is(.agent-hud__row-action, .agent-hud__start, .agent-hud__image-toolbar > :is(a, button)):is(.agent-hud__row-delete--confirm, :not(:disabled, .agent-hud__capability-static):hover, :not(:disabled):focus-visible) {
   --edge: color-mix(in oklab, var(--accent) 88%, white);
   --fill: color-mix(in oklab, var(--accent) 30%, transparent);
@@ -170,14 +139,10 @@
     0 0 40px color-mix(in oklab, var(--accent) 22%, transparent);
 }
 
-/* A start button's label is lettering art, a shape that a text shadow does not
-   reach: lit, it glows by a shadow of its own. */
 :root[data-theme="dark"] .agent-hud__start:not(:disabled):is(:hover, :focus-visible) .display-art {
   filter: drop-shadow(0 0 0.28em var(--accent));
 }
 
-/* A switch that is on: filled in its colour with dark letters, in a halo no
-   other small button has. */
 :root[data-theme="dark"] .agent-hud__row-action[role="switch"][aria-checked="true"] {
   --edge: var(--accent);
   --fill: color-mix(in oklab, var(--accent) 88%, transparent);
@@ -189,8 +154,6 @@
     0 0 20px color-mix(in oklab, var(--accent) 70%, transparent);
 }
 
-/* The large start buttons are green in both themes; the launch chooser's Cancel,
-   which stands beside its Launch, is amber. */
 .agent-hud__start {
   --accent: var(--term-green);
 }
@@ -199,9 +162,6 @@
   --accent: var(--term-amber);
 }
 
-/* Light buttons that have no colour of their own in dark name one here: a status
-   view's actions are green; the enlarged picture's Close is amber; a toast's
-   buttons are the toast's. */
 :root[data-theme="light"] .agent-hud__status-view .agent-hud__panel-action {
   --accent: var(--term-green);
 }
@@ -214,11 +174,6 @@
   --accent: var(--notification-toast-accent);
 }
 
-/* Light: every button is a key, a cap standing on a lip. One rule draws it from
-   the variables below; a kind of button and a state only change variables, so
-   every key answers the pointer the same way. Nothing moves when a key is
-   pressed: its lip closes and its cap darkens where it stands. The rules for a
-   kind and a state are nested, so the list of buttons is written once. */
 :root[data-theme="light"] :is(
   .agent-hud__send, .agent-hud__cancel, .agent-hud__interrupt, .agent-hud__dictate, .agent-hud__image,
   .agent-hud__corner-control, .agent-hud__copy-text, .agent-hud__layout-direction,
@@ -227,7 +182,6 @@
   .agent-hud__status-view .agent-hud__panel-action, .agent-error-toast__dismiss, .agent-error-toast__action,
   .agent-hud__image-toolbar > button
 ) {
-  /* A utility key: a neutral cap on a lip mixed from the case. */
   --key-tone: var(--hud-key-cap);
   --key-stand: var(--hud-box-bg);
   --key-lip-mix: 55%;
@@ -243,7 +197,6 @@
   --key-sink: 0 0 0 0 transparent;
   --key-drop: color-mix(in oklab, var(--hud-control-ink) 20%, transparent);
   --key-outline: 0 solid transparent;
-  /* Laid over the cap; only a selector has one. */
   --key-bay: linear-gradient(transparent, transparent);
   border: 1px solid var(--key-rim);
   border-radius: 0.42rem;
@@ -257,16 +210,12 @@
     0 calc(var(--key-lip-height) + 0.18rem) 0.32rem var(--key-drop);
   outline: var(--key-outline);
   outline-offset: 2px;
-  /* The octagon buttons' own states fade, glow and lift; a key does none of it. */
   opacity: 1;
   filter: none;
   transform: none;
   text-shadow: none;
   clip-path: none;
 
-  /* A key that acts is tinted with its colour, pale at rest and full under the
-     pointer, on a lip of the same colour. A button names its colour as --accent
-     or, an octagon in dark, as --btn-accent. */
   &:is(
     .agent-hud__send, .agent-hud__dictate, .agent-hud__image, .agent-hud__cancel, .agent-hud__interrupt,
     .agent-hud__row-launch, .agent-hud__row-tools, .agent-hud__row-cancel, .agent-hud__row-delete,
@@ -281,8 +230,6 @@
     --key-face-hover: color-mix(in oklab, var(--key-tone) 80%, white);
   }
 
-  /* A selector is a utility key on a lip of its own colour. Its caret has a bay
-     at the key's right end, tinted with that colour behind a hairline. */
   &.agent-hud__model-trigger {
     --key-lip: color-mix(in oklab, var(--selector-accent) 78%, var(--hud-control-ink));
     --key-face-hover: color-mix(in oklab, var(--selector-accent) 30%, var(--hud-key-cap));
@@ -294,8 +241,6 @@
     );
   }
 
-  /* A switch that is off is paler than a button of its colour; on, it is latched
-     at the full colour. */
   &[role="switch"][aria-checked="false"] {
     --key-face-rest: color-mix(in oklab, var(--key-tone) 24%, white);
     --key-face-hover: color-mix(in oklab, var(--key-tone) 48%, white);
@@ -305,20 +250,17 @@
     --key-face: var(--key-face-hover);
   }
 
-  /* Focused from the keyboard, or armed to delete. */
   &:focus-visible,
   &.agent-hud__row-delete--confirm:not([role="switch"]) {
     --key-outline: 2px solid var(--hud-control-ink);
   }
 
-  /* Pressed, or latched on. */
   &:not(:disabled):is(:active, [aria-pressed="true"], [aria-checked="true"], [aria-checked="mixed"], [aria-expanded="true"]) {
     --key-lip-height: 1px;
     --key-face: color-mix(in oklab, var(--key-face-hover) 88%, var(--hud-control-ink));
     --key-sink: inset 0 0.2rem 0.26rem color-mix(in oklab, var(--hud-control-ink) 44%, transparent);
   }
 
-  /* Disabled: flat and grey, with a trace of its colour. */
   &:disabled {
     --key-face: color-mix(in oklab, var(--key-tone) 12%, var(--hud-box-bg));
     --key-lip-height: 0rem;
@@ -329,7 +271,6 @@
     --key-drop: transparent;
   }
 
-  /* A capability every launch has: chosen, and locked. */
   &.agent-hud__option:not([aria-checked="false"]):disabled {
     --key-face: color-mix(in oklab, var(--accent) 30%, var(--hud-card-bg));
     --key-rim: color-mix(in oklab, var(--accent) 55%, var(--hud-control-ink));
@@ -337,9 +278,6 @@
   }
 }
 
-/* The "Skill" or "Tool" tag on a chip has the chip's colours flipped, as dark's
-   has: filled with the chip's colour, darkened, under pale letters. On a chip
-   not yet chosen it is a plate; on a chosen one, the chip's green or amber. */
 :root[data-theme="light"] .agent-hud__option {
   --tag-bg: var(--hud-plate-bg);
 }
@@ -359,7 +297,6 @@
   opacity: 1;
 }
 
-/* A listed tool or skill is a chip, not a key: flat, in the tools' blue. */
 :root[data-theme="light"] .agent-hud__capability-static {
   --tag-bg: color-mix(in oklab, var(--term-blue) 58%, var(--hud-control-ink));
   border-color: color-mix(in oklab, var(--term-blue) 55%, var(--hud-control-ink));
@@ -374,8 +311,6 @@
   padding: 0.48rem 0.82rem;
 }
 
-/* Trim the uppercase label to its capitals and add the trimmed space back as
-   padding, so the label is centered at the untrimmed height. */
 :root[data-theme="light"] .agent-hud__row-action:not(.agent-hud__option) {
   text-box: trim-both cap alphabetic;
   padding-block: calc(0.48rem + (1lh - 1cap) / 2);
