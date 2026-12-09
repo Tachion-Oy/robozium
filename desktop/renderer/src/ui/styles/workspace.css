@@ -176,7 +176,8 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
   .message-log .term-log-footer { grid-template-columns: minmax(0, 1fr); }
   .message-log .term-log-pager { grid-column: 1; }
 }
-.message-log .term-log-footer .term-msg-badge { border: 0; font: inherit; cursor: pointer; }
+/* The text sits as far from the ring as SYSTEM's does in its 4.75rem badge column. */
+.message-log .term-log-footer .term-msg-badge { padding-inline: 0.65rem; border: 0; font: inherit; cursor: pointer; }
 .message-log .term-log-footer .term-msg-badge:disabled { opacity: 0.35; cursor: default; }
 /* The badges are outlined like SCRIPT; a hovered or focused one takes a faint fill behind its text. */
 .message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--term-msg-accent) 18%, transparent); }
