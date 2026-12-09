@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.6.23 - 2026-12-09
+
+- Projects can be archived. **Archive** on a project's Edit screen takes it
+  off Runs Overview; the **Archive** switch in the overview's bottom right
+  corner lists the archived projects instead of the active ones. An archived
+  project cannot be launched: **Unarchive** on its Edit screen brings it back.
+  The archive is the empty file `.robozium/archived` in the project folder,
+  so it survives a restart and a rename.
+- A new project name is saved by clicking **Rename** a second time as well as
+  with Enter.
+- The white box around the Edit screen's heading after a rename is gone.
+- The capability chips no longer flash "Loading capabilities…" when a project
+  is renamed.
+
 ## 0.6.22 - 2026-12-09
 
 - RoboZ 0.26.1. When an agent starts a new team of subagents while members of
