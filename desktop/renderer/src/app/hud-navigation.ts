@@ -13,6 +13,8 @@ export type LaunchDraft = {
 	name: string
 	/** Null restores saved choices; an object is the user's current draft. */
 	selection: CapabilitySelection | null
+	/** Whether the project was in the archive when the draft opened. */
+	archived: boolean
 }
 
 export type HudNavigation = {
@@ -22,7 +24,7 @@ export type HudNavigation = {
 
 export type HudNavigationEvent =
 	| { type: "screen_selected"; screen: HudScreen }
-	| { type: "launch_opened"; project: string | null }
+	| { type: "launch_opened"; project: string | null; archived: boolean }
 	| { type: "launch_changed"; change: Partial<Pick<LaunchDraft, "name" | "selection">> }
 	| { type: "launch_created"; name: string; project: string }
 	| { type: "launch_renamed"; from: string; project: string }
@@ -53,7 +55,7 @@ export function reduceHudNavigation(
 			return {
 				...state,
 				screen: "launch",
-				launch: { project: event.project, name: event.project ?? "", selection: null },
+				launch: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
 			}
 		case "launch_changed":
 			return state.launch

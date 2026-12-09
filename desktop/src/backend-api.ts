@@ -30,7 +30,7 @@ export class BackendApi {
 	async activeProjects(signal: AbortSignal): Promise<string[]> {
 		const projects = Projects.safeParse(await this.request("/projects", "GET", signal))
 		if (!projects.success) throw new Error("The backend returned an invalid project list.")
-		return projects.data.filter(project => project.status !== "dormant").map(project => project.slug)
+		return projects.data.filter(project => project.status !== "dormant" && project.status !== "archived").map(project => project.slug)
 	}
 
 	/** Cancel the project's run and background work, as the HUD's Cancel does. */

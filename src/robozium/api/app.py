@@ -276,6 +276,11 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
                 status_code=409, detail="A project with this name already exists."
             ) from exc
 
+    @app.post("/projects/{slug}/archive")
+    def projects_archive(slug: str, body: ProjectArchiveBody) -> dict[str, bool]:
+        project_operation(lambda: projects.set_archived(slug, body.archived))
+        return {"ok": True}
+
     @app.post("/projects/{slug}/cancel")
     def projects_cancel(slug: str) -> dict[str, bool]:
         return {"ok": project_operation(lambda: projects.cancel(slug))}

@@ -117,11 +117,13 @@ class ProjectService:
                 project.sandbox.projects_dir,
             ):
                 directory.mkdir(parents=True, exist_ok=True)
-            return self._manager.create(
+            run_id = self._manager.create(
                 project,
                 capabilities=capabilities,
                 background_sync_active=self._active(project),
             )
+            project.archived_file.unlink(missing_ok=True)
+            return run_id
 
     def list(self) -> list[ProjectListItem]:
         with self._lock:
@@ -141,7 +143,21 @@ class ProjectService:
                 ),
                 cancelling_projects=cancelling,
                 active_background_sync_projects=active,
+                archived_projects={
+                    project.slug
+                    for project in projects
+                    if project.archived_file.exists()
+                },
             )
+
+    def set_archived(self, name: str, archived: bool) -> None:
+        with self._lock:
+            marker = self._existing(name).archived_file
+            if archived:
+                marker.parent.mkdir(exist_ok=True)
+                marker.touch()
+            else:
+                marker.unlink(missing_ok=True)
 
     def delete(self, name: str) -> None:
         with self._lock:

@@ -308,7 +308,7 @@ test("a cancellation keeps its row locked until the request settles, even if a l
 	await expect(launchButton(page, "existing-project")).toBeEnabled()
 })
 
-test("Rename saves the new name on Enter, keeps the draft, and reports a refusal with the field still editable", async ({ desktop: { page }, backend }) => {
+test("Rename saves the new name on Enter or a second click, keeps the draft, and reports a refusal with the field still editable", async ({ desktop: { page }, backend }) => {
 	let rows = [project("existing-project")]
 	backend.handlers.set("GET /projects", response => json(response, rows))
 	backend.handlers.set("GET /capabilities", response => json(response, catalog))
@@ -336,6 +336,7 @@ test("Rename saves the new name on Enter, keeps the draft, and reports a refusal
 	await expect(field).toHaveValue("existing-project")
 	await expect(field).not.toBeEditable()
 	await expect(selector(page).getByRole("heading", { name: "Project: existing-project" })).toBeFocused()
+	await expect(selector(page).getByRole("heading", { name: "Project: existing-project" })).toHaveCSS("outline-style", "none")
 	await expect(launch).toBeEnabled()
 	expect(writes(backend)).toEqual([])
 
@@ -347,7 +348,7 @@ test("Rename saves the new name on Enter, keeps the draft, and reports a refusal
 	await expect(selector(page).getByRole("heading", { name: "Project: existing-project" })).toBeVisible()
 
 	refuse = false
-	await page.keyboard.press("Enter")
+	await selector(page).getByRole("button", { name: "Rename", exact: true }).click()
 	await expect(selector(page).getByRole("heading", { name: "Project: new-name" })).toBeVisible()
 	await expect(field).toHaveValue("new-name")
 	await expect(field).not.toBeEditable()
@@ -465,4 +466,42 @@ test("light-theme row actions center their uppercase labels at the untrimmed hei
 	const above = inkRows[0] - 1
 	const below = height - 2 - inkRows[inkRows.length - 1]
 	expect(Math.abs(above - below)).toBeLessThanOrEqual(1)
+})
+
+test("Archive in Edit moves a project to the archive view, and Unarchive brings it back", async ({ desktop: { page }, backend }) => {
+	let rows = [project("existing-project"), project("stored", { status: "archived" })]
+	backend.handlers.set("GET /projects", response => json(response, rows))
+	backend.handlers.set("GET /capabilities", response => json(response, catalog))
+	backend.handlers.set("GET /capabilities/existing-project", response => json(response, {}))
+	backend.handlers.set("POST /projects/existing-project/archive", (response, body) => {
+		const { archived } = body as { archived: boolean }
+		rows = [project("existing-project", { status: archived ? "archived" : "dormant" }), rows[1]]
+		json(response, { ok: true })
+	})
+	await backend.open()
+	const archive = page.getByRole("switch", { name: "Archive", exact: true })
+	const edit = () => row(page, "existing-project").getByRole("button", { name: "Edit", exact: true }).click()
+	await expect(row(page, "stored")).toHaveCount(0)
+
+	await edit()
+	await selector(page).getByRole("button", { name: "Archive", exact: true }).click()
+	await expect(page.getByText("No projects", { exact: true })).toBeVisible()
+	await archive.click()
+	await expect(archive).toBeChecked()
+	await expect(row(page, "existing-project")).toContainText("ARCHIVED")
+	await expect(row(page, "stored").getByRole("button")).toHaveText(["Launch", "Edit", "Cancel", "Delete"])
+	await expect(launchButton(page, "stored")).toBeEnabled()
+
+	await edit()
+	await selector(page).getByRole("button", { name: "Unarchive", exact: true }).click()
+	await expect(row(page, "existing-project")).toContainText("DORMANT")
+	await expect(row(page, "stored")).toHaveCount(0)
+	await archive.click()
+	await archive.click()
+	await expect(archive).not.toBeChecked()
+	await expect(row(page, "existing-project")).toBeVisible()
+	expect(writes(backend)).toEqual([
+		{ method: "POST", path: "/projects/existing-project/archive", body: { archived: true } },
+		{ method: "POST", path: "/projects/existing-project/archive", body: { archived: false } },
+	])
 })

@@ -15,11 +15,12 @@ function api(routes: Record<string, { body: unknown; status?: number }>) {
 }
 const signal = () => new AbortController().signal
 
-test("active projects leave out dormant ones, and a cancel posts to the project's own route", async () => {
+test("active projects leave out dormant and archived ones, and a cancel posts to the project's own route", async () => {
 	const { client, requests } = api({
 		"/projects": { body: [
 			{ slug: "busy", status: "running", run_id: "r", created_at: 1 },
 			{ slug: "idle", status: "dormant", run_id: null, created_at: null },
+			{ slug: "stored", status: "archived", run_id: null, created_at: null },
 			{ slug: "a b", status: "syncing", run_id: null, created_at: null },
 		] },
 		"/projects/a%20b/cancel": { body: { ok: true } },

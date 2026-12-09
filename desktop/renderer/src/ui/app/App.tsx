@@ -166,7 +166,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 			case "projects":
 				return <ProjectOverview projects={projectQuery} mutations={projectMutations} navigationPending={navigationPending}
 					locked={locked} onOpenRun={openRun}
-					onSelectCapabilities={project => navigate({ type: "launch_opened", project })}
+					onSelectCapabilities={(project, archived) => navigate({ type: "launch_opened", project, archived })}
 					onStartHere={() => selectScreen("onboarding")} />
 			case "onboarding":
 				return <div className="agent-hud__run-view">
@@ -182,6 +182,10 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 						if (project === null) return false
 						navigate({ type: "launch_renamed", from, project })
 						return true
+					}}
+					onArchive={async (project, archived) => {
+						const changed = await projectMutations.archive(project, archived)
+						if (changed) navigate({ type: "launch_closed" })
 					}}
 					onSubmit={selection => { if (navigation.launch) void projectMutations.launch({ ...navigation.launch, selection }) }} />
 			case "dependencies":

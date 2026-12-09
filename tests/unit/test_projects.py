@@ -218,6 +218,24 @@ def test_compose_project_list_orphan_terminal_librarian_reports_dormant(
     ]
 
 
+def test_compose_project_list_reports_archived_only_for_a_project_at_rest(
+    tmp_path: Path,
+) -> None:
+    resting = _project(tmp_path, "alpha")
+    live = _project(tmp_path, "zeta")
+
+    rows = compose_project_list(
+        projects=[resting, live],
+        runs=[_run("zeta", status=RunStatus.RUNNING)],
+        archived_projects={"alpha", "zeta"},
+    )
+
+    assert [row["status"] for row in rows] == [
+        ProjectStatus.ARCHIVED,
+        ProjectStatus.RUNNING,
+    ]
+
+
 def test_compose_project_list_ignores_non_liveness_disk_artifacts(
     tmp_path: Path,
 ) -> None:

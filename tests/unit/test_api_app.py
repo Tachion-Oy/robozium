@@ -1487,6 +1487,33 @@ def test_api_rename_moves_the_project_folder_to_the_new_slug(tmp_path: Path) -> 
     assert [row["slug"] for row in client.get("/projects").json()] == ["new-name"]
 
 
+def test_api_archive_survives_a_rename_and_ends_on_unarchive_or_launch(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(
+        create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
+    )
+    assert client.post("/projects", json={"name": "old"}).status_code == 200
+
+    def statuses() -> dict[str, str]:
+        return {row["slug"]: row["status"] for row in client.get("/projects").json()}
+
+    def archive(slug: str, archived: bool) -> int:
+        body = {"archived": archived}
+        return client.post(f"/projects/{slug}/archive", json=body).status_code
+
+    assert archive("old", True) == 200
+    assert statuses() == {"old": "archived"}
+    assert client.post("/projects/old/rename", json={"name": "new"}).status_code == 200
+    assert statuses() == {"new": "archived"}
+    assert archive("new", False) == 200
+    assert statuses() == {"new": "dormant"}
+    assert archive("new", True) == 200
+    assert client.post("/run/create", json={"project": "new"}).status_code == 200
+    assert not load_hub(start=tmp_path).project("new").archived_file.exists()
+    assert archive("never-manifested", True) == 404
+
+
 def test_api_rename_to_the_same_slug_changes_nothing(tmp_path: Path) -> None:
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
