@@ -178,11 +178,10 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
 }
 .message-log .term-log-footer .term-msg-badge { border: 0; font: inherit; cursor: pointer; }
 .message-log .term-log-footer .term-msg-badge:disabled { opacity: 0.35; cursor: default; }
-/* A hovered or focused badge brightens: by its colour in dark, where a filter would be redrawn with the badge's glow. */
-:root[data-theme="dark"] .message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--term-msg-color) 80%, white); }
-:root[data-theme="light"] .message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { filter: brightness(1.2); }
+/* The badges are outlined like SCRIPT; a hovered or focused one takes a faint fill behind its text. */
+.message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--term-msg-accent) 18%, transparent); }
 .message-log .term-log-pager__count { white-space: nowrap; }
-/* In light, the page count and the selector's note are printed in the rows' ink; the badges keep the blue fill. */
+/* In light, the page count and the selector's note are printed in the rows' ink; the badges keep the blue outline. */
 :root[data-theme="light"] .message-log .term-log-footer {
   --term-msg-color: var(--stream-ink);
   --term-msg-glow: 0 0 var(--stream-ink-bleed) color-mix(in oklab, var(--stream-ink) 65%, transparent);
@@ -214,11 +213,11 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
 /* A leading banner's own separation would add to that margin. */
 .message-log .term-log > div > :first-child { margin-top: 0; }
 .message-log .term-msg { overflow-wrap: anywhere; }
-/* Dark text punched out of a filled tag, badge or page button keeps the CRT
-   smudge of terminal.css, toned down slightly so small glyphs stay legible.
-   Outlined script and system badges keep their own glowing text. */
+/* Dark text punched out of a filled tag or badge keeps the CRT smudge of
+   terminal.css, toned down slightly so small glyphs stay legible. Outlined
+   badges (script, system and the bottom row) keep their own glowing text. */
 :root:not([data-theme="light"]) .message-log
-  :is(.term-msg:not([data-role="script"], [data-role="system"]) .term-msg-badge-label, .term-log-footer .term-msg-badge-label, .term-tag-label) {
+  :is(.term-msg:not([data-role="script"], [data-role="system"]) .term-msg-badge-label, .term-tag-label) {
   -webkit-text-stroke: 0.7px color-mix(in oklab, var(--term-bg) 78%, var(--term-msg-color) 22%);
   text-shadow:
     0 0 1px color-mix(in oklab, var(--term-msg-color) 70%, transparent),
