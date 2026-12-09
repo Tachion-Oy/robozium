@@ -1487,7 +1487,7 @@ def test_api_rename_moves_the_project_folder_to_the_new_slug(tmp_path: Path) -> 
     assert [row["slug"] for row in client.get("/projects").json()] == ["new-name"]
 
 
-def test_api_archive_survives_a_rename_and_ends_on_unarchive_or_launch(
+def test_api_archive_survives_a_rename_and_ends_on_unarchive(
     tmp_path: Path,
 ) -> None:
     client = TestClient(
@@ -1508,9 +1508,6 @@ def test_api_archive_survives_a_rename_and_ends_on_unarchive_or_launch(
     assert statuses() == {"new": "archived"}
     assert archive("new", False) == 200
     assert statuses() == {"new": "dormant"}
-    assert archive("new", True) == 200
-    assert client.post("/run/create", json={"project": "new"}).status_code == 200
-    assert not load_hub(start=tmp_path).project("new").archived_file.exists()
     assert archive("never-manifested", True) == 404
 
 

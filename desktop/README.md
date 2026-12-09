@@ -212,8 +212,9 @@ leaving the overview.
   once, Escape or leaving the field restores the name.
 - **Archive** in the selector takes a project off the overview. The **Archive**
   switch in the overview's bottom right corner shows the archived projects
-  instead; **Unarchive** in the selector, or launching the project, brings it
-  back. The archive is the empty file `.robozium/archived` in the project folder.
+  instead. An archived project cannot be launched; **Unarchive** in the selector
+  brings it back. The archive is the empty file `.robozium/archived` in the
+  project folder.
 - **Launch** starts a dormant project with its saved capabilities.
 - **Cancel** stops a running project's work and shows **Cancelling** until a
   listing reports it dormant. **Delete** asks **Confirm?** before removing a

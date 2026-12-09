@@ -72,7 +72,7 @@ export function CapabilitySelector({
 
 	const handleSubmit: NonNullable<ComponentProps<"form">["onSubmit"]> = (event) => {
 		event.preventDefault()
-		if (disabled || renaming || catalog === null || currentSelection === null || loadError || !name.trim()) return
+		if (disabled || renaming || archived || catalog === null || currentSelection === null || loadError || !name.trim()) return
 		onSubmit(resolveCapabilitySelection(catalog, currentSelection))
 	}
 
@@ -209,7 +209,7 @@ export function CapabilitySelector({
 				<button
 					type="submit"
 					className="agent-hud__start"
-						disabled={disabled || renaming || catalog === null || currentSelection === null || Boolean(loadError) || !name.trim()}>
+						disabled={disabled || renaming || archived || catalog === null || currentSelection === null || Boolean(loadError) || !name.trim()}>
 					<DisplayArt name="launch" label={disabled ? "Launching…" : "Launch"} />
 				</button>
 				<button
