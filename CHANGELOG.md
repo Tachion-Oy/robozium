@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.6.22 - 2026-12-09
+
+- RoboZ 0.26.1. When an agent starts a new team of subagents while members of
+  the previous team are still running, it is told which members were
+  cancelled and that their unread notes are discarded.
+- The view menu no longer jumps when a run ends while it is open. Every entry
+  is always listed, grayed out when unavailable, and the folder button stays
+  on every screen: it opens the run's project on Current Runs and the hub
+  folder elsewhere.
+- Toasts appear under the HUD's header instead of over it, so an error no
+  longer covers the model selector.
+- The message log's run selector, its menu and the page buttons use the
+  outlined style of SCRIPT, readable in both themes, and keep the same gap
+  between text and ring as SYSTEM.
+
 ## 0.6.21 - 2026-12-09
 
 - RoboZ 0.26.0. Its tool for parallel subagents now also stops them, so an
