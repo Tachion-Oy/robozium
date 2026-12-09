@@ -29,7 +29,6 @@ export type ParsedMessageContent =
 
 export type ContentObject = Record<string, unknown>
 
-/** A JSON object, or undefined for any other content. */
 export function parseContentObject(content: string): ContentObject | undefined {
 	let parsed: unknown
 	try {

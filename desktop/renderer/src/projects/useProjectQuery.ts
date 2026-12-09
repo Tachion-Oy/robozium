@@ -12,30 +12,20 @@ function slugsOf(pending: ReadonlyMap<string, PendingMutation>, kind: ProjectMut
 	return [...pending].filter(([, mutation]) => mutation.kind === kind && (!phase || mutation.phase === phase)).map(([slug]) => slug)
 }
 
-/** This app's writes that the rows show before a listing confirms them. */
 export interface ProjectWrites {
 	pending: ReadonlyMap<string, PendingMutation>
-	/** Changes when a write settles, so the listing is read again. */
 	revision: number
-	/** The project a launch is opening. */
 	opening: string | null
-	/** End pending mutations whose outcome a listing shows. */
 	settle: (rows: readonly ProjectRow[]) => void
 }
 
 export interface ProjectQueryState {
 	isInitialLoading: boolean
-	/** Set only while no listing has ever succeeded. */
 	loadError: string | null
 	rows: ProjectRow[]
 	refresh: () => void
 }
 
-/**
- * Poll the listing while the overview is visible: at once, after each read
- * settles and after each write. A failed read keeps the last rows; rows survive
- * the overview being hidden.
- */
 export function useProjectQuery(client: DesktopApiClient, visible: boolean, writes: ProjectWrites): ProjectQueryState {
 	const [listed, setListed] = useState<ProjectRow[]>([])
 	const [isInitialLoading, setIsInitialLoading] = useState(true)

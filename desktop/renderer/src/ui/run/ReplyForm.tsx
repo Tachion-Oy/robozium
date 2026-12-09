@@ -33,7 +33,6 @@ type ReplyFormProps = {
 	navigation: HudMessageNavigationModel
 	controls: HudControlModel
 	layoutMode: LayoutMode
-	/** Disable every control except message navigation. */
 	locked?: boolean
 }
 

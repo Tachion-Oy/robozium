@@ -5,10 +5,6 @@ import {
 } from "../../log/view-model"
 import { LifecyclePhase } from "../../run/run-contracts"
 
-/**
- * Visual fixture data for the home page. Structured exactly like the live
- * stream so the same rendering path can be reused.
- */
 export const placeholderLogItems: StreamLogItem[] = [
 	{
 		kind: StreamLogItemKind.Message,

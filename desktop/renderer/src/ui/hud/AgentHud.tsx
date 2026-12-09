@@ -7,15 +7,12 @@ import { hasOverviewLayout, type HudScreen } from "../../app/hud-navigation"
 
 export function AgentHud({ screen, inactive, layoutMode, onLayoutModeChange, messageLog, logPane, header, copyControls, children }: {
 	screen: HudScreen
-	/** The displayed run has ended or gone missing. */
 	inactive: boolean
 	layoutMode: LayoutMode
 	onLayoutModeChange: (mode: LayoutMode) => void
 	messageLog: MessageLogState
-	/** Rendered only while the log is open. */
 	logPane: () => ReactNode
 	header: ReactNode
-	/** The screen's copy and clear buttons. Without any, the column shows the same buttons disabled, so it never changes shape. */
 	copyControls: ReactNode
 	children: ReactNode
 }) {

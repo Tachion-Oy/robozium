@@ -39,11 +39,6 @@ const HUD_SANITIZE_SCHEMA = {
 	},
 }
 
-/**
- * Recover Unicode that was escaped twice before reaching the HUD. Only a
- * single literal JSON-style escape is decoded: doubled backslashes and invalid
- * or isolated surrogate escapes remain visible verbatim.
- */
 function decodeLiteralJsonUnicodeEscapes(value: string): string {
 	let decoded = ""
 	let index = 0
@@ -183,7 +178,6 @@ function transformHudLinkUrl(url: string, key: string, node: HudHastNode): strin
 	return null
 }
 
-/** The window never navigates; main opens the target outside it. */
 function opening(open: () => void) {
 	return (event: MouseEvent<HTMLAnchorElement>) => {
 		event.preventDefault()

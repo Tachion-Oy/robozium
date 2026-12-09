@@ -6,7 +6,6 @@ import { deleteRunAttachments, hubFileUrl, listRunAttachments, uploadRunAttachme
 
 export const REPLY_ATTACHMENT_LIMIT = 4
 export const REPLY_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
-/** Images reach the model and preview as themselves; other files reach the agent as links. */
 export type ReplyAttachmentKind = RunAttachment["kind"]
 
 export type ReplyAttachment = {
@@ -21,7 +20,6 @@ type ReplyAttachmentsState = {
 	items: readonly ReplyAttachment[]
 	error: string | null
 	isBusy: boolean
-	/** Every attachment is uploaded and nothing is pending: a reply may be sent. */
 	isReady: boolean
 	canAdd: boolean
 	canRetry: boolean
@@ -31,9 +29,7 @@ export type ReplyAttachmentsModel = ReplyAttachmentsState & {
 	onDrop: (files: File[], rejections: FileRejection[]) => void
 	onRemove: (url: string) => void
 	onClear: () => void
-	/** Reload from the backend, then finish failed uploads and removals. */
 	onRetry: () => void
-	/** Send once ready; true only if the backend accepted the reply. */
 	submit: (send: (hasAttachments: boolean) => Promise<boolean>) => Promise<boolean>
 }
 
@@ -49,7 +45,6 @@ function rejectionReason({ file, errors }: FileRejection): string {
 	return `${file.name}: ${[...new Set(reasons)].join(" ")}`
 }
 
-/** Own the attachments above HUD screens; navigation never deletes server attachments. */
 export function useReplyAttachments(client: DesktopApiClient, runId: string | null, ended = false): ReplyAttachmentsModel {
 	const [state, setState] = useState<ReplyAttachmentsState>(IDLE)
 	const queue = useRef<AttachmentQueue | null>(null)
@@ -81,37 +76,26 @@ export function useReplyAttachments(client: DesktopApiClient, runId: string | nu
 	}
 }
 
-/** A guess until the backend, which decodes the file, returns its kind. */
 const MODEL_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"])
 
 type AttachmentQueue = ReturnType<typeof startAttachmentQueue>
 
 type Entry = ReplyAttachment & {
 	file?: File
-	/** Removal requested; the entry stays until the backend confirms. */
 	discard?: boolean
 	uploadId?: string
 }
 
 const pendingQueues = new Map<string, Promise<void>>()
 
-/**
- * Run one run's attachment requests strictly in order, so uploads keep their order
- * and a reply waits for them. State lives in plain variables, not React state,
- * because each step reads the current values after its await; `refresh` hands
- * React a new copy after every change.
- */
 function startAttachmentQueue(client: DesktopApiClient, runId: string | null, setState: (state: ReplyAttachmentsState) => void) {
 	const requests = new AbortController()
 	const call = <T>(operation: (signal: AbortSignal) => Promise<T>) => withDeadline(requests.signal, operation)
 	const hasRun = runId !== null
 	let active = true
 	let entries: Entry[] = []
-	/** The backend's pending attachments have been read. */
 	let loaded = false
-	/** A request failed; read the backend again before continuing. */
 	let needsSync = false
-	/** Clear is pending. */
 	let clearing = false
 	let running = false
 	let error: string | null = null

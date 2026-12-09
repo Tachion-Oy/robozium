@@ -5,7 +5,6 @@ import { showNotificationToast } from "../feedback/notices"
 
 export interface HubFolder {
 	status: HubFolderStatus | null
-	/** A picked folder that has files but no hub in it, awaiting confirmation. */
 	picked: string | null
 	pending: boolean
 	error: string
@@ -15,7 +14,6 @@ export interface HubFolder {
 	open: () => Promise<void>
 }
 
-/** A newly recorded folder applies only after the app restarts. */
 export function hubRestartNeeded({ status }: HubFolder): boolean {
 	return status !== null && status.selected !== null && status.current !== null && status.selected !== status.current
 }
@@ -24,7 +22,6 @@ export function hubFolderConfirmation(folder: string): string {
 	return `${folder} already has files but no Robozium projects. Use it as the hub folder anyway?`
 }
 
-/** `onUsed` runs after a new folder is recorded, for example to retry a startup that lacked one. */
 export function useHubFolder(onUsed?: () => void): HubFolder {
 	const [status, setStatus] = useState<HubFolderStatus | null>(null)
 	const [picked, setPicked] = useState<string | null>(null)

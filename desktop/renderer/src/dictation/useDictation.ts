@@ -5,19 +5,14 @@ import { showErrorToast, showNotificationToast } from "../feedback/notices"
 import { TRANSCRIPTION_TIMEOUT_MS, transcribeAudio } from "./transcription-api"
 
 export type UseDictationResult = {
-	/** Mic is open and capturing. */
 	isRecording: boolean
-	/** Normalized live microphone level while recording. */
 	audioLevel: number
-	/** Audio captured; waiting on the transcript. */
 	isTranscribing: boolean
-	/** Start on first call, stop-and-transcribe on the next. */
 	toggle: () => void
 }
 
 type UseDictationOptions = {
 	client: DesktopApiClient
-	/** Receives the transcript once recording stops and the round trip returns. */
 	onTranscript: (text: string) => void
 }
 
@@ -38,7 +33,6 @@ type AudioLevelMonitor = {
 	frameId: number
 }
 
-/** Statuses where dictation waits on setup: locked keys (423), a missing key or none configured (409). */
 const SETUP_STATUSES = new Set([409, 423])
 const AUDIO_LEVEL_SEGMENTS = 6
 const AUDIO_NOISE_FLOOR = 0.02
@@ -186,10 +180,6 @@ async function startRecordingSession({
 	return { session }
 }
 
-/**
- * Push-to-toggle dictation. Records the mic with MediaRecorder, then POSTs the
- * clip to the API for transcription. No streaming: one clip in, one transcript out.
- */
 export function useDictation({
 	client,
 	onTranscript,

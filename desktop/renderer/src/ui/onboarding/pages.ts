@@ -20,5 +20,4 @@ function guidePages(markdown: string): OnboardingPage[] {
 	})
 }
 
-/** Static guide for a live start without saved settings or `.env`. */
 export const ONBOARDING_PAGES: readonly OnboardingPage[] = guidePages(guide)

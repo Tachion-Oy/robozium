@@ -4,7 +4,6 @@ import { catalogFiles } from "../../environment/catalog-files"
 import { showErrorToast } from "../../feedback/notices"
 import { HudButton } from "../hud/HudButton"
 
-/** Chromium may refuse a read; other failures, the catalog's own included, name their cause. */
 const readFailure = (error: Error) => error instanceof DOMException
 	? error.name === "NotAllowedError" ? "Robozium was not allowed to read the folder." : `The folder could not be read: ${error.message || error.name}`
 	: error.message
@@ -12,7 +11,6 @@ const readFailure = (error: Error) => error instanceof DOMException
 export function EnvironmentFolderImport({ disabled, onImport, onBusy }: {
 	disabled: boolean
 	onImport: (files: File[]) => Promise<boolean>
-	/** The folder being read or uploaded, null while its name is not known yet, undefined when idle. */
 	onBusy: (folder: string | null | undefined) => void
 }) {
 	const [files, setFiles] = useState<File[]>([])

@@ -43,7 +43,6 @@ function appendEvent(history: HudHistory, event: RunRecord): HudHistory {
 	return { ...history, messages: [...messages.values()], openScriptId }
 }
 
-/** The record or break between two groups never goes away, so a rebuilt group holds at most one earlier group's anchor. */
 function findScriptAnchor(previous: readonly RecordedHudMessage[], group: HudScriptMessage): HudScriptMessage | null {
 	for (const message of previous) {
 		if (message.source !== "script") continue
@@ -78,7 +77,6 @@ function recoverHistory(history: HudHistory, events: readonly RunRecord[]): HudH
 	return { ...history, messages, openScriptId: scriptIsOpen ? messages.at(-1)?.id ?? null : null }
 }
 
-/** Rebuild only for recovered records or a break that splits already received output. */
 export function updateHudHistory(
 	history: HudHistory,
 	previousEvents: readonly RunRecord[],

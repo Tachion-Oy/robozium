@@ -13,7 +13,6 @@ type HudCopyControlsProps = {
 	onClearReply: () => void
 }
 
-/** Copy the top (agent) panel, copy the bottom (reply) panel, then clear the reply. */
 export function HudCopyControls({
 	message,
 	replyDraft,

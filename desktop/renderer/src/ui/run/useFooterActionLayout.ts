@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from "react"
 
 const ACTION_SELECTOR = ".agent-hud__cancel, .agent-hud__interrupt, .agent-hud__image, .agent-hud__dictate, .agent-hud__send"
 
-/** An action's untruncated width: labels clipped in the row below still count in full. */
 function naturalWidth(action: HTMLElement, scale: number) {
 	const clipped = Array.from(action.querySelectorAll<HTMLElement>(":scope > span"))
 		.reduce((width, label) => width + Math.max(0, label.scrollWidth - label.clientWidth), 0)
@@ -14,7 +13,6 @@ function laneWidth(actions: HTMLElement[], gap: number, scale: number) {
 		Math.max(0, actions.length - 1) * gap
 }
 
-/** Keep the message navigation centred and move all actions below it when the side lanes are too narrow. */
 export function useFooterActionLayout() {
 	const ref = useRef<HTMLDivElement>(null)
 

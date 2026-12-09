@@ -18,7 +18,6 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 	draft: EnvironmentDraft
 	mutations: EnvironmentMutations
 	hub: HubFolder
-	/** The backend refuses new runs and Check dependencies until Restart app. */
 	restartRequired: boolean
 	onRestart: () => Promise<void>
 }) {

@@ -7,17 +7,11 @@ import { StartupProgress } from "./StartupProgress"
 import "./startup.css"
 
 export interface StartupScreenProps {
-	/** "intro" plays the launch animation; "loading" shows the loading HUD at once, as during a restart. */
 	mode: StartupScreenMode
-	/** The backend is ready and the application beneath has painted. */
 	ready: boolean
-	/** The startup step, announced to assistive technology; the screen itself shows only the loader. */
 	status: string
-	/** The word the loader shows: "Updating" while the backend image is rebuilt, "Stopping" while the app closes. */
 	label: StartupLabel
-	/** 0–1 through a startup that rebuilds the backend; absent when no build runs. */
 	progress?: number
-	/** The screen has faded out; the owner removes it. */
 	onFaded: () => void
 }
 
@@ -27,7 +21,6 @@ const octagonPoints = "29.289322,0 70.710678,0 100,29.289322 100,70.710678 70.71
 const FADE_FALLBACK_MS = 1000
 const reduceMotion = "(prefers-reduced-motion: reduce)"
 
-/** Local presentation runs independently of the backend container and the application's data. */
 export function StartupScreen({ mode, ready, status, label, progress, onFaded }: StartupScreenProps): ReactNode {
 	const skipIntro = mode === "loading"
 	const [reducedMotion, setReducedMotion] = useState(() => matchMedia(reduceMotion).matches)

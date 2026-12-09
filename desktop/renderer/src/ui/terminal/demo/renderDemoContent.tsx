@@ -3,17 +3,9 @@ import type { MessageLogItem } from "../../../log/view-model"
 import { TerminalEmphasis } from "../TerminalEmphasis"
 import { TerminalTag } from "../TerminalTag"
 
-/**
- * Keys whose values get the inline-tag treatment.
- * Some keys suppress their label so the value speaks for itself.
- */
 const TAG_VALUE_KEYS = new Set(["tool", "status", "path"])
 const SUPPRESSED_TAG_LABEL_KEYS = new Set(["tool", "status"])
 
-/**
- * Short values (numbers, identifiers, brief strings) get TerminalEmphasis.
- * Long prose — errors, result lists, messages — stays plain.
- */
 const EMPH_MAX_LEN = 55
 
 const ERROR_FIRST_LINE = /^(.+?)\s+failed\s*[—–-]\s*(.+)$/
@@ -26,10 +18,6 @@ const MATH_EMPH_SEGMENTS = [
   "|ψ⟩=α|0⟩+β|1⟩",
 ]
 
-/**
- * `tool_name failed — path/location` on line 1: glow on the tool name, inverted
- * tag on the location. Remaining lines stay plain.
- */
 function renderErrorPlainText(content: string): ReactNode {
   const [first = "", ...restLines] = content.split("\n")
   const rest = restLines.join("\n")
@@ -157,9 +145,6 @@ function renderValue(key: string, value: unknown): ReactNode {
   return str
 }
 
-/**
- * Placeholder-only rich content rendering for the startup intro.
- */
 export function renderDemoContent(item: MessageLogItem): ReactNode {
   try {
     const parsed: unknown = JSON.parse(item.content)

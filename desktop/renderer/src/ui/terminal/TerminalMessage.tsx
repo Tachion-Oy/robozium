@@ -4,23 +4,13 @@ import { logRoleToRowLabel, StreamLogRole } from "../../log/view-model";
 type TerminalMessageProps = {
   role: StreamLogRole;
   children: ReactNode;
-  /** Override the label inside the badge (default comes from the role). */
   label?: string;
-  /** Enables click and keyboard expansion for a truncated history row. */
   interactive?: boolean;
-  /** Enables the visual hover treatment without making the row actionable. */
   hoverable?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
 };
 
-/**
- * One message row: a role badge in a fixed left gutter (filled inverted pill
- * for agent / tool / error; same footprint with border-only + amber text for
- * system) and wrapped content. Role -> color/glow via CSS on the row (see
- * globals.css), which also feed TerminalTag / TerminalEmphasis inside the
- * content.
- */
 export function TerminalMessage({
   role,
   children,

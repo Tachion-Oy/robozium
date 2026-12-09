@@ -33,7 +33,6 @@
   --field-fill: var(--hud-input-bg);
 }
 
-/* The dropzone's hidden file input would otherwise take a gap as a flex item. */
 .agent-hud__field-row > input[type="file"] {
   position: absolute;
 }

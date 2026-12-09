@@ -12,7 +12,6 @@ import { SelectorTrigger } from "./SelectorTrigger"
 export type SelectorOption<Value extends string> = {
 	value: Value
 	label: string
-	/** Drawn in place of the label text, such as a model's icons and prices. */
 	content?: ReactNode
 	disabled?: boolean
 }
@@ -28,9 +27,7 @@ type SelectorDropdownProps<Value extends string> = {
 	busy?: boolean
 	variant?: "model" | "view" | "run" | "log"
 	emptyContent?: ReactNode
-	/** A line below the options. */
 	note?: ReactNode
-	/** Drawn in place of the trigger label text. */
 	triggerContent?: ReactNode
 }
 
@@ -51,7 +48,6 @@ function moveOptionFocus(
 	options[nextIndex]?.focus()
 }
 
-/** Shared accessible listbox behavior for the model and HUD-screen selectors. */
 export function SelectorDropdown<Value extends string>({
 	value,
 	options,

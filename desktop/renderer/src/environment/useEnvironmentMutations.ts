@@ -10,23 +10,18 @@ import {
 
 type Operation = "save" | "import" | "remove" | "file" | "reset"
 
-/** Read synchronously by the draft's polling, so no read started before a write is applied after it. */
 export interface EnvironmentWrites {
 	pending: boolean
 	isWriting: () => boolean
-	/** Changes when a write starts. */
 	version: () => number
 }
 
 export interface EnvironmentOutcomes {
-	/** A save or key file replaced the saved settings; `next` is read after it. */
 	onReplaced: (next: EnvironmentView) => void
 	onImported: (result: EnvironmentImportResult) => void
 	onRemoved: (name: string) => void
 	onReset: () => void
-	/** A write applied, but reading the settings after it failed; they are read again from scratch. */
 	onUnread: () => void
-	/** After every write, even a failed one: it may have loaded keys or required a restart, which the backend status reports. */
 	onSettled: () => void
 }
 
@@ -34,14 +29,11 @@ export interface EnvironmentMutations extends EnvironmentWrites {
 	saving: boolean
 	save: (password: string, entries: EnvironmentEntry[], revision: string) => Promise<boolean>
 	importPackage: (files: File[]) => Promise<boolean>
-	/** Deletes an imported package's copy; its capabilities stay loaded until restart. */
 	removeImport: (name: string) => Promise<boolean>
-	/** Resolves to an error to show beside the key file, or null once it is in use. */
 	replaceFile: (file: File, password: string, revision: string) => Promise<string | null>
 	reset: () => Promise<boolean>
 }
 
-/** During first-start setup (`setupRequired`) a save loads the keys at once, as an adopted key file does. */
 export function useEnvironmentMutations(
 	client: DesktopApiClient, setupRequired: boolean, restartRequired: boolean, outcomes: EnvironmentOutcomes,
 ): EnvironmentMutations {
@@ -54,7 +46,6 @@ export function useEnvironmentMutations(
 		writing.current = false
 	}, [client])
 
-	/** Runs one write at a time; an aborted write returns `ignored` without reporting. */
 	const run = async <T,>(
 		kind: Operation,
 		ignored: T,
@@ -83,7 +74,6 @@ export function useEnvironmentMutations(
 		return false
 	}
 	const read = (client: DesktopApiClient, signal: AbortSignal) => withDeadline(signal, requestSignal => getEnvironment(client, requestSignal))
-	/** After a write the backend accepted: a failed read must not report the write as failed. */
 	const readBack = async (client: DesktopApiClient, signal: AbortSignal) => {
 		try {
 			outcomes.onReplaced(await read(client, signal))

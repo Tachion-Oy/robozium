@@ -1,11 +1,8 @@
 import type { ComponentPropsWithRef } from "react"
 
 const variants = {
-	/** A toggle heading an edge column: the message log and the theme. */
 	toggle: "agent-hud__corner-control agent-hud__edge-toggle",
-	/** An icon action in the right edge column: copy and clear. */
 	icon: "agent-hud__copy-text",
-	/** A wedge: the panel divider and message navigation arrows. */
 	arrow: "agent-hud__layout-direction",
 } as const
 

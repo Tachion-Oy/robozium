@@ -2,7 +2,6 @@ import { isActiveRunStatus, type ProjectRow } from "../../projects/project-rows"
 import { SelectorDropdown, type SelectorOption } from "./SelectorDropdown"
 
 type HudRunSelectorProps = {
-	/** The displayed run; its project is null until it is known. */
 	runId: string | null
 	project: string | null
 	rows: readonly ProjectRow[]

@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactElement } from "react"
 import { dismiss, pause, resume, useNotices } from "../../feedback/notices"
 import { ErrorToastContent } from "./ErrorToast"
 
-/** The toast stack, centred under the HUD's header, styled by stylesheet classes under the renderer CSP. */
 export function ToastViewport(): ReactElement {
 	const notices = useNotices()
 	const viewport = useRef<HTMLDivElement>(null)

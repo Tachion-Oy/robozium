@@ -5,22 +5,15 @@ import { useClientLifetime } from "../api/useClientLifetime"
 import { clearCredentials, getCredentialStatus, unlockCredentials, type CredentialStatus } from "./credentials-api"
 
 export interface CredentialsState {
-	/** Null until the first read succeeds. */
 	status: CredentialStatus | null
 	refresh: () => void
-	/** A password is requested: the unlock dialog is open. */
 	asking: boolean
-	/** Ask for the password; resolves true once the backend unlocked, false on cancel. */
 	prompt: () => Promise<boolean>
-	/** Resolves true at once unless the secrets are known to be locked; otherwise prompts. */
 	ensureUnlocked: () => Promise<boolean>
-	/** Resolves true once the backend unlocked and answers the prompt; a failure is never retried. */
 	unlock: (password: string) => Promise<boolean>
-	/** Lock the backend and answer the prompt: a cancelled password never leaves secrets loaded. */
 	cancel: () => void
 }
 
-/** `visible`: the HUD is shown, so locked secrets ask for their password once per client. */
 export function useCredentials(client: DesktopApiClient, connected: boolean, visible: boolean): CredentialsState {
 	const [status, setStatus] = useState<CredentialStatus | null>(null)
 	const [asking, setAsking] = useState(false)

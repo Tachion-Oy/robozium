@@ -16,30 +16,15 @@ import { TerminalMessage } from "./TerminalMessage"
 import { TerminalTag } from "./TerminalTag"
 import { cleanTailText, cleanText } from "./cleanText"
 
-/**
- * Total character budget for a live log message, across all of its fields. With
- * `white-space: normal` cramming the text, this keeps each message to roughly
- * three lines without a height clip (which would slice the phosphor glow). It's
- * an approximation — exact line count depends on viewport width — but every
- * message stays compact and the glow renders fully. Also bounds the reveal so a
- * huge paste doesn't type far past what's shown.
- */
 export const LIVE_MESSAGE_MAX_CHARS = 420
-/** Largest amount of a message shown after the user expands a log row. */
 export const EXPANDED_MESSAGE_MAX_CHARS = 4_000
 
-/** An unparsed message's text: script output keeps its newest lines, anything else its start. */
 function cleanUnparsed(item: MessageLogItem, maxChars: number): string {
 	return item.role === StreamLogRole.Script
 		? cleanTailText(item.content, maxChars)
 		: cleanText(item.content, maxChars)
 }
 
-/**
- * Truncate a message's `extra` entries against a shared character budget so the
- * whole row stays within ~3 lines. Stops once the budget is spent, dropping any
- * remaining entries rather than spilling.
- */
 function budgetedExtras(
 	extra: Record<string, unknown>,
 	budget: number,
@@ -164,7 +149,6 @@ export function messageRevealText(
 	}
 }
 
-/** Whether the compact log view omits any of this message's rendered fields. */
 export function isMessageTruncated(item: MessageLogItem): boolean {
 	return (
 		messageRevealText(item, LIVE_MESSAGE_MAX_CHARS) !==
@@ -178,12 +162,10 @@ function lifecycleBannerTitle(item: LifecycleLogItem): string {
 		: "NEW PROCESS"
 }
 
-/** Text used as a timing reference for banner typewriter animation. */
 export function lifecycleRevealText(item: LifecycleLogItem): string {
 	return bannerRevealText(item.agentName, item.details)
 }
 
-/** Renders a lifecycle banner with field values progressively revealed. */
 export function renderLifecycleWithReveal(
 	item: LifecycleLogItem,
 	revealChars: number,
@@ -253,26 +235,13 @@ type MessageRenderOptions = {
 	onToggle?: () => void
 }
 
-/** Per-message reveal options shared by the startup intro and the live log. */
 export type RevealOpts = {
-	/** Reveal right-to-left (the startup intro alternates direction per row). */
 	reversed?: boolean
-	/** Keep delayed cascade carets hidden until their row starts. */
 	caretVisible?: boolean
-	/** Show a blinking caret on the settled message (the live log's newest row). */
 	settledCaret?: boolean
-	/** Character budget and interaction passed to a settled message row. */
 	messageOptions?: MessageRenderOptions
 }
 
-/**
- * Settled message: the highlight decoration cross-fades in over a plain,
- * pixel-aligned copy of the same content, so tags / emphasis materialise instead
- * of popping and no glyph moves. Both layers render identical content; `mode`
- * picks the renderer and CSS (`.intro-emph__plain`) strips decoration from the
- * underlay. A settled caret rides the (full-opacity) plain layer so it sits at
- * the end of the text immediately instead of fading in with the rich layer.
- */
 function renderSettledMessage(
 	message: MessageLogItem,
 	mode: "live" | "demo",
@@ -311,11 +280,6 @@ function renderSettledMessage(
 	)
 }
 
-/**
- * In-progress message: the full reveal text is laid out up front (untyped tail
- * kept in layout but invisible, zero-width caret) so the line wrapping is fixed
- * from the first frame and only the visible character count changes — no reflow.
- */
 function renderInProgressMessage(
 	message: MessageLogItem,
 	revealText: string,
@@ -355,11 +319,6 @@ function renderInProgressMessage(
 	)
 }
 
-/**
- * The single per-item reveal mechanism shared by the startup intro
- * (`IntroStream`) and the live stream log (`TerminalStream`): caret reveal over
- * a non-reflowing full layout, then a highlight cross-fade once settled.
- */
 export function renderRevealItem(
 	item: StreamLogItem,
 	revealText: string,

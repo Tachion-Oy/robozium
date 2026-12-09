@@ -35,7 +35,6 @@ function ModelIcon({ name, paths }: { name: string; paths: string[] }) {
 	)
 }
 
-/** USD per 1M tokens with at least two decimals: 0.075 is $0.075 and 1.2 is $1.20. */
 function formatPrice(price: number) {
 	const amount = price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 	return `$${amount}`

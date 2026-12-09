@@ -5,16 +5,11 @@ import { HudButton } from "./HudButton"
 export function PasswordDialog({ open, title, children, label, confirm = false, submitLabel, pendingLabel, onSubmit, onCancel }: {
 	open: boolean
 	title: string
-	/** What the password is for, above the field. */
 	children: ReactNode
-	/** The password field's accessible name and placeholder. */
 	label: string
-	/** A new password: ask for it twice. */
 	confirm?: boolean
 	submitLabel: string
-	/** Names the wait while the password is checked. */
 	pendingLabel: string
-	/** Resolves null once the password is accepted, otherwise the error to show. */
 	onSubmit: (password: string) => Promise<string | null>
 	onCancel: () => void
 }) {

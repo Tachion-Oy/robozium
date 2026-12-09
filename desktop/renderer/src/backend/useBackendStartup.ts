@@ -6,7 +6,6 @@ type StartupState =
 	| { state: "starting" | "error" | "stopping"; message: string; action?: BackendStatus["action"]; stage?: BackendStatus["stage"]; progress?: number }
 	| { state: "ready"; client: DesktopApiClient }
 
-/** Own backend startup polling and discover the renderer's connection once ready. */
 export function useBackendStartup() {
 	const [startup, setStartup] = useState<StartupState>({ state: "starting", message: "Starting Robozium…" })
 	const [attempt, setAttempt] = useState(0)

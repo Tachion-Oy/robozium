@@ -4,7 +4,6 @@ import {
 	LIFECYCLE_DETAIL_KEYS, LifecyclePhase, LifecycleStatus, MessageRole, RunFrameKind, RunStatus, RuntimeLevel, type RunFrame, type RunView,
 } from "./run-contracts"
 
-/** The `type` of every SSE frame and snapshot trace entry the backend sends. */
 const WireFrameType = {
 	Message: "message", MessageDelta: "message_delta", ScriptOutput: "script_output", RunLifecycle: "run_lifecycle", RuntimeEvent: "runtime_event",
 } as const
@@ -18,7 +17,6 @@ const parse = <T>(schema: z.ZodType<T>, value: unknown): T => parsePayload(schem
 const sequence = z.number().int().min(0)
 const Envelope = z.object({ type: z.string() })
 
-/** RoboZ's truncation severities: how much of a message the agent's context keeps once a rule applies. */
 enum TruncationSeverity {
 	Light = 1,
 	Stub = 2,
@@ -30,7 +28,6 @@ interface TruncationRule {
 }
 const TruncationRuleSchema = z.object({ threshold: z.number().int(), severity: z.enum(TruncationSeverity) })
 
-/** Every rule removes the message from the freshest turn on, so the agent never sees it. */
 function isHiddenFromAgent(truncation: TruncationRule | TruncationRule[]): boolean {
 	let rules: TruncationRule[]
 	if (Array.isArray(truncation)) rules = truncation
@@ -69,7 +66,6 @@ const ScriptOutputEvent = z.object({
 	payload: z.object({ content: z.string(), caller: orNull(z.string()) }),
 }).transform(({ sequence, payload }) => ({ type: RunFrameKind.ScriptOutput, sequence, content: payload.content, caller: payload.caller }))
 
-/** Detail fields are display-only scalars; absent fields stay absent. */
 const detail = z.union([z.string(), z.number()]).nullable().optional()
 const LifecycleDetails = z.object(
 	Object.fromEntries(LIFECYCLE_DETAIL_KEYS.map(key => [key, detail])) as Record<typeof LIFECYCLE_DETAIL_KEYS[number], typeof detail>,
@@ -95,7 +91,6 @@ const RuntimeNoticeEvent = z.object({ sequence, payload: z.object({ agent_name: 
 		type: RunFrameKind.RuntimeNotice, sequence, agent: payload.agent_name, level: payload.level, message: payload.message,
 	}))
 
-/** The LLM events that become control frames, by kind. */
 const LlmControlEvents = new Map<unknown, z.ZodType<RunFrame>>([
 	[LlmRuntimeSignal.Started, LlmCallEvent],
 	[LlmRuntimeSignal.Succeeded, LlmCallEvent],
@@ -115,7 +110,6 @@ function parseRuntimeEvent(value: unknown): RunFrame | null {
 	return isNotice(payload) ? parse(RuntimeNoticeEvent, value) : null
 }
 
-/** Unconsumed wire frames are ignored; malformed consumed fields are errors. */
 export function parseRunEvent(value: unknown): RunFrame | null {
 	switch (parse(Envelope, value).type) {
 		case WireFrameType.Message: return parse(MessageEvent, value)
