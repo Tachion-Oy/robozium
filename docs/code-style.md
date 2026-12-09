@@ -57,8 +57,8 @@ Write no comments, in Python, TypeScript, CSS, or workflows. Names and structure
 carry the meaning. The only exception is a comment marking a patch, a
 workaround, or something to fix later, and it says what to revisit. Tool
 directives such as `# type: ignore[...]`, `# noqa: ...`, `# pragma: no cover`,
-and `// eslint-disable-next-line` carry no explanation. JSDoc blocks are
-docstrings, not comments.
+and `// eslint-disable-next-line` carry no explanation. JSDoc blocks count as
+comments.
 
 ## Docstrings and prompts
 
