@@ -95,7 +95,8 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 	const canCancel =
 		isActiveRunStatus(project.status) ||
 		project.status === ProjectStatus.Syncing
-	const canLaunch = canDelete && project.runId === null
+	const canEdit = canDelete && project.runId === null
+	const canLaunch = canEdit && !archived
 
 	return (
 		<li className="agent-hud__project-row flex flex-wrap items-center gap-2">
@@ -129,7 +130,7 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 					</HudButton>
 				)}
 				<HudButton
-					disabled={!canLaunch}
+					disabled={!canEdit}
 					onClick={() => onSelectCapabilities(project.slug, archived)}
 					variant="info">
 					Edit

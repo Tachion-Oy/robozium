@@ -490,9 +490,10 @@ test("Archive in Edit moves a project to the archive view, and Unarchive brings 
 	await expect(archive).toBeChecked()
 	await expect(row(page, "existing-project")).toContainText("ARCHIVED")
 	await expect(row(page, "stored").getByRole("button")).toHaveText(["Launch", "Edit", "Cancel", "Delete"])
-	await expect(launchButton(page, "stored")).toBeEnabled()
+	await expect(launchButton(page, "stored")).toBeDisabled()
 
 	await edit()
+	await expect(selector(page).getByRole("button", { name: "Launch", exact: true })).toBeDisabled()
 	await selector(page).getByRole("button", { name: "Unarchive", exact: true }).click()
 	await expect(row(page, "existing-project")).toContainText("DORMANT")
 	await expect(row(page, "stored")).toHaveCount(0)

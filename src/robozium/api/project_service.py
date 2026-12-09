@@ -117,13 +117,11 @@ class ProjectService:
                 project.sandbox.projects_dir,
             ):
                 directory.mkdir(parents=True, exist_ok=True)
-            run_id = self._manager.create(
+            return self._manager.create(
                 project,
                 capabilities=capabilities,
                 background_sync_active=self._active(project),
             )
-            project.archived_file.unlink(missing_ok=True)
-            return run_id
 
     def list(self) -> list[ProjectListItem]:
         with self._lock:
