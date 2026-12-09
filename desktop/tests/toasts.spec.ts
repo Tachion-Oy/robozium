@@ -41,9 +41,12 @@ for (const theme of ["dark", "light"]) {
 		await waitForPanelLayout(page)
 		const bounds = (await notice.boundingBox())!
 		const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+		// The toast starts 1rem under the header, so it never covers the selectors.
+		const header = (await page.locator(".agent-hud__header").boundingBox())!
+		const headerBottom = header.y + header.height
 		expect(bounds.x).toBeGreaterThanOrEqual(0)
-		expect(bounds.y).toBeGreaterThanOrEqual(0)
-		expect(bounds.y).toBeLessThanOrEqual(20)
+		expect(bounds.y).toBeGreaterThanOrEqual(headerBottom)
+		expect(bounds.y - headerBottom).toBeLessThanOrEqual(20)
 		expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(1)
 		expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
 		expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height)

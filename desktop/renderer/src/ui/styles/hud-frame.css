@@ -135,6 +135,8 @@
    selectors together on the right, then the project folder button. Each shares the
    row; a shortened label stays available through its accessible name and tooltip. */
 .agent-hud__header {
+  /* The toasts start under it (error-toast.css). */
+  anchor-name: --hud-header;
   position: relative;
   z-index: 22;
   display: flex;
