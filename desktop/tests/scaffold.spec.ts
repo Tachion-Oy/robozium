@@ -50,7 +50,7 @@ async function expectSettledHeaderRow(page: Page) {
 /**
  * The header is one row inside the window: the run selector (on Current Runs) or the
  * guide's badge where the row starts, then the model and view selectors together on the
- * right, and the project folder button where the row ends. Long labels ellipsize. The
+ * right, and the folder button where the row ends on every screen. Long labels ellipsize. The
  * badge and the square folder button match the selectors' height.
  */
 async function headerRow(page: Page) {
@@ -65,7 +65,7 @@ async function headerRow(page: Page) {
 		const middle = (rect: DOMRect) => rect.y + rect.height / 2
 		const row = header.getBoundingClientRect()
 		return {
-			ordered: selectors.length === 2 && !badge === !folder && controls.every((rect, index) => index === 0 || rect.x >= controls[index - 1].right)
+			ordered: selectors.length === 2 && folder !== null && controls.every((rect, index) => index === 0 || rect.x >= controls[index - 1].right)
 				&& Math.abs(controls.at(-1)!.right - row.right) < 1 && (!badge || Math.abs(controls[0].x - row.x) < 1),
 			// The badge and the folder button are as tall as the selectors; the button is square.
 			centred: controls.every(rect => Math.abs(middle(rect) - middle(controls[0])) < 1
@@ -174,7 +174,8 @@ for (const theme of ["dark", "light"]) {
 		await expect(up).toBeDisabled()
 		await expect(down).toBeDisabled()
 		await view.click()
-		await expect(page.getByRole("option", { name: "Current Runs", exact: true })).toHaveCount(0)
+		await expect(page.getByRole("option", { name: "Current Runs", exact: true })).toBeDisabled()
+		await expect(page.getByRole("option", { name: "Launch", exact: true })).toBeDisabled()
 		await page.keyboard.press("Escape")
 		await page.getByRole("button", { name: "Launch", exact: true }).press("Enter")
 		await expect(reply).toBeFocused()
@@ -305,7 +306,7 @@ test("switches themes with the keyboard and mouse while retaining focus", async 
 	const root = page.locator("html")
 	const toggle = page.getByRole("button", { name: "Toggle color theme" })
 	expect(await page.locator(".agent-hud__header button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
-		.toEqual(["Mock model", "Runs Overview"])
+		.toEqual(["Mock model", "Runs Overview", "Open hub folder"])
 	// The left edge's column: the zoom buttons, the toggle at its centre showing only
 	// its glyph, then the divider buttons.
 	expect(await page.locator(".agent-hud__corner-controls button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))

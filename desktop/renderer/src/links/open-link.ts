@@ -20,6 +20,11 @@ export function openProjectFolder(project: string): void {
 	void report(() => window.robozium.openProjectFolder(project), "project folder")
 }
 
+/** Open the hub folder in the file manager. */
+export function openHubFolder(): void {
+	void report(() => window.robozium.openHubFolder(), "hub folder")
+}
+
 /** Show the onboarding guide's markdown file in the file manager. */
 export function showOnboardingFile(): void {
 	void report(() => window.robozium.showOnboardingFile(), "onboarding file")

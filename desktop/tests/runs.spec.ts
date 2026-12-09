@@ -706,7 +706,7 @@ test("agent Markdown renders sanitized and its links open outside the window", a
 	expect(await page.title()).not.toBe("injected")
 })
 
-test("the folder button at the end of the header opens the run's project folder", async ({ desktop: { app, page }, backend }) => {
+test("the folder button at the end of the header opens the run's project folder, and the hub elsewhere", async ({ desktop: { app, page }, backend }) => {
 	prepareRun(backend)
 	await start(page, backend)
 	const folder = page.getByRole("button", { name: "Open project folder", exact: true })
@@ -722,4 +722,12 @@ test("the folder button at the end of the header opens the run's project folder"
 	})
 	await folder.click()
 	await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedProjects"))).toEqual(["existing-project"])
+	await app.evaluate(({ ipcMain }) => {
+		Reflect.set(globalThis, "hubOpened", 0)
+		ipcMain.removeHandler("desktop:open-hub-folder")
+		ipcMain.handle("desktop:open-hub-folder", () => { Reflect.set(globalThis, "hubOpened", Number(Reflect.get(globalThis, "hubOpened")) + 1) })
+	})
+	await view(page, "Runs Overview")
+	await page.getByRole("button", { name: "Open hub folder", exact: true }).click()
+	await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "hubOpened"))).toBe(1)
 })
