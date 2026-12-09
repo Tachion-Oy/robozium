@@ -3,7 +3,6 @@ import { createHash } from "node:crypto"
 import path from "node:path"
 import process from "node:process"
 
-// Adapted from experiment 076b2c9. Never traverse private runtime directories.
 export function stageBackend(root = path.resolve(import.meta.dirname, "../..")) {
 	const inputs: [source: string, destination: string][] = []
 	function inspect(relative: string) {
@@ -28,11 +27,9 @@ export function stageBackend(root = path.resolve(import.meta.dirname, "../..")) 
 	inspect("desktop")
 	inspect("src")
 	for (const name of ["Dockerfile", ".dockerignore"]) file(`desktop/${name}`, name)
-	// The backend configuration is the repository's own.
 	for (const name of ["hub.config.py", "pyproject.toml", "uv.lock", "README.md", "LICENSE", "CHANGELOG.md"]) file(name)
 	pythonSources("src/robozium")
 
-	// Check output parents before replacing only our generated build directory.
 	const stage = path.join(root, "desktop/.stage")
 	fs.mkdirSync(stage, { recursive: true })
 	inspect("desktop/.stage")

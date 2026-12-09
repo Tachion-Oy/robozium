@@ -1,4 +1,3 @@
-// Shared policy for automatic recovery of reads. Writes never use it.
 import { ApiError } from "./client"
 import { RequestTimeoutError } from "./request"
 

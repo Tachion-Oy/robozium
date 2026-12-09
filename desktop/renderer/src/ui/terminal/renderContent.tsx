@@ -66,7 +66,6 @@ function renderMessageContent(
 	if (!item.parsed) {
 		const text = cleanUnparsed(item, maxChars)
 		if (!item.caller) return text
-		// The tool's name titles its output, which starts on the line below.
 		return (
 			<>
 				<TerminalTag>{item.caller}</TerminalTag>

@@ -1,5 +1,3 @@
-// Watch one run through concurrent SSE and serialized snapshot polling.
-// Own request cleanup, reconnection and final-state confirmation; dispatch data without shaping HUD output.
 import { ApiError, type DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
 import { isRetryableReadError } from "../api/retry"
@@ -24,9 +22,6 @@ type RunSnapshotLoader = () => Promise<RunView | null>
 
 export function errorMessage(error: unknown) { return error instanceof Error ? error.message : "Run output unavailable." }
 
-// SSE supplies live output; snapshots recover history, status and prompts independently.
-// Transient failures reconnect quietly; only a failure that
-// trying again cannot fix is reported, and it ends the watch.
 export function watchRun(
 	client: DesktopApiClient,
 	runId: string,
@@ -66,11 +61,9 @@ export function watchRun(
 				})
 			} catch (error) {
 				if (controller.signal.aborted) return
-				// A finished run refuses its stream with 409; the snapshot below settles it.
 				if (!isRetryableReadError(error) && !(error instanceof ApiError && error.status === 409)) return fail(error)
 			}
 			try {
-				// A fresh read after any in-flight one recovers the gap, and a terminal view ends the watch.
 				await loadSnapshot()
 			} catch (error) {
 				if (!isRetryableReadError(error)) return fail(error)
@@ -79,7 +72,6 @@ export function watchRun(
 		}
 	}
 
-	// Both tasks run concurrently; the stream promise is intentionally not awaited here.
 	void followStream()
 	polling.start(loadSnapshot, fail)
 	return dispose
@@ -98,9 +90,7 @@ function createRunSnapshotLoader(
 		while (pending) {
 			try {
 				await pending
-			} catch {
-				// The earlier caller handles its own failure; this caller still reads afresh.
-			}
+			} catch {}
 		}
 		if (signal.aborted) return null
 		pending = withDeadline(signal, requestSignal => getRunSnapshot(client, runId, requestSignal))
@@ -108,7 +98,6 @@ function createRunSnapshotLoader(
 			const view = await pending
 			if (signal.aborted) return null
 			if (view.project !== project) throw new ApiError("malformed", "The backend returned a different run project.")
-			// Deliver before releasing the next reader, so a terminal view can dispose the connection.
 			onSnapshot(view)
 			return view
 		} finally {

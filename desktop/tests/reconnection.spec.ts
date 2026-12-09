@@ -24,10 +24,6 @@ test("a refused stream reconnects quietly, and a received frame resets the delay
 		openStream(response)
 		streams.push(response)
 	})
-	// A paused clock moves only when the test advances it. Each delay starts once the
-	// client has handled the refusal and read a snapshot, in real time, so the test
-	// steps the clock with short real pauses instead of measuring exact delays; the
-	// schedule itself is checked above.
 	await page.clock.install()
 	await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
 	await start(page, backend)
@@ -48,7 +44,6 @@ test("a refused stream reconnects quietly, and a received frame resets the delay
 	await expect(output(page)).toHaveText("Back")
 	streams[0].end()
 	const count = attempts(backend)
-	// After the frame the next attempt follows the first delay, well before the 4-second cap.
 	expect(await advanceUntil(() => attempts(backend) > count, 3500)).toBeGreaterThanOrEqual(500)
 	await expect(page.getByRole("alert")).toHaveCount(0)
 	await expect(retryOutput(page)).toHaveCount(0)
@@ -68,7 +63,6 @@ test("a lost connection mid-run recovers output without duplicates and keeps the
 	down = true
 	backend.handlers.set("GET /run/run-one/stream", response => response.destroy())
 	run.streams[0].destroy()
-	// Polls and reconnection attempts fail while the backend is away.
 	for (let elapsed = 0; elapsed < 12_000; elapsed += 1000) await page.clock.fastForward(1000)
 	await expect(page.getByRole("alert")).toHaveCount(0)
 	current = snapshot({ message_trace: [message(1, "First"), message(2, "Second")] })

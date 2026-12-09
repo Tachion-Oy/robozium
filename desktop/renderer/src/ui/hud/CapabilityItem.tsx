@@ -7,7 +7,6 @@ type CapabilityItemProps = {
 	selection?: { state: CapabilityState; disabled: boolean; onToggle: () => void }
 }
 
-// aria-checked takes "false", "mixed" or "true"; on demand is the standard third state.
 function ariaChecked(state: CapabilityState): "false" | "mixed" | "true" {
 	if (state === CapabilityState.Off) return "false"
 	if (state === CapabilityState.OnDemand) return "mixed"

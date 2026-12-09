@@ -7,6 +7,7 @@ export default ts.config(
 	ts.configs.recommended,
 	{
 		rules: {
+			"no-empty": ["error", { allowEmptyCatch: true }],
 			"no-restricted-properties": [
 				"error",
 				{ property: "then", message: "Use async/await instead of Promise.then()." },

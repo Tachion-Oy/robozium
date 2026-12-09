@@ -31,7 +31,6 @@ test("a failed load says so, and Check Now loads the records with their availabi
 	backend.handlers.set("GET /admin/dependencies", response => json(response, { detail: "Monitor unavailable" }, 503))
 	await backend.open()
 	await view(page, "Dependencies")
-	// The failure is a toast with Check now; nothing appears inside the panel.
 	await expect(toast(page, "Could not load dependencies")).toContainText("Unable to load dependency records.")
 	await expect(panel(page).getByRole("alert")).toHaveCount(0)
 	backend.handlers.set("POST /admin/dependencies/check", response => json(response, [dependency("executable:git"), failure]))
@@ -114,7 +113,6 @@ for (const theme of ["dark", "light"]) {
 			expect(geometry).toEqual({ metadataContained: true, cellOverflow: expect.any(Number) })
 			expect(geometry.cellOverflow).toBeLessThanOrEqual(1)
 			expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true)
-			// The diagnostic's Copy button stays at body size, below the Check Now headline.
 			expect(await panel(page).getByRole("button", { name: "Copy diagnostic" }).evaluate(button =>
 				parseFloat(getComputedStyle(button).fontSize) <= parseFloat(getComputedStyle(document.documentElement).fontSize))).toBe(true)
 			const screenshot = testInfo.outputPath(`dependencies-${theme}-${width}-${zoom}.png`)

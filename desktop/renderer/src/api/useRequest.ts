@@ -1,5 +1,3 @@
-// Shared React request state: one operation, cancellation and stale-result rejection.
-// Feature hooks own the accepted data and retry decisions; request.ts supplies deadlines.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { withDeadline } from "./request"
 

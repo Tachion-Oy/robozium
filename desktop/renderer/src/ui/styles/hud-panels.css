@@ -1,5 +1,3 @@
-/* HUD panels: base and light-theme presentation. */
-
 .agent-hud__image-preview {
   position: relative;
   display: inline-flex;
@@ -132,8 +130,6 @@ button.agent-hud__image-preview {
   outline-offset: 2px;
 }
 
-/* Dark: a picture has a square frame, a dim blue line in a quiet halo, a little
-   clear of the text round it. */
 :root[data-theme="dark"] :is(.agent-hud__image-preview, .agent-hud__reply-image) {
   border: 2px solid var(--image-edge);
   border-radius: 0;
@@ -145,10 +141,6 @@ button.agent-hud__image-preview {
   margin: 0.6rem 0;
 }
 
-/* Dark: the enlarged picture is a panel. An outline frames the picture, so that
-   it keeps the size the dialog worked out for it. Its two controls are dressed
-   as small buttons (hud-button.css): the link in the HUD's blue, Close in the
-   amber of a dialog's Cancel; focus lights their edge. */
 :root[data-theme="dark"] .agent-hud__image-dialog {
   padding: 1.4rem 1.7rem 1.7rem;
 }
@@ -181,9 +173,6 @@ button.agent-hud__image-preview {
   --accent: var(--term-amber);
 }
 
-/* Light: a picture is a sticker, in a violet outline over a flat offset shadow:
-   one the agent shows in its message, and the tiles of pasted files in the reply
-   panel. */
 :root[data-theme="light"] :is(.agent-hud__image-preview, .agent-hud__reply-image) {
   overflow: hidden;
   border: 1.5px solid var(--hud-edge-ink);
@@ -192,8 +181,6 @@ button.agent-hud__image-preview {
   box-shadow: 0.2rem 0.2rem 0 color-mix(in oklab, var(--hud-accent) 30%, transparent);
 }
 
-/* The message's picture is a little clear of the text round it, with room for its
-   shadow. */
 :root[data-theme="light"] .agent-hud__image-preview {
   margin: 0.6rem 0.3rem 0.7rem 1px;
 }
@@ -202,8 +189,6 @@ button.agent-hud__image-preview {
   outline: 2px solid var(--hud-control-ink);
 }
 
-/* Light: the enlarged picture is a piece of the case over the HUD dimmed with the
-   ink, the picture on a card set into it, its name and two controls above. */
 :root[data-theme="light"] .agent-hud__image-dialog {
   padding: 0.85rem 1rem 1rem;
   border-color: var(--hud-screen-edge);
@@ -223,7 +208,6 @@ button.agent-hud__image-preview {
   background: var(--hud-dialog-dim);
 }
 
-/* An outline, so the picture keeps the size the dialog worked out for it. */
 :root[data-theme="light"] .agent-hud__image-stage {
   overflow: hidden;
   outline: 1px solid var(--hud-screen-edge);
@@ -249,8 +233,6 @@ button.agent-hud__image-preview {
   text-underline-offset: 0.2em;
 }
 
-/* Close is a key (hud-button.css), in the amber of a dialog's Cancel; the margin
-   is the room its lip stands in. */
 :root[data-theme="light"] .agent-hud__image-toolbar > button {
   margin-bottom: 0.2rem;
   padding: 0.5rem 0.9rem;
@@ -259,8 +241,6 @@ button.agent-hud__image-preview {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-
-/* Base */
 
 .agent-hud__run-view > .agent-hud__replySection {
   margin-top: 0;
@@ -335,8 +315,6 @@ button.agent-hud__image-preview {
 
 
 
-/* A number needs more room than a bullet: at the bullets' indent it hangs outside
-   the panel's scroller and is cut off. */
 .agent-hud__markdown-ol {
   list-style: decimal;
   padding-left: 2.5rem;
@@ -438,7 +416,6 @@ button.agent-hud__image-preview {
 
 .agent-hud__markdown-table th,
 .agent-hud__markdown-table td {
-  /* Keep columns readable when their combined minimums require scrolling. */
   min-width: 10ch;
   border: 1px solid color-mix(in oklab, var(--term-blue) 30%, transparent);
   padding: 0.25rem 0.45rem;
@@ -470,11 +447,6 @@ button.agent-hud__image-preview {
   color: color-mix(in oklab, var(--term-blue) 78%, white 22%);
 }
 
-/* The dark HUD's headings. Its face has one weight, so headings, bold text and
-   table headers thicken its regular glyphs with a stroke in the text's own
-   colour. A message's headings are told apart by size and colour, the fourth
-   level and below sharing one look; a view's title is set as a first-level one
-   and a dialog's as a second-level one. */
 :root[data-theme="dark"] :is(.agent-hud__markdown-h1, .agent-hud__markdown-h2, .agent-hud__markdown-h3, .agent-hud__markdown-h4),
 :root[data-theme="dark"] :is(.agent-hud__settings-view, .agent-hud__capability-selector) h2,
 :root[data-theme="dark"] .agent-hud__password-dialog h3,
@@ -492,7 +464,6 @@ button.agent-hud__image-preview {
   font-size: 1.5em;
 }
 
-/* A title keeps its margins where it opens or closes a message too. */
 :root[data-theme="dark"] .agent-hud__markdown-h1 {
   margin: 0.2rem 0 0.75rem;
   padding-bottom: 0.4rem;
@@ -505,7 +476,6 @@ button.agent-hud__image-preview {
   font-size: 1.25em;
 }
 
-/* A dialog's title is written as it is, not in small capitals. */
 :root[data-theme="dark"] .agent-hud__password-dialog h3,
 :root[data-theme="dark"] .agent-hud__image-toolbar > span {
   color: color-mix(in oklab, var(--term-blue) 30%, white);
@@ -531,7 +501,6 @@ button.agent-hud__image-preview {
   -webkit-text-stroke: 0.05em currentColor;
 }
 
-/* Code keeps the panel's face instead of the browser's monospace. */
 :where(:root[data-theme="dark"]) .agent-hud__markdown code {
   font-family: inherit;
 }
@@ -546,10 +515,6 @@ button.agent-hud__image-preview {
   min-height: 0;
   overflow: visible;
   gap: var(--hud-section-gap);
-  /* Eases the reply section in when the HUD first appears for a run. The
-     streaming and interactive states share this same element (no remount), so
-     flipping between them just swaps the inner content in place — smooth, with
-     no replayed entrance. */
   animation: hud-view-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: center;
 }
@@ -585,12 +550,6 @@ button.agent-hud__image-preview {
 
 
 
-/* The two stacked panels (agent message / reply textarea). The layout controls
-   move their shared boundary via [data-layout]; in a "large" mode the small
-   panel is pinned to four lines and scrolls its overflow. */
-
-
-
 .agent-hud__panels {
   --hud-compact-panel-height: calc(
     4lh + var(--hud-reply-pad-block-start) +
@@ -606,12 +565,6 @@ button.agent-hud__image-preview {
 
 
 
-/* Flexbox (not grid) so layout changes can ANIMATE: flex-grow/flex-basis are
-   interpolatable, whereas a grid track going 1fr -> fixed length is not. Both
-   panels grow by default; a "large" mode pins the small one to four lines. */
-
-
-
 .agent-hud__panels > .agent-hud__replyBox {
   flex: 1 1 0;
   transition:
@@ -621,8 +574,6 @@ button.agent-hud__image-preview {
 
 
 
-/* The small panel keeps four lines, but at most 45% of the panels, so both the
-   message and the reply keep usable room in the smallest window. */
 .agent-hud__panels[data-layout="top"] > .agent-hud__replyBox--user,
 .agent-hud__panels[data-layout="bottom"] > .agent-hud__replyBox--agent {
   flex: 0 0 min(var(--hud-compact-panel-height), 45%);
@@ -630,15 +581,8 @@ button.agent-hud__image-preview {
 
 
 
-/* A panel: an octagon plate that frames a view's content. Its edge is an octagon
-   in the edge colour drawn by ::after; its fill is drawn by ::before, inset by
-   the edge's width, so the element itself is not clipped and a shadow can bloom
-   round it. The reply boxes are panels in both themes (light restyles them
-   below); every other panel is an octagon in dark only. */
 .agent-hud__replyBox,
 :where(:root[data-theme="dark"]) .agent-hud__panel {
-  /* Shape-locked: 1.5rem is the original 24px cut at 100% density and scales
-     with the compact root size instead of becoming proportionally oversized. */
   --panel-cut: 1.5rem;
   --panel-ring: 2px;
   --panel-edge: color-mix(in oklab, var(--term-blue) 90%, transparent);
@@ -664,12 +608,9 @@ button.agent-hud__image-preview {
     0 calc(100% - var(--panel-inner-cut)),
     0 var(--panel-inner-cut)
   );
-  /* Resting fill is the input bg; the streaming state retints this per panel
-     via --panel-fill-bg (see the streaming block below). */
   background: var(--panel-fill-bg, var(--hud-input-bg));
 }
 
-/* The edge is one shape, so its bevels join the straight sides without seams. */
 .agent-hud__replyBox::after,
 :where(:root[data-theme="dark"]) .agent-hud__panel::after {
   content: "";
@@ -690,18 +631,11 @@ button.agent-hud__image-preview {
   background: var(--panel-edge);
 }
 
-/* The dark panel's dress. Its halo is a shadow, not a filter: a filter on a panel
-   is worked out again for the whole panel whenever anything inside it changes.
-   A shadow follows a rounded box, so the panel is rounded as far as its cut
-   corners reach: 1.7 times the cut puts the curve on the middle of each cut and
-   nowhere outside the octagon. */
 :where(:root[data-theme="dark"]) .agent-hud__panel {
-  /* The colour the edge brightens to at each corner, so the cuts read as brackets. */
   --panel-corner: var(--term-blue);
   --panel-halo:
     0 0 6px color-mix(in oklab, var(--term-blue) 55%, transparent),
     0 0 24px color-mix(in oklab, var(--term-blue) 28%, transparent);
-  /* Scan lines and a bloom over the fill, behind the text. */
   --panel-sheen:
     var(--scanlines),
     radial-gradient(ellipse 75% 70% at 50% 45%, color-mix(in oklab, var(--term-blue) 10%, transparent), transparent 80%);
@@ -709,9 +643,6 @@ button.agent-hud__image-preview {
   box-shadow: var(--panel-halo);
 }
 
-/* The edge and the fill are gradients over the whole panel. Each gets a layer of
-   its own, drawn once, so a hovered row or a typed letter redraws only itself
-   and not the gradients under it. */
 :where(:root[data-theme="dark"]) .agent-hud__panel::before,
 :where(:root[data-theme="dark"]) .agent-hud__panel::after {
   will-change: transform;
@@ -730,8 +661,6 @@ button.agent-hud__image-preview {
     var(--panel-edge);
 }
 
-/* Dark: a dialog is a panel over the dimmed HUD, in a stronger halo. Its edge is
-   opaque, and nothing in it scrolls: a scroller would cut the edge's corners. */
 :root[data-theme="dark"] :is(.agent-hud__password-dialog, .agent-hud__image-dialog) {
   --panel-edge: color-mix(in oklab, var(--term-blue) 90%, var(--term-bg));
   --panel-halo:
@@ -751,17 +680,12 @@ button.agent-hud__image-preview {
     var(--hud-reply-pad-block-end);
   font-family: var(--font-agent-input);
   line-height: var(--term-line-height);
-  /* The panels' monospace fonts are set a little tighter than their own spacing;
-     the agent's message and the reply inherit this. */
   letter-spacing: -0.02em;
   display: flex;
   min-height: 0;
   overflow: hidden;
 }
 
-/* In dark the text is a little larger, and set tighter in its letters and its
-   lines. The halo and the label reach past the box: `clip` with a margin lets
-   them out, where `hidden` would cut them off. */
 :where(:root[data-theme="dark"]) .agent-hud__replyBox {
   --term-line-height: 1.28;
   font-size: 1.1em;
@@ -770,11 +694,6 @@ button.agent-hud__image-preview {
   overflow-clip-margin: 1.2rem;
 }
 
-/* A panel's name, on a tab astride its top edge beside the cut corner, where the
-   corner takes room anyway: a dark plate in a bright edge with the word lit, as
-   the small buttons are. It takes the panel's corner colour, so the reply
-   panel's tab lights with the panel while the user is in it. Light dresses the
-   tab as a plate (below). */
 .agent-hud__panel-label {
   --ring-cut: 0.3rem;
   --ring-width: 1.5px;
@@ -785,8 +704,6 @@ button.agent-hud__image-preview {
   translate: 0 -50%;
   padding: 0.4rem 0.7rem 0.4rem 0.85rem;
   pointer-events: none;
-  /* The plate hides the panel's edge behind the tab. Its halo is its shadow, on a
-     box rounded to the edge's cut corners. */
   border-radius: calc(var(--ring-cut) * 1.7);
   background: var(--term-bg);
   box-shadow:
@@ -800,11 +717,9 @@ button.agent-hud__image-preview {
   white-space: nowrap;
   text-shadow: 0 0 0.5em color-mix(in oklab, var(--panel-corner) 75%, transparent);
   -webkit-text-stroke: 0.03em currentColor;
-  /* The word is centred on its capitals. */
   text-box: trim-both cap alphabetic;
 }
 
-/* The tab's edge, the cut-corner outline of the small buttons (hud-button.css). */
 .agent-hud__panel-label::after {
   inset: 0;
   background: var(--panel-corner);
@@ -827,9 +742,6 @@ button.agent-hud__image-preview {
     color-mix(in oklab, var(--term-blue) 12%, transparent);
 }
 
-/* A scroller cuts off what reaches past its edge. In dark the message's scroller
-   is let out to the left by the room it takes back as padding, so a picture's
-   halo is not cut at the picture's edge. */
 :where(:root[data-theme="dark"]) .agent-hud__replyBox--agent .agent-hud__replyBox-scroll {
   margin-left: -0.75rem;
   padding-left: 0.75rem;
@@ -863,17 +775,6 @@ button.agent-hud__image-preview {
   background: color-mix(in oklab, var(--term-blue) 80%, transparent);
   background-clip: content-box;
 }
-
-
-
-/* ---------------------------------------------------------------------------
- * Hidden-until-hover scrollbar shared by the reply textarea and runs table
- * list: transparent at rest, with a thin blue thumb on hover. The scrollbar's
- * reserved width stays
- * constant (only its color changes) so hovering never resizes the content box
- * and reflows text -- Chrome visibly reflows/rewraps text when a scrollbar's
- * width toggles.
- * ------------------------------------------------------------------------- */
 
 
 
@@ -927,7 +828,6 @@ button.agent-hud__image-preview {
   text-align: left;
 }
 
-/* Monochrome line art masked in the panel's text colour, like DisplayArt. */
 .agent-hud__message-illustration {
   float: right;
   width: min(40%, 14rem);
@@ -939,7 +839,6 @@ button.agent-hud__image-preview {
   mask: var(--illustration-source) center / contain no-repeat;
 }
 
-/* Desktop: each illustration is a class, since the CSP forbids inline styles. */
 .agent-hud__message-illustration--keys {
   --illustration-source: url("/onboarding/keys.svg");
 }
@@ -950,28 +849,15 @@ button.agent-hud__image-preview {
 
 
 
-/* Live streaming "responding" view streams straight into the agent panel — no
-   nested plate. The text inherits the panel's colours and is scrolled by the
-   shared panel scroll area, so the streaming and interactive states are
-   visually identical apart from the content itself. */
-
-
-
 .agent-hud__stream-text {
   margin: 0;
   font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-  /* Resting values; the streaming block dims these via the *-active vars. */
   opacity: var(--hud-stream-text-opacity-active, 1);
   color: var(--hud-stream-text-color-active, inherit);
 }
-
-
-
-/* Soften the streaming-text -> final-message swap: each fades in quickly as it
-   mounts, so the content settles in instead of hard-cutting. */
 
 
 
@@ -1000,7 +886,6 @@ button.agent-hud__image-preview {
     transition: none;
   }
 
-  /* Desktop: the divider moves without animation too. */
   .agent-hud__panels > .agent-hud__replyBox {
     transition: none;
   }
@@ -1029,7 +914,6 @@ button.agent-hud__image-preview {
   scrollbar-gutter: stable;
 }
 
-/* The column uses the compact panel's usable height in every layout. */
 .agent-hud__replyBox--user {
   --reply-thumbnail-size: min(5rem, calc(
     var(--hud-compact-panel-height) - var(--hud-reply-pad-block-start) -
@@ -1170,8 +1054,6 @@ button.agent-hud__image-preview {
   stroke-linecap: round;
 }
 
-/* Dark: the tile's remove button is a square in the frame's colour, in its
-   corner, and the list is padded so a tile's halo is not cut at its edge. */
 :root[data-theme="dark"] .agent-hud__remove-image {
   border: 1.5px solid var(--image-edge);
   border-radius: 0;
@@ -1184,9 +1066,6 @@ button.agent-hud__image-preview {
   color: white;
 }
 
-/* Light: the tiles start below the panel's label and stand clear of one another,
-   in room for their shadows, which the list's scroller would cut. Two pixels of
-   the screens' edge part them from the text: a hairline is lost among the stripes. */
 :root[data-theme="light"] .agent-hud__reply-images {
   gap: 0.7rem;
   margin-top: 0.9rem;
@@ -1194,8 +1073,6 @@ button.agent-hud__image-preview {
   border-left: 2px solid var(--hud-screen-edge);
 }
 
-/* A light tile's remove button is a small round plate in its corner, red under
-   the pointer. */
 :root[data-theme="light"] .agent-hud__remove-image {
   top: 0.15rem;
   right: 0.15rem;
@@ -1251,11 +1128,6 @@ button.agent-hud__image-preview {
 
 
 
-/* webkit/firefox hover scrollbar is shared with .agent-hud__replyBox-scroll
-   (see the consolidated block above). */
-
-
-
 .agent-hud__textarea:focus-visible {
   outline: none;
 }
@@ -1273,10 +1145,6 @@ button.agent-hud__image-preview {
 
 
 
-/* Soft swap for project badge text that changes in place. */
-
-
-
 @keyframes hud-text-swap {
   from {
     opacity: 0;
@@ -1290,8 +1158,6 @@ button.agent-hud__image-preview {
 
 
 
-/* The reply panel while the user is in it: a whiter edge, a lighter fill and a
-   little more halo. */
 :where(:root[data-theme="dark"]) .agent-hud__replyBox--user:focus-within {
   --panel-edge: color-mix(in oklab, var(--term-blue) 68%, white);
   --panel-corner: color-mix(in oklab, var(--term-blue) 68%, white);
@@ -1303,20 +1169,10 @@ button.agent-hud__image-preview {
 
 
 
-/* Streaming presentation dims only the live agent output. The composer remains
-   at full strength because drafting and dictation are always available. */
-
-
-
 .agent-hud__replySection[data-streaming] {
   --hud-stream-text-opacity-active: var(--hud-stream-text-opacity);
   --hud-stream-text-color-active: var(--hud-stream-text-color);
 }
-
-
-
-/* While the agent is working, keep the top panel in the translucent state that
-   previously appeared only during streaming. Awaiting-input remains opaque. */
 
 
 
@@ -1332,18 +1188,9 @@ button.agent-hud__image-preview {
 
 
 
-/* Live stream updates continuously; suppress the per-mount fade so it doesn't
-   flicker. Scoped to stream-text only -- markdown keeps its fade. */
-
-
-
 .agent-hud__replySection[data-streaming] .agent-hud__stream-text {
   animation: none;
 }
-
-
-
-/* A completed message awaiting the user returns to the solid reading plate. */
 
 
 
@@ -1355,17 +1202,9 @@ button.agent-hud__image-preview {
 
 
 
-/* Runs table header: a thin blue rule under the column labels, echoing the
-   markdown table's border colour, so labels read as a header rather than
-   crowding straight into the first row of values. */
-
-
-
 .agent-hud__table-header {
   border-bottom: 3px double color-mix(in oklab, var(--term-blue) 50%,  transparent);
 }
-
-/* Light theme */
 
 :root[data-theme="light"] .agent-hud__replySection {
   position: relative;
@@ -1389,8 +1228,6 @@ button.agent-hud__image-preview {
     var(--hud-box-bg) 8%
   );
 }
-/* What an agent message holds takes tints of the accent: a band behind a table's
-   heading row and behind code, rules between cells, the quote's bar, links. */
 :root[data-theme="light"] .agent-hud__markdown-table :is(th, td) {
   border-color: var(--hud-rule);
 }
@@ -1407,7 +1244,6 @@ button.agent-hud__image-preview {
 :root[data-theme="light"] .agent-hud__markdown-link {
   color: var(--hud-link);
 }
-/* The scroll bars are the accent's too, not the tools' blue. */
 :root[data-theme="light"] :is(.agent-hud__replyBox-scroll, .agent-hud__markdown-table-scroll) {
   scrollbar-color: color-mix(in oklab, var(--hud-accent) 62%, var(--hud-input-bg)) var(--hud-band);
 }
@@ -1428,8 +1264,6 @@ button.agent-hud__image-preview {
   color: var(--hud-input-text);
   text-shadow: none;
 }
-/* A light panel's name is on a plate, which sits a little more inside the panel
-   than out of it. The panel's clip is let out for the part outside. */
 :root[data-theme="light"] .agent-hud__replyBox {
   overflow: clip;
   overflow-clip-margin: 1.2rem;
@@ -1453,12 +1287,9 @@ button.agent-hud__image-preview {
 :root[data-theme="light"] .agent-hud__panel-label::after {
   content: none;
 }
-/* The reply panel's plate wears the panel's ring while the user is in it. */
 :root[data-theme="light"] .agent-hud__replyBox--user:focus-within > .agent-hud__panel-label {
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--hud-accent) 34%, transparent);
 }
-/* A light panel is a screen: ::before is its paper and ::after its edge, sunk
-   into the case. */
 :root[data-theme="light"] .agent-hud__replyBox::after {
   z-index: -1;
   border: 1px solid var(--panel-edge);
@@ -1468,8 +1299,6 @@ button.agent-hud__image-preview {
   clip-path: none;
   box-shadow: var(--hud-screen-shadow);
 }
-/* The reply panel's edge takes the accent, in a ring of it, while the user is in
-   the panel. The agent's panel never lights: nothing is typed there. */
 :root[data-theme="light"] .agent-hud__replyBox--user:focus-within {
   --panel-edge: var(--hud-accent);
 }
@@ -1485,8 +1314,6 @@ button.agent-hud__image-preview {
 :root[data-theme="light"] .agent-hud__status-view [class*="text-shadow"] {
   text-shadow: none;
 }
-/* The diagnostic's Copy button reads as a row action, not a headline call to
-   action: keep it at body size in both themes. */
 .agent-hud__status-view td .agent-hud__panel-action {
   font-size: 1rem;
 }
@@ -1496,16 +1323,12 @@ button.agent-hud__image-preview {
 :root[data-theme="light"] .agent-hud__table-scroll {
   padding: 0.2rem 0.35rem 0.55rem;
 }
-/* A table's column names are on a plate as wide as its rows. Their text starts
-   where the rows' text starts: a row has a 1px edge, and its text 0.3rem more
-   inset, than the header (project-overview.css). */
 :root[data-theme="light"] .agent-hud__table-header {
   margin-bottom: 0.62rem;
   padding: 0.5rem calc(0.92rem + 1px);
   border: 0;
   border-radius: var(--hud-card-radius);
   background: var(--hud-plate-bg);
-  /* Keeps the plate's edge solid where it lands between pixels. */
   box-shadow: inset 0 0 0 1px var(--hud-plate-bg);
 }
 :root[data-theme="light"] .agent-hud__table-header > span:first-child {
@@ -1519,9 +1342,6 @@ button.agent-hud__image-preview {
   --panel-edge: var(--hud-screen-edge);
   --panel-fill-bg: var(--hud-input-bg);
 }
-/* The paper wears the stream's stripes, faintly, under the text. They are counted
-   from the window's edge, as the stream's are, so every screen has the stream's
-   pattern wherever it starts. */
 :root[data-theme="light"] .agent-hud__replyBox::before {
   --stripe-strength: var(--hud-stripe-strength);
   -webkit-backdrop-filter: none;
@@ -1534,9 +1354,6 @@ button.agent-hud__image-preview {
   border-radius: var(--hud-screen-radius);
 }
 
-/* A short pane, rather than a short window, tightens the spacing. Dark keeps room
-   for its edge ticks above the header and below the footer. These follow the
-   themes' own spacing, which they replace. */
 @container hud-pane (height < 360px) {
   :root[data-theme] .agent-hud__box {
     --hud-reply-pad-block-start: 0.4rem;
@@ -1552,14 +1369,11 @@ button.agent-hud__image-preview {
   }
 }
 
-/* Grouped sections, as Environment's and the capability selector's: sections stand
-   apart; the rows inside a section sit together. */
 .agent-hud__sections {
   display: flex;
   flex-direction: column;
   gap: 3rem;
   min-width: 0;
-  /* Also a fieldset, which keeps its own padding and border otherwise. */
   margin: 0;
   padding: 0;
   border: 0;
@@ -1572,17 +1386,12 @@ button.agent-hud__image-preview {
   min-width: 0;
 }
 
-/* The section's name in the run-name badge, at its own width. */
 .agent-hud__section-heading {
   display: flex;
   align-self: flex-start;
   min-height: 2.2rem;
 }
 
-/* Dark: each section is a panel (hud-panels.css) named by its badge on the top
-   edge, clear of the cut corner. A quieter one than a view's: a smaller cut, a
-   dimmer edge without lit corners, no halo, and the plain dark as its fill, so
-   the fields inside stand out. */
 :root[data-theme="dark"] .agent-hud__sections {
   gap: 2.4rem;
 }
@@ -1607,9 +1416,6 @@ button.agent-hud__image-preview {
   translate: 0 -50%;
 }
 
-/* Light: each section is a screen named by its plate on the top edge. Its paper
-   wears the screens' stripes, and the fields the user works in are plain white
-   on it. */
 :root[data-theme="light"] .agent-hud__sections {
   gap: 2.2rem;
 }
@@ -1636,7 +1442,6 @@ button.agent-hud__image-preview {
   translate: 0 -50%;
 }
 
-/* A row of one input and its buttons, the same in every section. */
 .agent-hud__field-row {
   display: flex;
   flex-wrap: wrap;

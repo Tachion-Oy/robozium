@@ -19,7 +19,6 @@ test("the launch animation plays, then fades into the HUD already drawn beneath 
 		})
 		try {
 			const page = await app.firstWindow()
-			// The window shows only once the intro is rendered, with no font still loading.
 			expect(await app.evaluate(({ BrowserWindow }) => new Promise(resolve => {
 				const window = BrowserWindow.getAllWindows()[0]
 				const shown = () => resolve(window.webContents.executeJavaScript(
@@ -28,10 +27,8 @@ test("the launch animation plays, then fades into the HUD already drawn beneath 
 				else window.once("show", shown)
 			}))).toEqual({ intro: true, loading: 0 })
 			await expect(page.locator(`${screen}[data-stage='intro']`)).toBeVisible()
-			// The test backend is ready at once, but the introduction finishes first.
 			await expect(page.locator(launchButton)).toHaveCount(1)
 			await expect(page.locator(`${screen} .startup__hud`)).toHaveCount(0)
-			// The fade starts only over a drawn application, so no blank frame shows between them.
 			await page.locator(`${screen}[data-stage='handoff']`).waitFor({ timeout: 15_000 })
 			await expect(page.locator(launchButton)).toBeVisible()
 			await startupDone(page)
@@ -55,13 +52,11 @@ test("a failed start shows its reason and Retry in a toast, leaving the loader i
 			status = { state: "ready", message: "Backend ready" }
 		})
 	})
-	// Reduced motion shows the loading screen at once.
 	await page.emulateMedia({ reducedMotion: "reduce" })
 	await page.reload()
 	const failure = toast(page, "Robozium could not start")
 	await expect(failure).toContainText('Podman is unavailable. Run "podman info" in a terminal to see why, then retry.')
 	await expect(page.locator(launchButton)).toHaveCount(0)
-	// The loader stays centred: the failure takes no space on the screen.
 	expect(await page.locator(`${screen} .startup__loading`).evaluate(loader => {
 		const rect = loader.getBoundingClientRect()
 		return Math.abs(rect.y + rect.height / 2 - innerHeight / 2) < 1
@@ -143,7 +138,6 @@ test("closing covers the HUD with Stopping while the backend stops, without an o
 	await expect(label).toHaveAttribute("data-label", "stopping")
 	await expect(label).toHaveText("Stopping runs and the backend…")
 	await expect(page.getByRole("progressbar")).toHaveCount(0)
-	// The stopping backend fails its readiness check; that outage is the expected one.
 	fakeBackend.handlers.set("GET /ready", response => json(response, { detail: "Stopping" }, 503))
 	const checks = fakeBackend.requests.filter(request => request.path === "/ready").length
 	await expect.poll(() => fakeBackend.requests.filter(request => request.path === "/ready").length, { timeout: 10_000 }).toBeGreaterThan(checks)

@@ -232,7 +232,6 @@ def test_snapshots_do_not_expose_mutable_event_state(config):
     try:
         assert entered.wait(2)
         snapshot = manager.get_run(run_id)
-        # Even while running, the entire observation is data, with no live handles.
         assert json.loads(json.dumps(snapshot))["project"] == "demo"
         assert snapshot["worker_alive"]
         assert snapshot["model_id"] == _TEST_ENDPOINT.dependency_id
@@ -488,7 +487,6 @@ def test_thread_start_failure_finishes_once_without_holding_control_lock(
         return original_start(thread)
 
     def completed():
-        # A subscriber can read from another thread before returning.
         reader = threading.Thread(target=lambda: observed.append(control.status))
         reader.start()
         reader.join(1)

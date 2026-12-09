@@ -59,7 +59,6 @@ async function guarded(t: TestContext, afterArming = "") {
 	`], { stdio: ["ignore", "pipe", "inherit"] })
 	t.after(() => app.kill("SIGKILL"))
 	await new Promise(resolve => app.stdout.once("data", resolve))
-	// The guard is the shell whose script names this test's marker; none is left once it was called off.
 	const guard = Number(spawnSync("pgrep", ["-f", `trap.*${marker}`], { encoding: "utf8" }).stdout.trim().split("\n")[0] || 0)
 	return { app, marker, guard }
 }

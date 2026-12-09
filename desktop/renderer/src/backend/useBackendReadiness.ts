@@ -26,7 +26,6 @@ export function useBackendReadiness(client: DesktopApiClient | null) {
 				}
 				if (active) {
 					setStatus({ state: "ready", message: "Connected" })
-					// Schedule only after success, so requests never overlap and failure stops polling.
 					pollTimer = setTimeout(checkReady, 5000)
 				}
 			} catch {

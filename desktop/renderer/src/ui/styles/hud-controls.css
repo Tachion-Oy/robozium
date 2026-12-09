@@ -1,14 +1,9 @@
-/* Shared HUD controls: base and light-theme presentation. */
-
-/* The password dialog: centred over the dimmed HUD, opaque in both themes. */
 .agent-hud__password-dialog {
-  /* The base reset zeroes margins; the top layer centres a dialog only with auto margins. */
   margin: auto;
   width: min(34rem, calc(100vw - 4rem));
   padding: 1.5rem;
   border: 1px solid var(--term-blue);
   background: linear-gradient(var(--hud-box-bg), var(--hud-box-bg)), var(--term-bg);
-  /* The dialog sits outside the HUD; take the settings views' text, as in Environment. */
   color: var(--hud-input-text);
   font-family: var(--font-agent-input);
   font-size: 1.15rem;
@@ -19,7 +14,6 @@
   background: rgb(0 0 0 / 0.6);
 }
 
-/* Opening fades the dialog and its backdrop in; closing is immediate. */
 @media (prefers-reduced-motion: no-preference) {
   .agent-hud__password-dialog[open],
   .agent-hud__password-dialog[open]::backdrop {
@@ -43,8 +37,6 @@
   font-size: inherit;
 }
 
-/* Light: the dialog is a piece of the case, floating over the HUD dimmed with
-   the ink. */
 :root[data-theme="light"] .agent-hud__password-dialog {
   border-color: var(--hud-screen-edge);
   border-radius: var(--hud-card-radius);
@@ -56,8 +48,6 @@
   background: var(--hud-dialog-dim);
 }
 
-/* Dark: the dialog is a panel (hud-panels.css). The body's face draws a typed
-   password as specks; the system face draws round dots. */
 :root[data-theme="dark"] .agent-hud__password-dialog {
   padding: 1.8rem 1.9rem 1.6rem;
 }
@@ -67,11 +57,6 @@
   letter-spacing: 0.15em;
 }
 
-/* Base */
-
-/* Prompt-history controls share the layout control's triangular SVG language.
-   The group occupies the geometric centre of the bottom action row. */
-
 .agent-hud__message-nav {
   display: inline-flex;
   align-items: center;
@@ -80,7 +65,6 @@
   pointer-events: none;
 }
 
-/* One row: jump, step, indicator, step, jump. */
 .agent-hud__message-nav-side {
   display: inline-flex;
   align-items: center;
@@ -89,7 +73,6 @@
 }
 
 .agent-hud__layout-direction.agent-hud__message-direction {
-  /* Hit targets as tall as the centre status indicator. */
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
@@ -116,9 +99,6 @@
   transform: none;
 }
 
-/* Brand initial in the action row. It is a passive status indicator, not a
-   control. The startup loader and busy overlays show the same mark. */
-
 .agent-hud__logo {
   position: absolute;
   top: 50%;
@@ -142,11 +122,6 @@
     box-shadow 180ms ease;
 }
 
-/* The mark spans 81% of the indicator, leaving about the gap between its two
-   halves at the edges; its glow follows the activity state. Chained drop shadows
-   compound, so each state keeps only its nearer glows. The glow filters sit on the
-   mark and the mask on its ::before: a mask on the filtered element itself would
-   clip the glow. Any single-colour SVG fits the box. */
 .agent-hud__logo > .robozium-mark {
   display: block;
   width: calc(var(--hud-logo-size) * 0.81);
@@ -159,16 +134,11 @@
 .agent-hud__logo--actions {
   --hud-logo-size: 36px;
   --hud-logo-font-size: 31px;
-  /* Relative only to hold the pulse layer, without the seam offsets, so it is
-     laid out as if static. */
   position: relative;
   inset: auto;
   flex: 0 0 auto;
   transform: none;
 }
-
-/* Awaiting input is the brighter, steady state: Send is available regardless
-   of which historical message is currently displayed. */
 
 .agent-hud__logo[data-agent-state="awaiting-input"] {
   color: color-mix(in oklab, white clamp(0%, 84% * var(--tune-sheen, 1), 100%), var(--term-blue));
@@ -184,10 +154,6 @@
     drop-shadow(0 0 14px color-mix(in oklab, var(--term-blue) clamp(0%, 100% * var(--tune-glow, 1), 100%), transparent));
 }
 
-/* While the agent works, both indicators pulse distinctly in the stream's
-   amber, with one small glow so the mark's edges stay sharp. This static rule
-   is the pulse's bright end and the reduced-motion fallback. */
-
 .agent-hud__logo[data-agent-state="working"] {
   color: var(--term-amber);
   box-shadow: 0 0 6px color-mix(in oklab, var(--term-amber) 50%, transparent);
@@ -196,11 +162,6 @@
 .agent-hud__logo[data-agent-state="working"] > .robozium-mark {
   filter: drop-shadow(0 0 2px color-mix(in oklab, var(--term-amber) 70%, transparent));
 }
-
-/* The pulse fades between two finished layers: the indicator shows the dim end,
-   and the pulse layer above it the bright end. Only opacity animates, so the GPU
-   blends both layers without repainting their masks, filters or shadows; on
-   Intel GPUs, repainting those every frame caused GPU hangs during long runs. */
 
 .agent-hud__logo-pulse {
   display: none;
@@ -229,7 +190,6 @@
     to { opacity: 0; }
   }
 
-  /* The dim end: a muted mark without glow. */
   .agent-hud__logo[data-agent-state="working"] {
     color: color-mix(in oklab, var(--term-amber) 60%, var(--hud-logo-bg));
     box-shadow: none;
@@ -252,8 +212,6 @@
   }
 }
 
-/* In dark the pulse swings further: a dimmer low end, and a high end with a wider
-   glow around the indicator and the mark. Both ends stay finished layers. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-theme="dark"] .agent-hud__logo[data-agent-state="working"] {
     color: color-mix(in oklab, var(--term-amber) 36%, var(--hud-logo-bg));
@@ -283,21 +241,12 @@
   mask: url("/branding/robozium-mark.svg") center / contain no-repeat;
 }
 
-/* The brand mark, centred on top: the same seam-logo indicator at the same size,
-   only flowed in the stack instead of absolutely positioned on a seam. Rest and
-   pulse styling are inherited from .agent-hud__logo. */
-
 .agent-hud__logo--inline {
   position: relative;
   inset: auto;
   transform: none;
 }
 
-/* The footer's first row reserves the geometric centre for the four arrows and the
-   indicator. When every action fits its side lane, the actions stand there, placed
-   by useFooterActionLayout; otherwise they all share one row below, shortening
-   their labels instead of wrapping. The buttons stay mounted either way, so a
-   resize keeps focus, clipboard feedback and a recording. */
 .agent-hud__actions {
   position: relative;
   display: flex;
@@ -342,14 +291,10 @@
   flex: 0 1 auto;
 }
 
-/* Record keeps its fixed width and the image plus has no label to shorten; the
-   other labels shrink. */
 .agent-hud__actions button[data-hud-action-placement="overflow"]:not(.agent-hud__dictate, .agent-hud__image) {
   min-width: 0;
 }
 
-/* The image plus stays square in every placement, and in the row below it starts
-   the right-hand group, as it does beside the arrows. */
 .agent-hud__actions .agent-hud__image[data-hud-action-placement] {
   width: calc(1em + 2 * var(--hud-control-pad-y));
 }
@@ -359,25 +304,20 @@
   margin-inline-start: auto;
 }
 
-/* Light footer buttons are at least 2.8rem tall. */
 :root[data-theme="light"] .agent-hud__actions .agent-hud__image[data-hud-action-placement] {
   width: max(2.8rem, calc(1em + 2 * var(--hud-control-pad-y)));
 }
 
-/* Labels shorten with an ellipsis; Record's level meter keeps its own layout. */
 .agent-hud__actions button > span:not(.agent-hud__dictate-meter) {
   display: block;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* The clip box reaches below descenders (g, p, q) without changing the height. */
   padding-block: 0.15em;
   margin-block: -0.15em;
 }
 
-/* A pending action keeps its label and pulses until its outcome arrives. On the
-   light background an opacity pulse alone is barely visible: it adds a blue ring. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes action-busy {
     from { opacity: 0.55; }
@@ -402,9 +342,6 @@
   }
 }
 
-/* Dark footer labels are spaced capitals, centred on the capitals as the small
-   buttons' are (hud-button.css): the label's line is trimmed to their height and
-   the padding gives the trimmed space back. */
 :root[data-theme="dark"] .agent-hud__actions button {
   font-size: 0.92em;
   letter-spacing: 0.1em;
@@ -420,12 +357,6 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Octagon button chrome: two solid, nested polygons form a continuous accent
-   shell and inset surface. Unlike separate 1px gradient strips, these shapes do
-   not lose individual edges when browser zoom places the control on fractional
-   device pixels. Variants inherit their surface from --btn-accent and adjust
-   --btn-fill-strength, with interaction states free to brighten the edge. */
-
 .agent-hud__corner-control,
 .agent-hud__copy-text,
 .agent-hud__dictate,
@@ -435,7 +366,6 @@
 .agent-hud__layout-controls .agent-hud__layout-direction,
 .agent-hud__send,
 .agent-hud__selector-trigger {
-  /* Shape-locked equivalent of the original 9px cut at a 16px root. */
   --btn-cut: 0.5625rem;
   --btn-ring: 2px;
   --btn-accent: var(--term-blue);
@@ -453,12 +383,8 @@
   background: transparent;
 }
 
-/* Dark: a narrower edge at the accent's full strength, in a quiet halo of the
-   button's colour that hover brightens. The halo is the button's own shadow, on
-   a box rounded to its cut corners (hud-button.css says why it is no filter). */
 :where(:root[data-theme="dark"]) :is(.agent-hud__corner-control, .agent-hud__copy-text, .agent-hud__dictate, .agent-hud__image, .agent-hud__cancel, .agent-hud__interrupt, .agent-hud__layout-controls .agent-hud__layout-direction, .agent-hud__send, .agent-hud__selector-trigger) {
   --btn-ring: 1.5px;
-  /* A narrow edge needs the accent's full strength to hold its colour. */
   --tune-edge: 2.7;
   --halo-lift: 1;
   border-radius: calc(var(--btn-cut) * 1.7);
@@ -471,7 +397,6 @@
   --halo-lift: 1.6;
 }
 
-/* Their labels glow in the button's colour. */
 :where(:root[data-theme="dark"]) :is(.agent-hud__dictate, .agent-hud__image, .agent-hud__cancel, .agent-hud__interrupt, .agent-hud__send, .agent-hud__selector-trigger):not(:disabled) {
   text-shadow:
     0 0 3px color-mix(in oklab, var(--btn-accent) 70%, transparent),
@@ -549,8 +474,6 @@
   cursor: pointer;
 }
 
-/* Compact icon action beside the Current Runs selector. */
-
 .agent-hud__copy-text {
   --btn-cut: 0.4375rem;
   --btn-accent: var(--term-blue);
@@ -600,9 +523,6 @@
   transform: rotate(180deg);
 }
 
-/* Record (dictate): greenish to match the HUD message palette, the same way
-   Cancel borrows red and Interrupt borrows amber. */
-
 .agent-hud__dictate {
   --btn-accent: var(--term-green);
   color: color-mix(in oklab, var(--term-green) clamp(0%, 65% * var(--tune-text, 1), 100%), white);
@@ -616,10 +536,6 @@
   gap: 0;
 }
 
-/* The image picker: a square button with a plus in Record's green, as tall as a
-   capital letter of Record (0.65em in Source Code Pro). Its margins keep the
-   row's text height, so the button matches its neighbours; its width equals
-   that height. */
 .agent-hud__image {
   --btn-accent: var(--term-green);
   color: color-mix(in oklab, var(--term-green) clamp(0%, 65% * var(--tune-text, 1), 100%), white);
@@ -636,7 +552,6 @@
   overflow: visible;
   fill: none;
   stroke: currentColor;
-  /* The square caps reach the box's edges, so the plus spans the full 0.65em. */
   stroke-width: 2.4;
   stroke-linecap: square;
 }
@@ -710,10 +625,6 @@
   cursor: default;
 }
 
-/* Run controls (Cancel / Interrupt) share the base button chrome above but are
-   colour-coded to their intent: red for cancel, amber for interrupt. The row
-   layout (inline-flex/gap) lives on the element in HudControls.tsx. */
-
 .agent-hud__cancel {
   --btn-accent: var(--term-red);
   color: color-mix(in oklab, var(--term-red) clamp(0%, 65% * var(--tune-text, 1), 100%), white);
@@ -744,14 +655,11 @@
   cursor: default;
 }
 
-/* The two lanes only group the actions in the markup; the footer row places them. */
 .agent-hud__run-actions,
 .agent-hud__actions-submit {
   display: contents;
 }
 
-/* The column is centred on the left edge: the zoom buttons, the theme toggle, then
-   the divider buttons. */
 .agent-hud__corner-controls {
   position: absolute;
   top: 50%;
@@ -765,8 +673,6 @@
   gap: var(--hud-corner-control-gap);
 }
 
-/* Only the divider buttons follow the HUD's disabled state; the theme toggle and
-   the zoom buttons stay usable. */
 .agent-hud__layout-controls[data-disabled] .agent-hud__corner-control {
   --btn-edge: color-mix(in oklab, var(--term-blue) clamp(0%, 30% * var(--tune-edge, 1), 100%), transparent);
   --btn-fill-strength: 5%;
@@ -841,7 +747,6 @@
   transform: rotate(180deg);
 }
 
-/* The zoom glyphs are square, unlike the wedges. */
 .agent-hud__layout-wedge.agent-hud__zoom-glyph {
   width: 0.78rem;
   height: 0.78rem;
@@ -880,9 +785,6 @@
   outline-offset: 2px;
 }
 
-/* Send: the primary action, so it shares the record button's green but carries
-   a stronger fill to stand out from the other controls. */
-
 .agent-hud__send,
 .agent-hud__selector-trigger {
   --btn-accent: var(--term-green);
@@ -916,8 +818,6 @@
   cursor: default;
 }
 
-/* Light theme */
-
 :root[data-theme="light"] .agent-hud__logo[data-agent-state="working"],
 :root[data-theme="light"] .agent-hud__logo[data-agent-state="awaiting-input"] {
   color: var(--term-green);
@@ -928,7 +828,6 @@
   filter: none;
   animation: none;
 }
-/* The four arrows stand clear of the indicator, which is the larger thing. */
 :root[data-theme="light"] .agent-hud__message-nav {
   gap: 0.85rem;
   padding: 0;
@@ -940,8 +839,6 @@
 :root[data-theme="light"] .agent-hud__actions {
   min-height: 3.15rem;
 }
-/* Record has one width for "Record" and for "Stop" beside its level meter, so it
-   does not grow when recording starts. */
 :root[data-theme="light"] .agent-hud__actions .agent-hud__dictate {
   justify-content: center;
   inline-size: 7.2rem;
@@ -973,8 +870,6 @@
     0 0 1.35rem color-mix(in oklab, var(--term-green) clamp(0%, 22% * var(--tune-glow, 1), 100%), transparent);
   animation: none;
 }
-/* The copy and clear buttons keep their glyph; a key (hud-button.css) replaces
-   the octagon. */
 :root[data-theme="light"] .agent-hud__copy-text::before,
 :root[data-theme="light"] .agent-hud__copy-text::after {
   content: none;
@@ -1000,8 +895,6 @@
   height: 1rem;
   gap: 0.12rem;
   padding: 0.2rem 0.22rem;
-  /* A small window in the pressed green cap: a pale green well, with bars of a
-     deeper green that turn dark as the sound rises. */
   border: 1px solid color-mix(in oklab, var(--term-green) 45%, var(--hud-control-ink));
   border-radius: 0.22rem;
   background: color-mix(in oklab, var(--term-green) 30%, #fffdf6);
@@ -1024,8 +917,6 @@
   color: var(--hud-control-ink);
   fill: currentColor;
 }
-/* The four arrows are small keys, the size of the edge buttons, with wedges to
-   suit. */
 :root[data-theme="light"] .agent-hud__layout-direction.agent-hud__message-direction {
   flex-basis: var(--hud-corner-control-size);
   width: var(--hud-corner-control-size);
@@ -1065,10 +956,6 @@
     0 0.18rem 0.55rem
       color-mix(in oklab, var(--term-green) clamp(0%, 18% * var(--tune-glow, 1), 100%), transparent);
 }
-/* The light pulse fades from the inverted green indicator to the light one;
-   working and waiting share the theme's green. The light end is the indicator
-   itself, with its outer ring and shadow on ::after so they fade out under the
-   inverted layer. */
 :root[data-theme="light"] .agent-hud__logo-pulse > .robozium-mark {
   filter: none;
 }
@@ -1106,8 +993,6 @@
     animation: hud-agent-working-fade-out 1.15s ease-in-out infinite alternate;
   }
 }
-/* A light button is a key (hud-button.css), so the octagon's two layers are not
-   drawn. */
 :root[data-theme="light"] :is(
   .agent-hud__corner-control, .agent-hud__dictate, .agent-hud__image,
   .agent-hud__cancel, .agent-hud__interrupt, .agent-hud__layout-controls .agent-hud__layout-direction,
@@ -1128,11 +1013,9 @@
   font-size: 0.88rem;
   letter-spacing: 0.025em;
 }
-/* Light footer buttons are at least 2.8rem tall. */
 :root[data-theme="light"] :is(.agent-hud__dictate, .agent-hud__image, .agent-hud__cancel, .agent-hud__interrupt, .agent-hud__send) {
   min-height: 2.8rem;
 }
-/* The footer's legends are spaced capitals, as the row buttons' are. */
 :root[data-theme="light"] .agent-hud__actions :is(.agent-hud__send, .agent-hud__dictate, .agent-hud__image, .agent-hud__cancel, .agent-hud__interrupt) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1142,8 +1025,6 @@
   height: 1.2rem;
 }
 
-/* A wait the user cannot interrupt (HudBusy): the content behind goes faint and
-   inert, and the mark works in the middle until the outcome arrives. */
 .agent-hud__busy-host {
   position: relative;
 }
@@ -1162,10 +1043,8 @@
 }
 
 
-/* An import lays one translucent layer over the whole window and takes its clicks. */
 .agent-hud__busy--window {
   position: fixed;
-  /* Under the startup and Stopping screen (10000) and the toasts (10001). */
   z-index: 9999;
   pointer-events: auto;
   background: color-mix(in oklab, var(--hud-box-bg) 60%, transparent);
@@ -1175,8 +1054,6 @@
   opacity: 1;
 }
 
-/* The mark centres on the HUD pane, so an open message log does not move it
-   off the HUD; without the pane it centres on the window. */
 .agent-hud__busy--window > .agent-hud__logo {
   position: fixed;
   position-anchor: --hud-pane;
@@ -1185,7 +1062,6 @@
   translate: -50% -50%;
 }
 
-/* A short mark in the gap between an edge column's groups of related buttons. */
 .agent-hud__edge-divider {
   --edge-divider-ink: color-mix(in oklab, var(--term-blue) 62%, transparent);
   display: grid;

@@ -24,7 +24,6 @@ for (const outcome of ["success", "failure"] as const) {
 		})
 		if (outcome === "success") await expect(pending).resolves.toBe("result")
 		else await expect(pending).rejects.toBe(failure)
-		// Work the operation left running ends with it; the deadline never fires.
 		expect(received.aborted).toBe(true)
 		mock.timers.tick(10_000)
 		expect((received.reason as DOMException).message).toBe("The request settled.")

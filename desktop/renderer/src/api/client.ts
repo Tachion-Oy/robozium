@@ -1,5 +1,3 @@
-// Shared HTTP policy and SSE framing. Callers supply endpoint paths and validate domain payloads.
-// Transport owns response readers; feature/session owners supply cancellation signals.
 export class ApiError extends Error {
 	/** `detail` is the server's own explanation, when it gave one. */
 	constructor(readonly kind: "http" | "malformed" | "connection", message: string, readonly status?: number, readonly detail?: string) {
@@ -28,7 +26,6 @@ async function httpError(response: Response, signal?: AbortSignal | null): Promi
 	try {
 		detail = safeErrorDetail(await response.json())
 	} catch {
-		// An unreadable error body still has a useful HTTP status; cancellation wins.
 		signal?.throwIfAborted()
 	}
 	signal?.throwIfAborted()
@@ -124,7 +121,6 @@ export class SseFramer {
 			const lineEnd = this.pendingText.search(/[\r\n]/)
 			if (lineEnd < 0) return events
 			const line = this.pendingText.slice(0, lineEnd)
-			// CR ends the line now; consume an optional LF even if it arrives next time.
 			this.skipLf = this.pendingText[lineEnd] === "\r"
 			this.pendingText = this.pendingText.slice(lineEnd + 1)
 			if (line === "") {
@@ -153,7 +149,6 @@ function parseEventData(data: string): unknown {
 	}
 }
 
-// Retain streaming UTF-8 and reader ownership; support SSE line endings/multiline data without run schemas.
 export async function* parseEventStream(body: ReadableStream<Uint8Array>, signal?: AbortSignal): AsyncGenerator<unknown> {
 	const reader = body.getReader()
 	const decoder = new TextDecoder("utf-8", { fatal: true })
@@ -161,9 +156,7 @@ export async function* parseEventStream(body: ReadableStream<Uint8Array>, signal
 	const cancel = async () => {
 		try {
 			await reader.cancel()
-		} catch {
-			// Preserve the original stream error.
-		}
+		} catch {}
 	}
 	const abort = () => { void cancel() }
 	signal?.addEventListener("abort", abort, { once: true })
@@ -177,7 +170,7 @@ export async function* parseEventStream(body: ReadableStream<Uint8Array>, signal
 				yield parseEventData(data)
 				signal?.throwIfAborted()
 			}
-			if (done) return // SSE discards unterminated events at EOF.
+			if (done) return
 		}
 	} catch (error) {
 		signal?.throwIfAborted()

@@ -155,8 +155,6 @@ class Hub:
     def definition(self) -> DeployableAgent:
         """Keep one definition for dependency and capability inspection."""
         project = self.project(self.settings.name)
-        # Inspection builds every capability without a run; downloads would land
-        # under the project's attachments folder, as each run's own folder does.
         return self.configure_deployment(
             project.sandbox,
             project.slug,

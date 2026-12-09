@@ -1,8 +1,3 @@
-// App owns the capability reads and passes their state in; a failed read
-// is a toast with Retry, so the list never shifts. The project and the two kinds
-// of capability are grouped sections, as Environment's. An existing project's
-// name field is read-only until Rename: Enter then saves the rename at once,
-// Escape or leaving the field restores the name.
 import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { DisplayArt } from "../branding/DisplayArt"
 import type { CapabilitiesState } from "../../capabilities/useCapabilities"
@@ -69,7 +64,6 @@ export function CapabilitySelector({
 		onSubmit(resolveCapabilitySelection(catalog, currentSelection))
 	}
 
-	// A tool is off or on. A skill steps from off to its declared loading, to the other loading, then off.
 	const handleCapabilityToggle = ({ name, loading }: CapabilityView) => {
 		const nextSelection = { ...currentSelection }
 		const choice = chosen(currentSelection, name)
@@ -151,12 +145,10 @@ export function CapabilitySelector({
 											if (event.key === "Escape" && renaming) {
 												event.preventDefault()
 												event.stopPropagation()
-												// The title takes the focus, so the next Escape still reaches the form.
 												title.current?.focus()
 											}
 											if (event.key !== "Enter") return
 											event.preventDefault()
-											// Read-only while the request is out, so a second Enter sends nothing.
 											if (!renaming || input.readOnly || !input.value.trim()) return
 											input.readOnly = true
 											const renamed = await onRename(project, input.value.trim())

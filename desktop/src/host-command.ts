@@ -24,9 +24,7 @@ export function findExecutable(name: string): string | undefined {
 		try {
 			accessSync(executable, constants.X_OK)
 			return executable
-		} catch {
-			// Try the next location.
-		}
+		} catch {}
 	}
 }
 
@@ -36,11 +34,8 @@ export function findExecutable(name: string): string | undefined {
 export function signalProcessGroup(pid: number | undefined, signal: NodeJS.Signals): void {
 	if (!pid) return
 	try {
-		// A negative PID signals the whole group.
 		process.kill(-pid, signal)
-	} catch {
-		// The process already exited.
-	}
+	} catch {}
 }
 
 const shellQuote = (word: string): string => `'${word.replaceAll("'", "'\\''")}'`
@@ -55,10 +50,8 @@ const shellQuote = (word: string): string => `'${word.replaceAll("'", "'\\''")}'
 export function runAfterExit(commands: string[][], env: NodeJS.ProcessEnv): () => void {
 	const script = ["trap '' HUP INT TERM", "cat >/dev/null", ...commands.map(command => command.map(shellQuote).join(" "))].join("\n")
 	const guard = spawn("/bin/sh", ["-c", script], { cwd: "/", env, detached: true, stdio: ["pipe", "ignore", "ignore"] })
-	// A guard that cannot start leaves shutdown to the app itself, as before.
 	guard.on("error", () => {})
 	guard.stdin.on("error", () => {})
-	// Neither the guard nor its pipe keeps this process alive.
 	guard.unref()
 	;(guard.stdin as Socket).unref()
 	return () => signalProcessGroup(guard.pid, "SIGKILL")

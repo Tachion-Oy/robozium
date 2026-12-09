@@ -1,5 +1,3 @@
-// Project the displayed run's retained events into message log rows. No log state:
-// the log pane computes this only while it is mounted.
 import { LifecyclePhase, MessageRole, RunFrameKind, RuntimeLevel, UserMessageKind, type RunRecord } from "../run/run-contracts"
 import { isAssistantContent, parseContentObject, type ParsedMessageContent } from "./normalize"
 import { StreamLogItemKind, StreamLogRole, type LifecycleLogItem, type MessageLogItem, type StreamLogItem } from "./view-model"
@@ -43,7 +41,6 @@ function parseContent(event: MessageEvent): ParsedMessageContent | undefined {
 			return { kind: "assistant", action: parsed.action, rationale: parsed.rationale, extra: stripKnownKeys(parsed, ASSISTANT_KNOWN_KEYS) }
 		}
 		case MessageRole.User: {
-			// A tool result names its tool in the message, not in its content.
 			const caller = event.caller ?? event.kind
 			if (caller === null) return undefined
 			return { kind: "user", caller, extra: parseContentObject(event.content) ?? {} }

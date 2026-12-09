@@ -38,12 +38,10 @@ class ProjectService:
         sandbox = self._hub.settings.sandbox
         root = sandbox.resolved_root
         allowed = {sandbox.readonly, sandbox.shared, sandbox.projects}
-        # Tools and skills create their folder there the first time they save.
         tool_data = self._hub.tool_data_dir(sandbox)
         if tool_data.parent == root:
             allowed.add(tool_data.name)
         if root.exists():
-            # Hidden folders such as .git belong to tools that manage the hub, not to a misplaced root.
             unexpected = sorted(
                 child.name
                 for child in root.iterdir()
@@ -110,7 +108,6 @@ class ProjectService:
     ) -> str:
         """Check the project and ask the manager to register or reuse a run."""
         with self._lock:
-            # Checked under the lock environment writers hold, so no run starts after a change.
             if self._credentials.restart_required:
                 raise RestartRequiredError()
             project = self._existing(name)

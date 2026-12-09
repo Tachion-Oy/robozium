@@ -1,5 +1,3 @@
-// useModels owns the selection, requests and acknowledgements, and ModelLabel draws a
-// model's tier and image support as icons beside its prices.
 import type { ModelsState } from "../../models/useModels"
 import { ModelLabel } from "./ModelLabel"
 import { SelectorDropdown } from "./SelectorDropdown"
@@ -42,12 +40,9 @@ export function ModelSelector({ models, disabled = false }: {
 			listboxLabel="Base model"
 			disabled={disabled}
 			onOpen={() => {
-				// Load the catalogue on first open, after a failed request or when it is
-				// empty, so opening the selector stands in for a manual refresh.
 				if (!selection?.models.length || models.error) models.refresh()
 			}}
 			onSelect={(modelId) => {
-				// The owner acknowledges the change; a failure keeps the confirmed model.
 				models.choose(modelId)
 				return true
 			}}

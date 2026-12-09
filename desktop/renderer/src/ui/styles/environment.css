@@ -25,12 +25,10 @@
   text-shadow: none;
 }
 
-/* Variables is a list the user edits, so its screen has the fields' plain paper. */
 :root[data-theme="light"] .agent-hud__environment-variables {
   background: var(--hud-field-bg);
 }
 
-/* The variable editor groups two fields, so it keeps the panel's dark and they stand out. */
 :root[data-theme="dark"] .agent-hud__environment-editor {
   --field-fill: var(--hud-input-bg);
 }
@@ -40,13 +38,11 @@
   position: absolute;
 }
 
-/* A file or folder held over the row lights its input up in the HUD's blue. */
 :root[data-theme="dark"] .agent-hud__field-row[data-drag-active] .agent-hud__project-input {
   --field-edge: color-mix(in oklab, var(--term-blue) 85%, white);
   --field-fill: color-mix(in oklab, var(--term-blue) 24%, var(--hud-input-bg));
 }
 
-/* On the light background a glow barely shows: a solid blue edge and ring instead. */
 :root[data-theme="light"] .agent-hud__field-row[data-drag-active] .agent-hud__project-input {
   border-color: var(--term-blue);
   background: color-mix(in oklab, var(--term-blue) clamp(0%, 18% * var(--tune-fill, 1), 100%), var(--hud-input-bg));
@@ -62,7 +58,6 @@
   background: var(--hud-input-bg);
 }
 
-/* Light: the list of imports and the variable editor are cards. */
 :root[data-theme="light"] :is(.agent-hud__environment-import, .agent-hud__environment-editor) {
   border-color: var(--hud-card-edge);
   border-radius: var(--hud-card-radius);
@@ -70,8 +65,6 @@
   box-shadow: var(--hud-card-shadow);
 }
 
-/* The variable editor stands on Variables' plain paper and holds two fields, so
-   it wears the stripes itself. */
 :root[data-theme="light"] .agent-hud__environment-editor {
   --stripe-strength: var(--hud-stripe-strength);
   background: var(--stripes) fixed, var(--hud-input-bg);
@@ -86,12 +79,10 @@
   border-bottom-color: color-mix(in oklab, var(--hud-box-bg) 62%, var(--hud-control-ink));
 }
 
-/* A variable's name, sources and value read in bold; its buttons keep theirs. */
 .agent-hud__environment-variable {
   font-weight: 600;
 }
 
-/* A variable still without a value stands out in the runs table's WAITING amber. */
 .agent-hud__environment-variable[data-missing],
 .agent-hud__environment-variable[data-missing] .agent-hud__environment-value {
   color: var(--term-amber);

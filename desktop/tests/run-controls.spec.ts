@@ -32,7 +32,6 @@ test("Interrupt is offered only while the agent works and stays pending until it
 	await expect(send(page)).toBeDisabled()
 	await expect.poll(() => pending).toBeDefined()
 	json(pending!, { ok: true })
-	// An accepted interruption stays pending while snapshots still show the agent working.
 	await page.clock.fastForward(2001)
 	await expectBusy(interruptButton(page), "Interrupt")
 	current = snapshot({ status: "awaiting_user_input", current_prompt_id: "p1", current_prompt: "Interrupted. What next?" })
@@ -56,7 +55,6 @@ test("an accepted reply offers Interrupt at once, though snapshots still show th
 	await send(page).click()
 	await expect(replyBox(page)).toHaveValue("")
 	await expect(interruptButton(page)).toBeEnabled({ timeout: 1000 })
-	// A snapshot from before the reply cannot take the working state back.
 	await page.clock.fastForward(2001)
 	await expect(interruptButton(page)).toBeEnabled()
 	current = snapshot({ status: "awaiting_user_input", current_prompt_id: "p2", current_prompt: "Next?" })
@@ -70,24 +68,18 @@ test("footer actions sit all beside the arrows or all below them, and a press ne
 	backend.handlers.set("POST /run/run-one/interrupt", () => {})
 	await start(page, backend)
 	await expect(interruptButton(page)).toBeEnabled()
-	// The actions join the first row near 750 px at 125%; sample where their labels differ.
 	const widths = Array.from({ length: 21 }, (_, step) => 660 + step * 10)
 	const placements = async () => {
 		const result: Record<number, string[]> = {}
 		for (const width of widths) {
 			await setNativeViewport(app, page, width, 420, 1.25)
 			await expectFooterGeometry(page)
-			// Placement updates on an animation frame after a resize.
 			await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 			result[width] = await page.locator(".agent-hud__actions [data-hud-action-placement]").evaluateAll(actions =>
 				actions.map(action => `${action.className.split(" ")[0]}:${action.getAttribute("data-hud-action-placement")}`))
 		}
 		return result
 	}
-	// Below the arrows the actions keep one row; when even that is too narrow, labels
-	// truncate instead of wrapping. The window stops at 640 px, so a higher zoom stands
-	// in for a narrower window: at 160% labels truncate, at 125% they fit.
-	// Each step keeps whole CSS pixels at both the previous and the new zoom.
 	for (const zoom of [1.6, 1.25]) {
 		await setNativeViewport(app, page, 640, 480, zoom)
 		await expectFooterGeometry(page)
@@ -150,7 +142,6 @@ test("HUD Cancel and the row share one cancellation, then the cancelled run retu
 	await page.getByRole("button", { name: "Open existing-project", exact: true }).click()
 	await expect.poll(() => pending).toBeDefined()
 	json(pending!, { ok: true })
-	// The view menu stays open and in place while the run ends; Current Runs only dims.
 	await viewTrigger(page).click()
 	const menu = page.getByRole("listbox", { name: "HUD view" })
 	const options = menu.getByRole("option")

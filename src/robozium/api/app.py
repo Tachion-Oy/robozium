@@ -310,9 +310,6 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
 
     @app.post("/transcribe")
     async def transcribe(file: UploadFile, request: Request) -> dict[str, str]:
-        # Browsers attach codec parameters to the part's Content-Type (Chrome
-        # sends "audio/webm;codecs=opus"); compare against the bare media type so
-        # those parameters don't get rejected by the exact-match allowlist.
         raw_content_type = file.content_type or "application/octet-stream"
         content_type = raw_content_type.split(";", 1)[0].strip().lower()
         if content_type not in ALLOWED_TRANSCRIPTION_CONTENT_TYPES:
@@ -327,7 +324,6 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
         endpoint: TranscriptionEndpointLike | None = (
             request.app.state.transcription_endpoint
         )
-        # Dictation that is switched off or has no key is a setup state, not a failure.
         if endpoint is None:
             raise HTTPException(
                 status_code=409,
@@ -335,7 +331,6 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
             )
         if isinstance(endpoint, TranscriptionEndpoint):
             try:
-                # Opening the audio API loads the key without sending a request.
                 await asyncio.to_thread(lambda: endpoint.client.audio)
             except ValueError as exc:
                 raise HTTPException(
@@ -354,7 +349,6 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
                 content_type=content_type,
             )
         except Exception as exc:
-            # The toast shows this detail, so it names the provider and the failure.
             what = (
                 f"{endpoint.api_name} transcription"
                 if isinstance(endpoint, TranscriptionEndpoint)

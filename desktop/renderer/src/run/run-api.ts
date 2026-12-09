@@ -1,5 +1,3 @@
-// Typed operations for creating a run, reading its snapshot and following its event stream.
-// Payload validation lives in run-payloads; session code owns request lifetimes and reconciliation.
 import { z } from "zod"
 import { type DesktopApiClient } from "../api/client"
 import { parsePayload } from "../api/payload"

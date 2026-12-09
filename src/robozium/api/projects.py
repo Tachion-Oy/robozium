@@ -12,7 +12,6 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.api.state import ProjectRunItem, RunStatus
 
-# Temporary files of a project's runs: pasted and downloaded, one folder per run.
 ATTACHMENTS_DIRECTORY = ".robozium-attachments"
 
 
@@ -91,8 +90,6 @@ def _is_live(run: ProjectRunItem) -> bool:
 
 def _live_status(run: ProjectRunItem) -> ProjectStatus:
     if run["status"] == RunStatus.QUEUED:
-        # Project rows do not expose a separate queued label; queued is a live
-        # orchestrator state and renders under the running bucket.
         return ProjectStatus.RUNNING
     return ProjectStatus(run["status"])
 

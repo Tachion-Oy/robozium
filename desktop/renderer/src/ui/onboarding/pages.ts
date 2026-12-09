@@ -1,5 +1,3 @@
-// The guide is one markdown file, shipped beside the app so the user can open it; a line
-// holding only `---` separates its pages. Illustrations are CSS art, named by page heading.
 import type { AgentMessage } from "../run/AgentMessagePanel"
 import guide from "./onboarding.md?raw"
 

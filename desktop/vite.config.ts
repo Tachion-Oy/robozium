@@ -10,10 +10,8 @@ export default defineConfig({
 	plugins: [react()],
 	css: { postcss: { plugins: [tailwindcss()] } },
 	build: {
-		// Beside the compiled main process, which serves this folder to the window.
 		outDir: path.join(import.meta.dirname, path.dirname(packageJson.main), locations.renderer),
 		emptyOutDir: true,
-		// The renderer CSP allows only bundled files, not inlined data: fonts.
 		assetsInlineLimit: 0,
 	},
 })

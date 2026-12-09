@@ -1,5 +1,3 @@
-// The selected screen and the launch draft, changed only by the events below, and the
-// screen the HUD shows for them. Selections come from the desktop capability API.
 import type { CapabilitySelection } from "../capabilities/capabilities-api"
 
 export type HudScreen = "projects" | "run" | "dependencies" | "launch" | "environment" | "onboarding"
@@ -84,7 +82,6 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 	if (limits.setupRequired) {
 		return selected === "onboarding" || selected === "environment" ? selected : "projects"
 	}
-	// A run that ends or goes missing leaves Current Runs; the guide opens only during setup.
 	if (selected === "run" && !limits.runLive) return "projects"
 	if (selected === "onboarding") return "projects"
 	return selected
@@ -93,7 +90,6 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 /** The view menu's entries: always the same, so an open menu never moves; a closed one is disabled. */
 export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: HudLimits): HudScreenOption[] {
 	const locked = limits.setupRequired || limits.restartRequired
-	// During setup the menu only leads to Environment, and back from it.
 	const overviewClosed = limits.restartRequired || (limits.setupRequired && screen !== "environment")
 	return [
 		{ value: "run", label: "Current Runs", disabled: !limits.runLive || locked },

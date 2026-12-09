@@ -1,5 +1,3 @@
-// Actions sit all beside the navigation or all on one row below it. The copy
-// controls are not footer actions: they sit on the right edge (AgentHud).
 import { useLayoutEffect, useRef } from "react"
 
 const ACTION_SELECTOR = ".agent-hud__cancel, .agent-hud__interrupt, .agent-hud__image, .agent-hud__dictate, .agent-hud__send"
@@ -32,8 +30,6 @@ export function useFooterActionLayout() {
 			const style = getComputedStyle(root)
 			const gap = parseFloat(style.columnGap) || 0
 			const width = parseFloat(style.width)
-			// The reply form scales during its entrance. Position in layout pixels,
-			// so a finished transform cannot leave stale offsets between controls.
 			const scale = root.getBoundingClientRect().width / width || 1
 			const available = Math.max(0, (width - navigation.getBoundingClientRect().width / scale) / 2 - gap)
 			const left = actions.filter(action => action.matches(".agent-hud__cancel, .agent-hud__interrupt"))
@@ -71,9 +67,6 @@ export function useFooterActionLayout() {
 			schedule()
 		})
 		children.observe(root, { childList: true, subtree: true })
-		// Sizes are read from the screen, so they are slightly off while the reply form's
-		// entrance scales it, and a transform resizes nothing to observe. Place the actions
-		// again once an animation has ended.
 		document.addEventListener("animationend", schedule)
 		update()
 		return () => {

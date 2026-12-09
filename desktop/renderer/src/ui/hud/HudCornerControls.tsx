@@ -1,5 +1,3 @@
-// The column's centre is the theme toggle, with the zoom buttons above it and the
-// panel divider buttons below; a mark separates the three groups. Only the divider buttons follow `disabled`.
 import { useZoom } from "../../zoom/useZoom"
 import { ThemeToggle } from "../theme/ThemeToggle"
 import { HudEdgeButton } from "./HudEdgeButton"

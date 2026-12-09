@@ -1,10 +1,3 @@
-// This app's launch, cancel and delete requests per project, until a listing confirms them;
-// a rename answers at once with the new slug.
-// Rows belong to the overview; this owner only knows which requests it sent.
-// Launch requests use the desktop client under one abortable lifetime with
-// deadlines; a launching flag locks further launches; a launched run is handed to
-// the caller; a locked backend is reported to the caller, which reads
-// the secrets status again.
 import { useEffect, useRef, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
@@ -79,7 +72,6 @@ export function useProjectMutations(
 	const activeLaunch = useRef<AbortController | null>(null)
 	const [launching, setLaunching] = useState(false)
 	const [opening, setOpening] = useState<string | null>(null)
-	// A new client discards the previous client's mutations with their lifetime.
 	useEffect(() => () => {
 		setPending(new Map())
 		activeLaunch.current?.abort()
@@ -130,8 +122,6 @@ export function useProjectMutations(
 				if (!controller.signal.aborted) showSecretsLocked(LOCKED_LAUNCH)
 				return false
 			}
-			// Writes are never repeated automatically; a created project is reported
-			// at once so that launching again reuses it instead of creating another.
 			const slug = project ?? await request(signal => createProject(client, name.trim(), signal))
 			if (project === null) onProjectCreated(name.trim(), slug)
 			const selection = draftSelection ?? await request(async signal => {

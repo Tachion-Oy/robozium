@@ -1,6 +1,3 @@
-// Import a folder of tools and skills: drop it on the row or browse. Reading the folder
-// and uploading it can take a while, so the screen shows the wait (onBusy); the outcome
-// is a toast from the import itself.
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { useDropzone } from "react-dropzone"
 import { catalogFiles } from "../../environment/catalog-files"
@@ -20,7 +17,6 @@ export function EnvironmentFolderImport({ disabled, onImport, onBusy }: {
 }) {
 	const [files, setFiles] = useState<File[]>([])
 	const [pending, setPending] = useState(false)
-	// The folder dialog closed and Chromium is reading the chosen folder, before any file arrives.
 	const [choosing, setChoosing] = useState(false)
 	const dialogOpen = useRef(false)
 	const importFiles = async (selected: File[]) => {
@@ -34,25 +30,18 @@ export function EnvironmentFolderImport({ disabled, onImport, onBusy }: {
 			setPending(false)
 		}
 	}
-	// Dropped and browsed files both arrive here, already reduced to what the folder's catalog
-	// imports, each with its path inside the folder as webkitRelativePath.
 	const dropzone = useDropzone({
 		noClick: true,
 		noKeyboard: true,
 		disabled: disabled || pending,
 		getFilesFromEvent: catalogFiles,
-		// A folder that cannot be imported reports why instead of doing nothing.
 		onError: error => showErrorToast({ title: "Import failed", message: readFailure(error) }),
 		onDropAccepted: (selected: File[]) => void importFiles(selected),
-		// Every selection ends here, an empty folder included, before its files are accepted.
 		onDrop: () => {
 			dialogOpen.current = false
 			setChoosing(false)
 		},
 	})
-	// Browse: the window regains focus as the dialog closes, long before a large folder is
-	// read, so the wait starts there. The input's cancel event, which also answers an
-	// unchanged selection such as an empty folder, ends it whether it comes before or after.
 	const browse = () => {
 		setFiles([])
 		dialogOpen.current = true
@@ -90,7 +79,6 @@ export function EnvironmentFolderImport({ disabled, onImport, onBusy }: {
 	return (
 		<form
 			{...dropzone.getRootProps({ role: "form", "aria-label": "Import tool or skill",
-				// A new folder replaces the last one, so the wait never names the previous folder.
 				onDrop: () => setFiles([]) })}
 			className="agent-hud__field-row"
 			data-drag-active={dropzone.isDragActive || undefined}

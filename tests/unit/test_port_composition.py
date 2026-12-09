@@ -33,8 +33,6 @@ def _compaction_project(tmp_path):
 def _write_action():
     return {
         "action": "apply_patch",
-        # Trigger compaction with removable history, leaving enough context for
-        # the preserved system prompt and the bounded continuation payload.
         "rationale": "record progress " * 2000,
         "path": "projects/compaction-test/note.txt",
         "old_string": "",

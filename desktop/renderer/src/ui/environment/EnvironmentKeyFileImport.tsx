@@ -1,5 +1,3 @@
-// Adopt an existing .env.encrypt: drop it on the row or browse, then enter its
-// password in the password dialog. Failures show in the dialog.
 import { useState } from "react"
 import { useDropzone } from "react-dropzone"
 import { HudButton } from "../hud/HudButton"

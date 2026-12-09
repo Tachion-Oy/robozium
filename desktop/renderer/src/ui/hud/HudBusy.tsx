@@ -1,6 +1,3 @@
-// A wait the user cannot interrupt: the content goes faint and inert, and the pulsing
-// mark from the startup loader shows over it, without its frame, until the outcome arrives. The password
-// dialog and Environment share it.
 import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { AgentActivityState, AgentIndicator } from "../branding/RoboziumMark"
@@ -22,7 +19,6 @@ export function HudBusy({ busy, label, window = false, className = "", children 
 	return (
 		<div className={`agent-hud__busy-host ${className}`.trim()} data-busy={busy || undefined} data-window={window || undefined}>
 			<div className="agent-hud__busy-content contents" inert={busy}>{children}</div>
-			{/* On the body, so no transformed ancestor confines the window layer. */}
 			{busy && (window ? createPortal(indicator, document.body) : indicator)}
 		</div>
 	)

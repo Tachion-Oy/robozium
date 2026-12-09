@@ -10,8 +10,6 @@ type StartupState =
 export function useBackendStartup() {
 	const [startup, setStartup] = useState<StartupState>({ state: "starting", message: "Starting Robozium…" })
 	const [attempt, setAttempt] = useState(0)
-	// Keep this milestone through retries: a renderer connection failure must
-	// never cause backend startup to run again, even if connection discovery fails.
 	const hasStartedBackend = useRef(false)
 
 	useEffect(() => {
@@ -49,7 +47,7 @@ export function useBackendStartup() {
 		}
 		void start()
 		return () => {
-			active = false // IPC cannot be aborted; ignore any late result.
+			active = false
 			clearTimeout(startupTimer)
 		}
 	}, [attempt])

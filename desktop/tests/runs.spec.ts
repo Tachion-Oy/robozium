@@ -12,7 +12,6 @@ test("launch requires a confirmed model, blocks overlapping writes and duplicate
 	backend.handlers.set("GET /models", response => { models = response })
 	backend.handlers.set("POST /run/create", (response, body) => { expect(body).toEqual({ project: "existing-project", capabilities: {} }); created = response })
 	await backend.open()
-	// The overview stays locked until the default model is confirmed.
 	const launch = launchButton(page, "existing-project")
 	await expect(launch).toBeDisabled()
 	await expect.poll(() => models).toBeDefined()
@@ -21,7 +20,6 @@ test("launch requires a confirmed model, blocks overlapping writes and duplicate
 	let write: ServerResponse | undefined
 	backend.handlers.set("POST /models", response => { write = response })
 	const model = modelTrigger(page)
-	// Launch locks as soon as a model is chosen; the write reaches the backend after.
 	await chooseModel(page, "Second model")
 	await expect(launch).toBeDisabled()
 	await expect.poll(() => write).toBeDefined()
@@ -64,7 +62,6 @@ test("launch resolves saved capabilities, saves them, then creates the run with 
 		{ name: "web", kind: "tool", selectable: true, loading: null },
 		{ name: "notes", kind: "skill", selectable: true, loading: "automatic" },
 	]))
-	// Saved choices for capabilities that no longer exist are dropped.
 	backend.handlers.set("GET /capabilities/existing-project", response => json(response, { web: true, notes: "on_demand", gone: true }))
 	await backend.open()
 	await launchButton(page, "existing-project").click()
@@ -115,7 +112,6 @@ test("a failed capability read aborts its unfinished sibling", async ({ desktop:
 	await expect.poll(() => Boolean(catalog && saved)).toBe(true)
 	json(catalog!, { detail: "Catalogue unavailable" }, 500)
 	await expect(page.getByRole("alert")).toContainText("Launch failed")
-	// The saved-selection read is aborted at once, not left to its deadline.
 	await expect.poll(() => savedClosed, { timeout: 2000 }).toBe(true)
 	expect(backend.requests.filter(request => request.method === "POST")).toHaveLength(0)
 })
@@ -192,7 +188,7 @@ test("late snapshots merge older history with newer SSE, deduplicate chunks and 
 	emit(stream, delta(3, '{"value":"Live'))
 	emit(stream, delta(3, '{"value":"Live'))
 	emit(stream, delta(4, " output", 1))
-	emit(stream, delta(5, " output", 1)) // Same message/chunk under another sequence.
+	emit(stream, delta(5, " output", 1))
 	await expect(output(page)).toHaveText("value:Live output")
 	json(pending!, snapshot({ message_trace: [message(1, "First"), message(2, "Second")] }))
 	await expect(output(page)).toHaveText("value:Live output")
@@ -323,7 +319,6 @@ for (const invalid of ["snapshot", "event", "unknown"] as const) {
 		if (invalid === "event") emit(run.streams[0], { type: "message_delta", sequence: 2, payload: { delta: 42 } })
 		else backend.handlers.set("GET /run/run-one", response => json(response, invalid === "unknown" ? { detail: "unknown run_id" } : snapshot({ status: "nonsense" }), invalid === "unknown" ? 404 : 200))
 		await expect.poll(() => run.closed).toBe(1)
-		// A confirmed missing run returns to the overview; invalid data stays readable.
 		if (invalid === "unknown") return await expectOverview(page)
 		await expect(page.getByRole("alert")).toContainText("invalid run data")
 		await expect(output(page)).toHaveText("Keep output")
@@ -479,13 +474,11 @@ test("a long model call adds a thinking line every 5 seconds under the working i
 			await expect(output(page)).toContainText(text, { timeout: 500 })
 		}).toPass()
 	}
-	// A model call that sends nothing still gets a line: the time and the run's model.
 	emit(stream, llm(1, "started"))
 	await tick("thinking")
 	await expect(output(page)).toHaveText(/^Agent is working\.\.\.(\n\d\d:\d\d:\d\d: First model thinking)+$/)
 	emit(stream, llm(2, "progress", { call_id: "c1", reasoning_chars: 7600 }))
 	await tick(/thinking, ~1,900 tokens$/)
-	// Answer text replaces the lines; a retry that discards it starts again without them.
 	emit(stream, delta(3, "Answer", 0))
 	await expect(output(page)).toHaveText("Answer")
 	emit(stream, llm(4, "retrying"))
@@ -503,19 +496,16 @@ test("while the model thinks after a tool call, a thinking line appears under th
 		({ type: "runtime_event", sequence, payload: { category: "llm", kind, level: "info", agent_name: "orchestrator" } })
 	const toolCall = '{"action":"run_file_command","value":"ls"}'
 	const completed = message(4, toolCall, "tool")
-	// The tool call streams and completes; its text stays on screen.
 	emit(stream, llm(1, "started"))
 	emit(stream, delta(2, toolCall, 0, "tool"))
 	emit(stream, llm(3, "succeeded"))
 	emit(stream, { ...completed, payload: { ...completed.payload, message_kind: null } })
 	await expect(output(page)).toHaveText("action:run_file_command,value:ls")
-	// The next model call thinks under it.
 	emit(stream, llm(5, "started"))
 	await expect(async () => {
 		await page.clock.runFor(5_000)
 		await expect(output(page)).toHaveText(/^action:run_file_command,value:ls(\n\d\d:\d\d:\d\d: First model thinking)+$/, { timeout: 500 })
 	}).toPass()
-	// The call's first text replaces the tool call and its lines.
 	emit(stream, delta(6, "Done", 0, "next"))
 	await expect(output(page)).toHaveText("Done")
 })
@@ -689,10 +679,8 @@ test("agent Markdown renders sanitized and its links open outside the window", a
 	const agent = page.locator(".agent-hud__replyBox--agent")
 	await expect(agent.getByRole("heading", { name: "Report" })).toBeVisible()
 	await expect(agent.locator("strong")).toHaveText("Bold")
-	// The image keeps its source but loses the handler.
 	await expect(agent).toContainText("Image — Image unavailable")
 	const url = page.url()
-	// Main opens the target outside the window, which never navigates.
 	for (const name of ["External", "the report"]) {
 		await agent.getByRole("link", { name, exact: true }).click()
 		expect(page.url()).toBe(url)
@@ -700,7 +688,6 @@ test("agent Markdown renders sanitized and its links open outside the window", a
 	}
 	await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedLinks"))).toEqual(["https://example.invalid/page"])
 	await expect(agent.getByRole("link", { name: "the report", exact: true })).toHaveAttribute("href", "notes/report.txt")
-	// A launch given a backend has no hub of its own to open files from.
 	await expect(page.getByRole("alert").filter({ hasText: "Could not open link" }))
 		.toContainText("This launch uses a backend it does not manage.")
 	expect(await page.title()).not.toBe("injected")
@@ -710,7 +697,6 @@ test("the folder button at the end of the header opens the run's project folder,
 	prepareRun(backend)
 	await start(page, backend)
 	const folder = page.getByRole("button", { name: "Open project folder", exact: true })
-	// A launch given a backend has no hub of its own, so the real handler refuses.
 	await folder.click()
 	await expect(page.getByRole("alert").filter({ hasText: "Could not open project folder" }))
 		.toContainText("This launch uses a backend it does not manage.")

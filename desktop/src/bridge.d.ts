@@ -1,5 +1,3 @@
-// The desktop bridge contract shared by main, preload and the renderer. It imports nothing,
-// so the renderer's browser type check never sees Node or Electron types.
 export interface BackendStatus {
 	/** "stopping": the app is closing; it stops the runs and the backend, then exits. */
 	state: "starting" | "ready" | "error" | "stopping"

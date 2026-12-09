@@ -336,7 +336,6 @@ def test_effective_selection_controls_the_build(launch_api, selection, email, op
     assert choices["optional_tool"] is optional
     assert manager.get_run(run_id)["worker_alive"] is False
     project = hub.project("alpha")
-    # Use the validated enum values held by the run, not raw HTTP strings.
     definition = hub.configure_deployment(
         project.sandbox,
         project.slug,

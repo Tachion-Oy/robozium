@@ -1,6 +1,3 @@
-// Polls the project listing and applies optimistic marks. This owner only reads: launch,
-// cancel and delete belong to useProjectMutations, and App passes its pending
-// writes in to mark the rows.
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
@@ -64,7 +61,6 @@ export function useProjectQuery(client: DesktopApiClient, visible: boolean, writ
 				setLoaded(true)
 				setError(null)
 			} catch (failure) {
-				// Keep the last successful table through a transient read failure.
 				if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load projects.")
 			} finally {
 				if (!controller.signal.aborted) {
@@ -78,11 +74,9 @@ export function useProjectQuery(client: DesktopApiClient, visible: boolean, writ
 			controller.abort()
 			if (timeout !== null) window.clearTimeout(timeout)
 		}
-		// A finished launch, successful or not, reads the listing again.
 	}, [client, visible, intervalMs, refreshes, revision, opening])
 
 	const rows = useMemo(() => {
-		// An acknowledged deletion hides its row until a listing confirms it.
 		const deleted = new Set(slugsOf(pending, "delete", "settling"))
 		const shown = listed.filter(row => !deleted.has(row.slug))
 		return markProjectsDeleting(markProjectsCancelling(markProjectOpening(shown, opening), slugsOf(pending, "cancel")), slugsOf(pending, "delete"))

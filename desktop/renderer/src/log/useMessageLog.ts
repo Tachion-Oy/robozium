@@ -1,7 +1,3 @@
-// Main owns whether the message log is open, because opening it grows the window
-// and closing it restores the earlier size; the state survives renderer reloads.
-// The HUD keeps its width while the window resizes, and closing hides the
-// log before the window shrinks.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { showErrorToast } from "../feedback/notices"
 
@@ -20,7 +16,6 @@ function failureDetail(cause: unknown): string {
 export function useMessageLog(): MessageLogState {
 	const [open, setOpen] = useState(false)
 	const [resizingWidth, setResizingWidth] = useState<number | null>(null)
-	// A toggle started before the initial read finishes wins over that read.
 	const revision = useRef(0)
 	const busy = useRef(false)
 
@@ -46,8 +41,6 @@ export function useMessageLog(): MessageLogState {
 		setResizingWidth(hudWidth)
 		const change = async () => {
 			try {
-				// Closing shrinks the window: hide the log and let that frame paint first, or
-				// the narrower window briefly docks the still-open log below the HUD.
 				if (open) {
 					setOpen(false)
 					await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))

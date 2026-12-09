@@ -1,4 +1,3 @@
-// The Robozium mark replaces the "A".
 import { MessageWedge } from "./MessageWedge"
 import { AgentIndicator, type AgentActivityState } from "../branding/RoboziumMark"
 import { HudEdgeButton } from "../hud/HudEdgeButton"

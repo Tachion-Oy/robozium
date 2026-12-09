@@ -13,7 +13,6 @@ class ApiUserIO:
     def request_input(
         self, message: str, timeout: float | None = None, *, accepts_images: bool = False
     ) -> Str | StrImage | None:
-        # The wait after a failed model call asks with empty text: nothing to record.
         if message:
             self._record(message, MessageKind.USER_PROMPT)
         return self._control.request_input(message, timeout, accepts_images=accepts_images)

@@ -1,6 +1,3 @@
-/* The Robozium title row above the startup terminal and the message log. The
-   row's z-index lets the title's bloom paint over the terminal below it. */
-
 .term-title__brand {
   display: inline-flex;
   align-items: center;
@@ -42,16 +39,12 @@
   width: 100%;
 }
 
-/* Filter an unmasked decorative wrapper, with no clipped accessibility text
-   inside it; the filter on the masked artwork itself would clip the bloom. */
 .term-title__art {
   display: block;
   filter: var(--title-brand-filter);
 }
 
 .term-title__brand:hover .term-title__art {
-  /* Render the new halo once per interaction rather than rastering a changing
-     blur on every transition frame. */
   filter: var(--title-brand-filter-hover);
 }
 

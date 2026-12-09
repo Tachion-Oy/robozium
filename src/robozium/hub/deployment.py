@@ -64,14 +64,12 @@ def robozium(
     root.add_capabilities(
         Robozium(),
         Compactification(threshold_percent=60.0),
-        # Always on: many tools leave the agent waiting for background work.
         Sleep(),
         SafeScripts(
             selectable=True,
             scripts_dir=scripts_dir,
             socket_path=script_socket,
         ),
-        # The safe-scripts service's limit; HOME keeps program caches in the container's writable home.
         ShellCommands(
             selectable=True,
             timeout_s=600.0,

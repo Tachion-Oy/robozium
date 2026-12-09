@@ -28,9 +28,7 @@ export function readSettings(profile: string): DesktopSettings {
 	try {
 		const value: unknown = JSON.parse(readFileSync(settingsFile(profile), "utf8"))
 		if (typeof value === "object" && value !== null && !Array.isArray(value)) saved = value as Record<string, unknown>
-	} catch {
-		// Defaults apply; saving later refuses to replace the unreadable file.
-	}
+	} catch {}
 	return {
 		theme: isAppTheme(saved.theme) ? saved.theme : "dark",
 	}
@@ -42,7 +40,6 @@ export function readSettings(profile: string): DesktopSettings {
  */
 export function saveSettings(profile: string, changes: Partial<DesktopSettings>): void {
 	const file = settingsFile(profile)
-	// An unreadable file throws rather than being replaced, so a hand edit is not lost.
 	const settings: unknown = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
 	if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
 		throw new Error("settings.json does not contain an object.")

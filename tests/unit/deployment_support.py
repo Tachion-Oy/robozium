@@ -33,8 +33,6 @@ class BuiltAgents(NamedTuple):
 
 def deferred_deployment(factory):
     """Keep controlled runtime construction in build(), as real definitions do."""
-    # As Hub.deployment the folder is set by configure_deployment afterwards; as
-    # RunManager's configure it arrives here, as the run's own folder.
     def configure(sandbox, project_slug, *, endpoint_getter, downloads_dir=None):
         class Definition(DeployableAgent):
             def build(self, **kwargs):

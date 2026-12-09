@@ -1,6 +1,3 @@
-/* Shared model/view/run dropdown surface. Each selector supplies its signature
-   accent; the menus hang from the trigger's right edge, the run menu from its left. */
-/* Selectors take the width of their label and shrink with the header row. */
 .agent-hud__model-selector {
   --selector-accent: var(--term-green);
   position: relative;
@@ -19,7 +16,6 @@
   --selector-accent: var(--term-blue);
 }
 
-/* The run selector starts the header row, so its menu hangs from its left edge. */
 .agent-hud__run-selector .agent-hud__model-menu {
   right: auto;
   left: 0;
@@ -68,15 +64,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* The clip box reaches below descenders (g, p, q) without changing the height. */
   padding-block: 0.15em;
   margin-block: -0.15em;
 }
 
-/* A model's speed tier or image support, drawn in the label's colour at its cap height.
-   The negative block margins keep the icon from making the line, and the trigger, taller.
-   The baseline holds the icon's bottom margin edge, 0.375em under its middle, so this
-   offset puts that middle on the middle of the capitals. */
 .agent-hud__model-tier {
   display: inline-block;
   width: 1.15em;
@@ -104,7 +95,6 @@
 }
 
 .agent-hud__model-menu {
-  /* Shape-locked equivalent of the original 8px cut at a 16px root. */
   --menu-cut: 0.5rem;
   --menu-ring: 2px;
   --menu-edge: color-mix(in oklab, var(--selector-accent) clamp(0%, 62% * var(--tune-edge, 1), 100%), transparent);
@@ -120,14 +110,10 @@
   box-sizing: border-box;
   width: max-content;
   min-width: 100%;
-  /* SelectorDropdown measures the room the window leaves beside and below the trigger. */
   max-width: calc(var(--menu-room-inline, 100vw) - var(--menu-gutter));
   max-height: calc(var(--menu-room-block, 100vh) - var(--menu-offset) - var(--menu-gutter));
   padding: 0.35rem;
   border: 0;
-  /* The ring is drawn once, by the clipped ::before, as on the buttons. Extra
-     strips along the straight edges doubled the translucent edge colour there,
-     so the bevels looked dimmer than the sides. */
   background: transparent;
   box-shadow:
     0 0 18px color-mix(in oklab, var(--selector-accent) clamp(0%, 18% * var(--tune-glow, 1), 100%), transparent),
@@ -181,7 +167,6 @@
   z-index: 1;
 }
 
-/* The options scroll inside the ring, which stays put. */
 .agent-hud__model-options {
   display: grid;
   min-height: 0;
@@ -202,12 +187,10 @@
   font-family: var(--font-agent-input);
   line-height: 1.2;
   text-align: left;
-  /* A label wider than the window's room wraps; the selected dot stays beside it. */
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-/* Every entry keeps room for the selected dot, so a new selection never widens the menu. */
 .agent-hud__model-option:not([aria-selected="true"])::after {
   content: "●" / "";
   visibility: hidden;
@@ -246,9 +229,6 @@
   }
 }
 
-/*  Light model and view selector variants  */
-/* A menu is a floating card. Its entries are in the ink; the chosen one's mark
-   and the pointer's tint are in the selector's colour. */
 :root[data-theme="light"] .agent-hud__model-menu {
     padding: 0.35rem;
     border: 1px solid var(--hud-card-edge);
@@ -285,7 +265,6 @@
     color: var(--hud-control-ink);
     fill: currentColor
 }
-/* A selector's trigger is a key (hud-button.css). */
 :root[data-theme="light"] .agent-hud__model-trigger {
     min-height: 2.35rem;
     padding: 0.5rem 0.32rem 0.5rem 0.78rem;

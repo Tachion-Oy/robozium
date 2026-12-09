@@ -179,9 +179,7 @@ export function renderDemoContent(item: MessageLogItem): ReactNode {
         )
       })
     }
-  } catch {
-    // plain text — fall through
-  }
+  } catch {}
   if (item.role === "tool") return renderToolPlainText(item.content)
   if (item.role === "error") return renderErrorPlainText(item.content)
   return item.content

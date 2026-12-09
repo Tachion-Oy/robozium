@@ -1,7 +1,3 @@
-// Notifications any owner can raise; the viewport owns presentation and hover.
-// Problems and statuses never take space in the layout: they are toasts. A timed toast
-// leaves after its lifetime. An owned toast stays while its owner keeps it, carries the
-// owner's actions, and once dismissed stays hidden until its content changes.
 import { useSyncExternalStore } from "react"
 
 export type NotificationTone = "info" | "error" | "warning" | "success"
@@ -64,7 +60,6 @@ function toNotice(toast: Toast): Notice {
 		...content,
 		id: toast.id,
 		visible: toast.state === "shown",
-		// Actions call the owner's latest handlers, which change without a visible update.
 		actions: actions?.map(({ label, disabled }, index) => ({
 			label,
 			disabled,
@@ -131,7 +126,6 @@ export function holdToast(owner: string, options: PersistentToastOptions): void 
 		toast.options = options
 		return
 	}
-	// A timed toast with the same title gives way.
 	discard(toasts.get(timedKey(options.title)))
 	if (toast) {
 		clearTimeout(toast.timer)

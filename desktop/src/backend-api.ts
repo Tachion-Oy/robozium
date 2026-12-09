@@ -1,5 +1,3 @@
-// The main process's requests to the backend API and validation of their answers.
-// The controller decides when to make them; this module keeps no state between requests.
 import { z } from "zod"
 
 /** Each request's own limit, within the caller's signal. */
@@ -43,7 +41,6 @@ export class BackendApi {
 	private async request(route: string, method: "GET" | "POST", signal: AbortSignal, timeout = REQUEST_TIMEOUT_MS): Promise<unknown> {
 		const response = await this.fetcher(`${this.baseUrl}${route}`, {
 			method,
-			// Node fetch sends Fetch Metadata too; identify these as the desktop's own requests.
 			headers: { Origin: "robozium://app" },
 			signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
 		})

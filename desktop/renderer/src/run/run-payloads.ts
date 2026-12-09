@@ -1,5 +1,3 @@
-// Validate unknown backend payloads and normalize the run fields consumed by desktop.
-// Snapshot history and SSE share the same event decoder; message content stays uninterpreted.
 import { z } from "zod"
 import { nonBlank, orNull, parsePayload } from "../api/payload"
 import {
@@ -10,10 +8,6 @@ import {
 const WireFrameType = {
 	Message: "message", MessageDelta: "message_delta", ScriptOutput: "script_output", RunLifecycle: "run_lifecycle", RuntimeEvent: "runtime_event",
 } as const
-// Runtime events reach the HUD by two rules, the same ones RoboZ's own terminal sink applies:
-// every error-level event is a notice, and so is the one informational LLM event the runtime
-// addresses to the user, images omitted for a model that cannot read them. An LLM call's start,
-// success, retry and progress become control frames. Everything else is ignored.
 const LLM_CATEGORY = "llm"
 const LlmRuntimeSignal = {
 	Started: "started", Succeeded: "succeeded", Retrying: "retrying", Progress: "progress", ImagesOmitted: "images_omitted",
@@ -89,7 +83,6 @@ const RunLifecycleEvent = z.object({
 	type: RunFrameKind.Lifecycle, sequence, phase: kind, agent: agent_name, status: details.status ?? null, details,
 }))
 
-// The probe reads the routing fields; only a consumed event is validated, and it requires its level.
 const RuntimeEvent = z.object({ payload: z.object({ category: z.unknown(), kind: z.unknown(), level: z.unknown().optional() }) })
 const LlmCallEvent = z.object({ sequence, payload: z.object({ kind: z.string() }) })
 	.transform(({ sequence, payload }) => ({ type: RunFrameKind.LlmCall, sequence, started: payload.kind === LlmRuntimeSignal.Started }))

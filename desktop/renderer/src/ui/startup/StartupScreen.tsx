@@ -1,6 +1,3 @@
-// It covers the application inside the renderer, so its state arrives as
-// props from BackendStartup. A failure shows as a toast over it, so the loader never
-// moves, and reduced motion requested during the introduction settles it.
 import { useEffect, useState, type ReactNode } from "react"
 import { AgentActivityState, AgentIndicator } from "../branding/RoboziumMark"
 import { TerminalBackdrop } from "../terminal/TerminalBackdrop"
@@ -26,9 +23,7 @@ export interface StartupScreenProps {
 
 export type StartupLabel = "loading" | "updating" | "stopping"
 
-// Equal sides and 135-degree interior angles; the cut is 100 / (2 + sqrt(2)).
 const octagonPoints = "29.289322,0 70.710678,0 100,29.289322 100,70.710678 70.710678,100 29.289322,100 0,70.710678 0,29.289322"
-// Removes the screen if its fade never reports an end.
 const FADE_FALLBACK_MS = 1000
 const reduceMotion = "(prefers-reduced-motion: reduce)"
 
@@ -39,8 +34,6 @@ export function StartupScreen({ mode, ready, status, label, progress, onFaded }:
 	const [introDone, setIntroDone] = useState(skipIntro || reducedMotion)
 	const [loadingStarted, setLoadingStarted] = useState(skipIntro || reducedMotion)
 	const revealing = introDone && ready
-	// The bar follows each status until ready, then holds and fills as the screen fades.
-	// A status without progress, such as a failure or a retry that builds nothing, clears it.
 	const [lastProgress, setLastProgress] = useState<number>()
 	if (!ready && progress !== lastProgress) setLastProgress(progress)
 	const shownProgress = lastProgress === undefined ? undefined : ready ? 1 : lastProgress
@@ -50,7 +43,6 @@ export function StartupScreen({ mode, ready, status, label, progress, onFaded }:
 	}
 
 	useEffect(() => {
-		// Asking for reduced motion during the introduction settles it at once.
 		const query = matchMedia(reduceMotion)
 		const change = () => {
 			if (!query.matches) return

@@ -12,8 +12,6 @@ updates:
     schedule:
       interval: weekly
     rebase-strategy: disabled
-    # Moving to a new Python version is a deliberate change across CI and the
-    # image; newer versions can lack wheels for locked dependencies.
     ignore:
       - dependency-name: library/python
         update-types:
@@ -23,7 +21,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Avoid restarting CI on dependency PRs whenever main changes.
     rebase-strategy: disabled
     groups:
       github-actions:

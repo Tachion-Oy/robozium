@@ -1,5 +1,3 @@
-// Run a native test command on a private virtual display, so test windows never
-// appear on the user's screen. Screenshot baselines also assume this display.
 import { spawnSync } from "node:child_process"
 import process from "node:process"
 
@@ -8,7 +6,6 @@ if (!command) {
 	process.stderr.write("Usage: node scripts/virtual-display.ts <command> [arguments…]\n")
 	process.exit(2)
 }
-// Without the Wayland socket, nothing in the run can reach the user's session.
 const environment = { ...process.env }
 delete environment.WAYLAND_DISPLAY
 const result = process.platform === "linux"

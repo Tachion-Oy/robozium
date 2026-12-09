@@ -1,5 +1,3 @@
-// Own the hub folder choice: main picks with the native dialog, checks the folder
-// and records it; this hook holds the confirmation and the outcome for the HUD.
 import { useEffect, useRef, useState } from "react"
 import type { HubFolderStatus } from "../../../src/bridge"
 import { bridgeErrorMessage } from "../feedback/bridge-error"
@@ -31,7 +29,6 @@ export function useHubFolder(onUsed?: () => void): HubFolder {
 	const [status, setStatus] = useState<HubFolderStatus | null>(null)
 	const [picked, setPicked] = useState<string | null>(null)
 	const [pending, setPending] = useState(false)
-	// Two clicks in one frame both see the rendered state; the ref keeps a second dialog from opening.
 	const running = useRef(false)
 	const [error, setError] = useState("")
 
@@ -67,7 +64,6 @@ export function useHubFolder(onUsed?: () => void): HubFolder {
 		const next = await window.robozium.useHubFolder()
 		setStatus(next)
 		setPicked(null)
-		// At startup the backend is not running yet, so the folder applies on the retry itself.
 		if (onUsed) onUsed()
 		else showNotificationToast({ tone: "success", title: "Hub folder chosen", message: `${next.selected} takes effect after restart.` })
 	}

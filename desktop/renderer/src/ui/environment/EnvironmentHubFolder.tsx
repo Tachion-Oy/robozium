@@ -1,6 +1,3 @@
-// The hub folder in use, opened in the file manager or changed with the native folder dialog.
-// The confirmation and failures are toasts,
-// so the row never grows; the restart it needs joins Restart required.
 import { Toast } from "../feedback/Toast"
 import { hubFolderConfirmation, type HubFolder } from "../../hub-folder/useHubFolder"
 import { HudButton } from "../hud/HudButton"

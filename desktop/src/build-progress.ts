@@ -1,12 +1,3 @@
-// Estimates how far a backend image build has come from Podman's plain build output.
-// Each step announces itself as `[2/2] STEP 4/14: RUN …`, writes its output as plain
-// lines, and ends when the next step, `[2/2] COMMIT …` or a `--> <id>` line follows.
-// The Dockerfile gives every step's weight before Podman announces it. The package
-// installation takes most of a fresh build, so its step advances with apt's own
-// download, unpack and set-up counts, and installing the Python packages with uv's own
-// phases. A base image pull advances as its layers finish copying. A step Podman takes
-// from its cache weighs nothing.
-
 interface Step {
 	/** Seconds the step is expected to take. */
 	weight: number
@@ -22,17 +13,12 @@ interface Step {
 	layers?: Map<string, boolean>
 }
 
-// Seconds measured in a fresh build of 78 s: installing the packages took 55 s, each
-// other RUN step 6–8 s, a copy from the other stage 1–5 s, a copy from the build context
-// under half a second, a setting such as ENV a tenth, and writing the image 1 s.
 const PACKAGES_WEIGHT = 55
 const RUN_WEIGHT = 7
 const STAGE_COPY_WEIGHT = 3
 const COPY_WEIGHT = 0.4
 const SETTING_WEIGHT = 0.1
 const EXPORT_WEIGHT = 1
-// Not measured: the slim Python base is about 45 MB, roughly 15 s on a typical
-// connection. A base image found locally takes no time.
 const PULL_WEIGHT = 15
 
 const installsPackages = (instruction: string) => /^RUN\b.*\bapt-get install\b/.test(instruction)
@@ -56,7 +42,6 @@ function planSteps(dockerfile: string, updating: boolean): Map<string, Step> {
 	let stage = 0
 	let index = 0
 	let copied = false
-	// Continuation lines join into their instruction, so a long RUN reads as one.
 	for (const line of dockerfile.replace(/\\\r?\n/g, " ").split(/\r?\n/)) {
 		const instruction = line.trim()
 		if (!instruction || instruction.startsWith("#")) continue
@@ -111,7 +96,6 @@ export class BuildProgress {
 		if (step) {
 			const [, stage, index, instruction] = step
 			const key = `${stage}/${index}`
-			// A step the Dockerfile did not plan still counts once announced.
 			const known = this.steps.get(key) ?? plannedStep(instruction)
 			this.steps.set(key, known)
 			this.begin(known)
@@ -128,7 +112,6 @@ export class BuildProgress {
 			}
 			return
 		}
-		// Any other output shows that a held step does its work after all.
 		if (this.current?.held !== undefined) {
 			this.current.weight = this.current.held
 			this.current.held = undefined
@@ -163,17 +146,12 @@ export class BuildProgress {
 		} else {
 			return
 		}
-		// Refreshing the package lists took 9% of the measured step, downloading 31%,
-		// unpacking with set-up 39% and writing the layer the rest; each package is
-		// unpacked, then set up.
 		const { total, fetched, installed } = step.apt
 		if (total === 0) return
 		const share = 0.09 + 0.31 * Math.min(1, fetched / total) + 0.39 * Math.min(1, installed / (2 * total))
 		step.done = Math.max(step.done, Math.min(0.99, share))
 	}
 
-	// In the measured `uv sync`, resolving ended at 5% of the step, downloading at 42%,
-	// installing at 46% and compiling at 55%; writing its layer took the rest.
 	private readUv(step: Step, text: string): void {
 		const uv = step.uv!
 		let share: number

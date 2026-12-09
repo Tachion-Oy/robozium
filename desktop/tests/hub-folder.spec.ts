@@ -65,7 +65,6 @@ test("the hub folder shows in full and changes with the native picker after a re
 	await pickNext(app, { folder: "/home/user/Projects/Robozium-Hub", needsConfirmation: false })
 	await panel(page).getByRole("button", { name: "Choose folder…" }).click()
 	await expect(hubInput(page)).toHaveValue("/home/user/Projects/Robozium-Hub")
-	// As after saving settings: a notification, and a toast says a restart is needed.
 	await expect(page.getByRole("status").filter({ hasText: "Hub folder chosen" }))
 		.toContainText("/home/user/Projects/Robozium-Hub takes effect after restart.")
 	await expect(toast(page, "Restart required")).toContainText("Restart to apply your changes.")
@@ -114,7 +113,6 @@ test("a missing hub folder stops startup, and choosing another retries", async (
 			status = { state: "ready", message: "Backend ready" }
 		})
 	})
-	// Reduced motion shows the loading screen, and its failure, at once.
 	await page.emulateMedia({ reducedMotion: "reduce" })
 	await page.reload()
 	const failure = toast(page, "Hub folder unavailable")

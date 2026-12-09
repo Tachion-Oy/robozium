@@ -1,5 +1,3 @@
-// Notices raised by live run updates. One case per signal the HUD announces;
-// everything else a run sends is shown by the reducers, never toasted.
 import { showErrorToast, showNotificationToast, type NotificationTone } from "../feedback/notices"
 import { RunFrameKind, RunStatus, RuntimeLevel, type RunFrame } from "../run/run-contracts"
 import type { RunUpdate } from "../run/run-updates"

@@ -15,7 +15,6 @@ test("the chosen theme and window background survive a restart, keeping other se
 	const settings = path.join(profile, "settings.json")
 	await writeFile(settings, JSON.stringify({ future: "kept", theme: "dark" }))
 	expect(await backgroundColor(app)).toBe("#07080a")
-	// The toggle shows the theme a click switches to: the sun in dark, the moon in light.
 	const button = page.getByRole("button", { name: toggle })
 	await expect(button.locator(".theme-toggle__sun")).toBeVisible()
 	await expect(button.locator(".theme-toggle__moon")).toBeHidden()
@@ -44,7 +43,6 @@ test("an unreadable settings file opens dark and is never overwritten", async ({
 	await writeFile(settings, "{")
 
 	await page.getByRole("button", { name: toggle }).click()
-	// The switch still applies for this session.
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 	await expect(page.getByText("Theme not saved")).toBeVisible()
 	expect(await readFile(settings, "utf8")).toBe("{")
@@ -91,12 +89,9 @@ test("setTheme accepts only dark or light from the trusted window and document",
 test("light tuning knobs scale the accent mixed into the run indicator", async ({ desktop: { page } }) => {
 	await page.getByRole("button", { name: "Launch", exact: true }).click()
 	await page.getByRole("button", { name: toggle }).click()
-	// The switch fades through a view transition; read the colours once it has settled.
 	await expect(page.locator('html[data-theme="light"]:not([data-theme-switching])')).toHaveCount(1)
 	await page.mouse.move(0, 0)
-	// The preview run awaits a reply, so the indicator is tinted with the theme's green.
 	const indicator = page.locator('.agent-hud__logo--actions[data-agent-state="awaiting-input"]')
-	// The indicator eases its colours, so read once two samples agree.
 	const settled = async () => {
 		const read = () => indicator.evaluate(element => `${getComputedStyle(element).backgroundColor} ${getComputedStyle(element).color}`)
 		let previous = await read()
@@ -131,10 +126,8 @@ test("both themes name the run view's panels", async ({ desktop: { page } }) => 
 
 test("the light stripes keep their width on the screen when the zoom changes", async ({ desktop: { app, page } }) => {
 	await page.getByRole("button", { name: toggle }).click()
-	// The message log wears the stripes at full strength.
 	await page.getByRole("button", { name: "Show message log" }).click()
 	await expect(page.locator(".message-log .term-scanlines")).toBeVisible()
-	// One set of three stripes, in screen pixels: the widest of the stripes' own stops.
 	const stripes = () => page.evaluate(() => {
 		const image = getComputedStyle(document.querySelector(".message-log .term-scanlines")!, "::after").backgroundImage
 		const stops = [...image.matchAll(/([\d.]+)px/g)].slice(0, 6).map(stop => parseFloat(stop[1]))
@@ -151,7 +144,6 @@ test("in light only the reply panel lights its edge while the user is in it", as
 	await page.getByRole("button", { name: toggle }).click()
 	await expect(page.locator('html[data-theme="light"]:not([data-theme-switching])')).toHaveCount(1)
 	const edge = (panel: string) => page.locator(`.agent-hud__replyBox--${panel}`).evaluate(element => getComputedStyle(element, "::after").borderTopColor)
-	// Clicking the agent's message focuses its scroller, which must not light the panel.
 	const resting = await edge("agent")
 	await page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll").click()
 	await expect(page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll")).toBeFocused()

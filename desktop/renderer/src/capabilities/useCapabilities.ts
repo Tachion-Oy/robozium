@@ -1,7 +1,3 @@
-// Reads use the desktop client with one deadline and run only while
-// the selector is open; App owns this state and passes it to the selector.
-// Closing the selector forgets the reads, so reopening it never offers choices
-// older than the last save.
 import { useEffect, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"

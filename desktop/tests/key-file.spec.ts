@@ -18,7 +18,6 @@ async function openEnvironment(page: Page, backend: Backend) {
 	await backend.open()
 	await view(page, "Environment")
 	await expect(page.getByRole("region", { name: "Environment settings" })).toBeVisible()
-	// The chooser accepts a file only once settings have loaded, as Browse shows.
 	await expect(keyFile(page).getByRole("button", { name: "Browse file" })).toBeEnabled()
 }
 
@@ -44,7 +43,6 @@ test("a dropped key file with its password loads the keys at once; a wrong passw
 		form.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }))
 	}, content)
 	await expect(keyFile(page).getByLabel("Selected key file")).toHaveValue(".env.encrypt")
-	// The file needs its password before it can be sent: a modal prompt takes focus.
 	await expect(prompt(page)).toHaveAccessibleName("Use key file")
 	await expect(prompt(page)).toContainText("Enter the password .env.encrypt was encrypted with.")
 	await expect(prompt(page).getByLabel("Key file password")).toBeFocused()
@@ -61,7 +59,6 @@ test("a dropped key file with its password loads the keys at once; a wrong passw
 	await expect(keyFile(page).getByLabel("Selected key file")).toHaveValue("")
 	await expect(page.getByLabel("Current value for OPENROUTER_API_KEY")).toHaveText("●●●●●●●●")
 	await expect(restartNotice(page)).toHaveCount(0)
-	// The header learns that secrets are now available.
 	await expect.poll(() => credentialReads).toBeGreaterThan(1)
 
 	const body = String(uploads(backend)[1].body)
@@ -99,7 +96,6 @@ test("the key file prompt cancels with Escape or Cancel and keeps the rest of th
 	const choose = () => keyFile(page).getByLabel("Choose key file").setInputFiles({ name: ".env.encrypt", mimeType: "application/octet-stream", buffer: Buffer.from(content) })
 	await choose()
 	await expect(prompt(page).getByLabel("Key file password")).toBeFocused()
-	// Tab stays inside the modal prompt.
 	for (let step = 0; step < 4; step++) await page.keyboard.press("Tab")
 	await expect(prompt(page).locator(":focus")).toHaveCount(1)
 	await page.keyboard.press("Escape")

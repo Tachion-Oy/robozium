@@ -18,7 +18,6 @@ export interface Backend extends FakeBackend {
 	open: (options?: { awaitOverview?: boolean }) => Promise<void>
 }
 
-// Replace the fake backend's answers with this suite's own; each test adds handlers, then opens the app.
 export const test = native.extend<{ backend: Backend }>({
 	backend: async ({ desktop: { page }, fakeBackend }, use) => {
 		const { handlers, requests } = fakeBackend
@@ -28,7 +27,6 @@ export const test = native.extend<{ backend: Backend }>({
 		handlers.set("GET /models", response => json(response, catalogue))
 		handlers.set("GET /capabilities", response => json(response, []))
 		await use({ ...fakeBackend, open: async ({ awaitOverview = true } = {}) => {
-			// Only the requests of the document under test count.
 			requests.length = 0
 			await reloadApp(page)
 			if (awaitOverview) await expect(page.getByRole("button", { name: "New Project", exact: true })).toBeVisible()

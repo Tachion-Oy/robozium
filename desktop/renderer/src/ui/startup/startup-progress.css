@@ -1,7 +1,3 @@
-/* The Record level meter's segments, widened under the loader label and a
-   little taller. It takes the label's colour, and its unlit segments form a faint track
-   that shows how much remains. It sits in the gap between the label and the mark,
-   so showing it moves nothing. */
 .startup__progress {
   --startup-progress-height: 0.62rem;
   position: absolute;
@@ -39,7 +35,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* The keyframes are the Record meter's, in hud-controls.css. */
   .startup__progress[data-empty]
     .startup__progress-segment:first-child {
     animation: hud-recording-silent-blink 0.9s ease-in-out infinite alternate;

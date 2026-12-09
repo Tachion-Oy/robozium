@@ -55,7 +55,6 @@ test("hub file paths resolve inside the hub only, through symlinks too", async (
 		await expect(hubFilePath(hub, "outside/secret.txt")).rejects.toThrow("The file is outside the hub.")
 		await expect(hubFilePath(hub, "projects/missing.txt")).rejects.toThrow("The file does not exist.")
 
-		// A project is its folder's name alone, so it never reaches another hub folder.
 		expect(await projectFolderPath(hub, "demo")).toBe(path.join(hub, "projects/demo"))
 		for (const value of ["demo/documents", "", "..", ".", 42, null]) {
 			await expect(projectFolderPath(hub, value)).rejects.toThrow(/named by its folder|relative path inside the hub/)

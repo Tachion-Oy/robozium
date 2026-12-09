@@ -244,7 +244,6 @@ def test_removing_a_loaded_package_frees_its_labels_for_reimport(tmp_path, monke
         (folder / relative).write_bytes(
             content if isinstance(content, bytes) else content.encode()
         )
-    # Folders above a listed package are namespaces; their __init__.py never runs.
     (folder / "tools/__init__.py").write_text("raise AssertionError('executed')\n")
     write_config(tmp_path)
     monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(tmp_path / ".env.encrypt"))
@@ -254,7 +253,6 @@ def test_removing_a_loaded_package_frees_its_labels_for_reimport(tmp_path, monke
     assert client.delete(URL + "/imports/bundle").status_code == 200
     assert upload(client, name="replacement").status_code == 200
     assert (tmp_path / "local/imports/replacement/robozium.json").is_file()
-    # Removed and imported again before a restart, its labels are free once more.
     assert client.delete(URL + "/imports/replacement").status_code == 200
     response = upload(client, name="again")
     assert response.status_code == 200, response.text
@@ -275,7 +273,6 @@ def test_remove_rejects_cross_origin_requests_and_queued_runs(client, tmp_path):
         URL + "/imports/bundle", headers={"Origin": "https://elsewhere.example"}
     )
     assert response.status_code == 403
-    # A run queued before the import; the import itself locks out new runs.
     client.app.state.loaded_credentials.restart_required = False
     client.post("/projects", json={"name": "busy"})
     assert client.post("/run/create", json={"project": "busy"}).status_code == 200
@@ -439,7 +436,6 @@ def test_reset_forgets_cached_secrets_and_accepts_a_new_password(
         == 200
     )
     ciphertext = dotenv_values(tmp_path / ".env.encrypt")[name + "_ENCRYPTED"]
-    # A restarted process holds the ciphertext the desktop passes in, and no unlocked value.
     monkeypatch.delenv(name)
     monkeypatch.setenv(name + "_ENCRYPTED", ciphertext)
     restarted = TestClient(create_app(deployment=load_hub(start=tmp_path)))
@@ -676,7 +672,6 @@ def test_key_file_replaces_settings_only_when_its_password_opens_it(client, tmp_
     assert decrypt_env_values(dotenv_values(path), password="password") == {
         "TOKEN": "synthetic"
     }
-    # Outside first-start setup, the adopted keys apply after a restart.
     assert "TOKEN" not in os.environ
     assert replace_file(client, content, revision=initial).status_code == 409
     assert path.read_bytes() == content
@@ -746,7 +741,6 @@ def test_a_broken_import_is_reported_and_removable_while_others_load(tmp_path, m
     assert not (tmp_path / "local/imports/legacy").exists()
     assert [item["name"] for item in client.get(URL).json()["imports"]] == ["bundle"]
 
-    # Removing imports frees only the names they loaded: a built-in name stays taken.
     assert client.delete(URL + "/imports/bundle").status_code == 200
     builtin = next(
         row["name"] for row in client.get("/capabilities").json()
@@ -769,7 +763,6 @@ def test_changes_that_apply_on_restart_lock_runs_and_dependency_checks(client, t
         assert response.status_code == 423
         assert response.json()["detail"] == "Restart the app to apply your environment changes"
     assert client.get("/projects").json()[0]["run_id"] is None
-    # Settings and further imports stay available until the restart.
     assert save(client, [{"name": "SETTING", "value": "value"}]).status_code == 200
     other = tool(TOOL, **{"pkg/nested/__init__.py": "NAME = 'other_tool'\n"})
     assert upload(client, other, name="other").status_code == 200
@@ -815,7 +808,6 @@ def test_a_save_replaces_what_the_process_held_from_the_settings(client):
     assert "TOKEN_ENCRYPTED" not in os.environ
     assert os.environ["ADDED"] == "new-secret"
     assert client.get("/credentials").json()["restart_required"] is False
-    # Locking forgets the secret and keeps the settings that are not secret.
     assert client.post("/credentials/clear").json()["locked"] is True
     assert "ADDED" not in os.environ
     assert os.environ["TOKEN"] == "now-public"
@@ -826,7 +818,6 @@ def test_a_save_leaves_values_the_container_or_the_manual_file_set(
 ):
     monkeypatch.setenv("CONTAINER_SET", "from-container")
     (tmp_path / ".env").write_text("TOKEN=manual\n")
-    # As at startup: the manual .env is in the process before any save.
     load_environment_files()
     entries = [
         {"name": "CONTAINER_SET", "value": "saved"},
@@ -844,7 +835,6 @@ def test_a_save_unlocks_locked_secrets_and_a_wrong_password_changes_nothing(
     path = tmp_path / ".env.encrypt"
     monkeypatch.setenv("ROBOZIUM_ENCRYPTED_ENV_PATH", str(path))
     path.write_bytes(key_file({"OLD": "old-secret"}))
-    # As after a restart: the process holds the ciphertext and no unlocked value.
     load_environment_files()
     client = TestClient(create_app(deployment=load_hub(start=tmp_path)))
     assert client.get("/credentials").json()["locked"] is True
@@ -866,8 +856,6 @@ def test_a_refused_change_leaves_the_app_unlocked(client):
 
 
 def test_a_run_waiting_on_a_change_does_not_start(client):
-    # prepare_run checks under the lock writers hold, so a run request that waited
-    # for an import to finish is refused too.
     client.post("/projects", json={"name": "idle"})
     client.app.state.loaded_credentials.restart_required = True
     with pytest.raises(RestartRequiredError):

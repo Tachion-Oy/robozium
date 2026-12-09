@@ -26,7 +26,6 @@ test("desktop mock image starts rootless and retains projects in a new container
 	async function cleanup() {
 		if (cleaned) return
 		cleaned = true
-		// Every step runs, so one failure cannot leave the others' containers or image behind.
 		const failures: unknown[] = []
 		for (const step of [
 			() => controller.close(),
@@ -35,7 +34,6 @@ test("desktop mock image starts rootless and retains projects in a new container
 				if (ids) podman(["rm", "--force", ...ids.split(/\s+/)])
 			},
 			() => {
-				// A failed build leaves no image. Untagging keeps the layers, which Podman would delete with the image, for the next build's cache.
 				if (podman(["images", "--quiet", `localhost/${project}-api`]).trim()) podman(["untag", `localhost/${project}-api`])
 			},
 		]) {
@@ -85,15 +83,12 @@ test("desktop mock image starts rootless and retains projects in a new container
 			"present = [str(p) for p in private if p.exists()]",
 			"assert not present, present",
 		].join("; ")])
-		// The Robozium skill names these programs to the agent for shell commands.
 		podman(["run", "--rm", "--network", "none", "--entrypoint", "sh", `localhost/${project}-api`, "-c",
 			"for program in zip unzip tar gzip bzip2 xz base64 sha256sum file jq python3 uv soffice git curl wget; do command -v \"$program\" >/dev/null || { echo \"missing: $program\" >&2; exit 1; }; done"])
-		// A skill's first save creates the tool-data folder in the hub; the next start must accept it.
 		const environment = backendEnvironment("mock", port)
 		const saved = path.join(path.dirname(path.dirname(projectDirectory)), path.relative(environment.ROBOZIUM_HUB_ROOT, environment.ROBOZIUM_TOOL_DATA_DIR), "email/signature.json")
 		fs.mkdirSync(path.dirname(saved), { recursive: true })
 		fs.writeFileSync(saved, "{}\n")
-		// Restart app: the container stops with the app and the next launch replaces it.
 		const containerIds = () => podman(["ps", "--all", "--quiet", "--filter", `label=fi.tachion.robozium.desktop.project=${project}`]).trim().split(/\s+/).filter(Boolean)
 		const before = containerIds()
 		await controller.close()
@@ -107,10 +102,9 @@ test("desktop mock image starts rootless and retains projects in a new container
 		assert.equal(fs.readFileSync(marker, "utf8"), "retained desktop data\n")
 		assert.equal(fs.readFileSync(saved, "utf8"), "{}\n")
 	} catch (error) {
-		// The build and start log, then the API's own output, which holds a Python traceback.
 		for (const log of [() => fs.readFileSync(path.join(runtime, ".runtime/logs/container.log"), "utf8").slice(-20_000), () => podman(["logs", "--tail", "200", `${project}-api`])]) {
 			try { process.stderr.write(log()) }
-			catch { /* Preserve the original build or API failure. */ }
+			catch {}
 		}
 		throw error
 	}

@@ -1,7 +1,3 @@
-/* Project overview: base and light-theme presentation. */
-
-/* Base */
-
 @keyframes hud-overview-loading-dots {
   from {
     clip-path: inset(0 100% 0 0);
@@ -11,8 +7,6 @@
   }
 }
 
-/* The large buttons under the overview and the launch chooser. Their dress is
-   the theme's button (hud-button.css); the label is lettering art. */
 .agent-hud__start {
   flex: 0 0 auto;
   display: inline-flex;
@@ -58,7 +52,6 @@
   color: var(--hud-input-placeholder);
 }
 
-/* Light fields: plain paper, lightly sunk, in a ring of the accent when in use. */
 :root[data-theme="light"] .agent-hud__project-input {
   border-color: var(--hud-field-edge);
   border-radius: var(--hud-field-radius);
@@ -71,20 +64,11 @@
   outline-offset: 1px;
 }
 
-/* Dark fields: what the user types or drops into, a lighter shade than the dark
-   round it. An octagon drawn by the element alone, as an input takes no pseudo
-   element: it is clipped to the shape; its border is transparent over a layer
-   of the edge's colour, which so shows along the straight sides; a layer of the
-   fill covers the inside; and a triangle of the edge's colour in each corner
-   turns the fill's square corner into the cut one. The edge's colour is opaque,
-   so it is the same over the fill and beside it. */
 :root[data-theme="dark"] :is(.agent-hud__project-input, .agent-hud__environment-import, .agent-hud__environment-editor) {
   --field-cut: 0.6rem;
-  /* Wider than a hairline: at a zoom between whole pixels 1px comes out uneven. */
   --field-ring: 1.5px;
   --field-edge: color-mix(in oklab, var(--term-blue) 45%, var(--hud-input-bg));
   --field-fill: color-mix(in oklab, var(--term-blue) 13%, var(--hud-input-bg));
-  /* The triangle's side, for an edge as wide on the cut as on the straight sides. */
   --field-corner: calc(var(--field-cut) + var(--field-ring) * 1.4142);
   --field-slope: var(--field-edge) calc(50% - 0.4px), transparent calc(50% + 0.4px);
   border: var(--field-ring) solid transparent;
@@ -104,7 +88,6 @@
   );
 }
 
-/* A focused field's edge lights up; an outline would be cut off by its shape. */
 :root[data-theme="dark"] .agent-hud__project-input:focus-visible {
   --field-edge: color-mix(in oklab, var(--term-blue) 85%, white);
 }
@@ -166,12 +149,6 @@
   }
 }
 
-/* The summary takes the row's free space but never less than its narrowest
-   columns (8rem + 8rem + 5rem, two 0.75rem gaps and the 0.25rem inset); when the
-   buttons no longer fit beside it, they wrap below it, starting at the left, and
-   wrap among themselves when one line is too short. A window narrower still
-   clips the summary's last column inside the row; nothing scrolls sideways. A
-   min-content width would let the 8–16rem name column grow to its maximum. */
 .agent-hud__project-summary {
   flex: 1 1 22.75rem;
   min-width: min(22.75rem, 100%);
@@ -186,9 +163,6 @@
   overflow: hidden;
 }
 
-/* Hovering anywhere on a row, its buttons included, tints it so the eye can
-   follow a button to its project name. The row itself does nothing on click,
-   so the cursor stays an arrow. */
 .agent-hud__project-row {
   padding-block: 0.48rem;
   border-bottom: 1px solid color-mix(in oklab, var(--term-blue) 20%, transparent);
@@ -198,13 +172,10 @@
   background: rgba(64, 200, 255, 0.1);
 }
 
-/* The status column's width. Dark's is wider, for the lamp before each status. */
 .agent-hud__projects-table {
   --status-column: 9.5rem;
 }
 
-/* Dark: a lamp before each status, hollow for a project at rest and lit in the
-   status colour for one that is live. The column's heading clears it. */
 :root[data-theme="dark"] .agent-hud__row-status::before {
   content: "";
   display: inline-block;
@@ -225,11 +196,6 @@
   padding-left: 1.25rem;
 }
 
-/* Dark: the table sits in a panel (hud-panels.css). Its scrollbar is always
-   there, at one strength: one that shows only on hover vanishes when reached
-   for, since the pointer over the bar itself does not hover the list. Its space
-   is kept whether the list overflows or not, so the rows never shift, and it
-   stands off from the buttons. */
 :root[data-theme="dark"] .agent-hud__project-view.agent-hud__panel {
   padding: 1.6rem 1.4rem 1.3rem;
 }
@@ -240,7 +206,6 @@
   scrollbar-color: color-mix(in oklab, var(--term-blue) 50%, transparent) transparent;
 }
 
-/* Light: the same always-there scrollbar, in the accent, on the screen's edge. */
 :root[data-theme="light"] .agent-hud__project-view > .agent-hud__table-scroll {
   padding-right: 0.8rem;
   scrollbar-gutter: stable;
@@ -267,7 +232,6 @@
   overflow-wrap: anywhere;
 }
 
-/* What a chip's colour means: a lamp in each of the three colours before its meaning. */
 .agent-hud__capability-legend {
   font-size: 0.85em;
   letter-spacing: 0.08em;
@@ -299,7 +263,6 @@
   box-shadow: 0 0 6px var(--lamp);
 }
 
-/* Light: a chip that is off is a pale key under a plate-coloured tag, so its lamp is the plate's colour. */
 :root[data-theme="light"] .agent-hud__capability-legend > [data-lamp="off"] {
   --lamp: var(--hud-plate-bg);
 }
@@ -325,7 +288,6 @@
   opacity: 0.85;
 }
 
-/* Dark: a filled block in the chip's colour with dark letters, as the project badge. */
 :root[data-theme="dark"] .agent-hud__capability-badge {
   padding: 0.2em 0.5em;
   border: 0;
@@ -343,8 +305,6 @@
   flex-wrap: wrap;
   gap: 1rem;
 }
-
-/* Light theme */
 
 :root[data-theme="light"] .agent-hud__project-view [class*="text-shadow"] {
   text-shadow: none;
@@ -365,8 +325,6 @@
   color: var(--hud-status-opening);
   text-shadow: none;
 }
-/* The overview is a screen, as the run view's panels are (hud-panels.css), and
-   wears the same stripes. */
 :root[data-theme="light"] .agent-hud__project-view {
   --stripe-strength: var(--hud-stripe-strength);
   position: relative;
@@ -381,9 +339,6 @@
   background-blend-mode: multiply, normal;
   box-shadow: var(--hud-screen-shadow);
 }
-/* Environment, Dependencies and the launch chooser sit on the HUD itself, as in
-   dark: their sections are the screens, and an outer one would leave their
-   inputs on a near-matching background. */
 :root[data-theme="light"] .agent-hud__project-view:is(.agent-hud__settings-view, .agent-hud__capability-selector) {
   padding: 0;
   border: 0;
@@ -394,7 +349,6 @@
 :root[data-theme="light"] .agent-hud__projects-table {
   --status-column: 9rem;
 }
-/* A project's row is a card on the screen; the pointer tints it with the accent. */
 :root[data-theme="light"] .agent-hud__project-row {
   min-height: 3.4rem;
   padding: 0.42rem 0.62rem;

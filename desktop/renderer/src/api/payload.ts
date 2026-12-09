@@ -1,8 +1,6 @@
-// Validate decoded backend payloads against each module's schema. Transport stays in client.ts.
 import { z } from "zod"
 import { ApiError } from "./client"
 
-// Zod would otherwise probe `new Function`, which the renderer's CSP blocks and reports as a violation.
 z.config({ jitless: true })
 
 /** A string with at least one non-whitespace character. */

@@ -75,8 +75,6 @@ class EnvironmentService:
             name: EnvironmentImport(name=name, capabilities=[], variables=[], error=error)
             for name, error in hub.local_packages.broken.items()
         }
-        # Labels this process loaded from imports. They stay loaded until restart, but
-        # count as taken only while an import that provides them is still present.
         self._loaded_import_labels = {
             capability.name for capabilities in loaded.values() for capability in capabilities
         }
@@ -166,7 +164,6 @@ class EnvironmentService:
     def reset(self) -> None:
         """Discard saved settings only while runs and background work are stopped."""
         with self._projects.stopped_runs():
-            # Locked first: a reset that fails partway has still changed the files.
             self._credentials.restart_required = True
             self._credentials.reset()
 
@@ -187,7 +184,6 @@ class EnvironmentService:
             with TemporaryDirectory(
                 prefix=".upload-", dir=self._destination
             ) as temporary:
-                # Reuse the startup loader's imports/<package> layout during validation.
                 stage = Path(temporary) / "imports" / name
                 self._copy_upload(paths, stage)
                 result = self._inspect_package(stage, paths)
@@ -207,7 +203,6 @@ class EnvironmentService:
                 self._destination.resolve()
             ):
                 raise ValueError("The imported folder must stay inside local/imports/")
-            # Locked first: a delete that fails partway has still changed the files.
             self._credentials.restart_required = True
             if destination.exists():
                 shutil.rmtree(destination)
@@ -248,7 +243,6 @@ class EnvironmentService:
                 raise ValueError("Invalid or duplicate dotenv assignment")
             if binding.key is not None:
                 values[binding.key] = binding.value
-        # Reuse RoboZ's name and value validation; do not interpolate or execute values.
         serialize_env(values)
         return values
 

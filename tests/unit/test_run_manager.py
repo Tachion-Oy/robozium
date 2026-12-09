@@ -67,7 +67,7 @@ def busy(input: Empty, messages: list[Message]) -> Str:
     """Spin forever in short Python steps so an injected interrupt can land."""
     while True:
         time.sleep(0.02)
-    return Str(value="unreachable")  # noqa: B007 — keeps the return type honest
+    return Str(value="unreachable")  # noqa: B007
 
 
 def _busy_factory(
@@ -220,8 +220,6 @@ def test_manager_builds_a_route_that_closes_over_its_run_state() -> None:
             background_agents=(),
         )
 
-    # Dependency inspection and other construction outside a run sees the
-    # configured static default.
     assert static_route.resolve().model_name == "first"
 
     manager = RunManager(
@@ -272,9 +270,7 @@ def test_manager_refuses_a_model_switch_that_cannot_work() -> None:
 
             def invoke(self) -> None:
                 emit(RunLifecycleEvent(kind="started", agent_name="root", sequence=0))
-                # The root's last model call: 95,000 tokens.
                 emit(reply(95_000))
-                # A delegate's own, smaller conversation does not count.
                 emit(
                     RunLifecycleEvent(
                         kind="started",
@@ -309,7 +305,6 @@ def test_manager_refuses_a_model_switch_that_cannot_work() -> None:
     run_id = manager.create(_project())
     assert manager.start_run(run_id)
 
-    # While a delegate works, the selector's model is not the one answering.
     assert delegated.wait(timeout=5.0)
     with pytest.raises(ModelSwitchRefusedError) as busy:
         manager.replace_orchestrator_endpoint(run_id, roomy)
@@ -321,7 +316,6 @@ def test_manager_refuses_a_model_switch_that_cannot_work() -> None:
     continue_delegate.set()
     assert waiting.wait(timeout=5.0)
 
-    # 95,000 tokens do not fit 100,000 with 15 % to spare.
     with pytest.raises(ModelSwitchRefusedError) as refusal:
         manager.replace_orchestrator_endpoint(run_id, small)
     assert str(refusal.value) == (
@@ -437,8 +431,6 @@ def test_api_user_io_returns_none_when_prompt_times_out() -> None:
     control = RunControl(_project(), _TEST_DEFAULT_ENDPOINT, history_limit=5000)
     io = ApiUserIO(control)
 
-    # A real (tiny) timeout: if it were not forwarded to the registry's event.wait,
-    # this would block forever instead of returning None.
     assert io.request_input("question?", timeout=0.01) is None
     assert control.snapshot()["current_prompt_id"] is None
 
@@ -463,7 +455,6 @@ def test_api_user_io_notify_streams_message_event_to_sink() -> None:
     assert state["status"] == "queued"
     assert state["current_prompt_id"] is None
     assert state["current_prompt"] is None
-    # Subscribers receive the run's normalized ordering.
     assert isinstance(emitted[1], MessageEvent)
     assert first.sequence == 1
     assert emitted[1].sequence == 2
@@ -475,7 +466,6 @@ def test_api_user_io_records_a_question_in_the_run_history() -> None:
     io = ApiUserIO(control)
 
     assert io.request_input("question?", timeout=0.01) is None
-    # The wait after a failed model call asks with empty text.
     assert io.request_input("", timeout=0.01) is None
 
     recorded = [
@@ -595,8 +585,6 @@ def test_run_event_snapshots_detach_nested_runtime_data() -> None:
 
 
 def test_run_event_snapshots_keep_message_truncation() -> None:
-    # The desktop message log hides a message removed from the agent's context at
-    # threshold 0; it reads these exact numbers, so a RoboZ change to them fails here.
     events = RunEvents(message_history_limit=5000)
     events.dispatch(MessageEvent(Message(role=Role.USER, content="status", truncation=NO_MESSAGE), sequence=1))
     events.dispatch(MessageEvent(Message(role=Role.ERROR, content="retry", truncation=ERROR_RETRY), sequence=2))
@@ -864,7 +852,7 @@ def test_manager_cancel_running_thread_marks_cancelled() -> None:
     run_id = manager.create(_project())
     assert manager.start_run(run_id)
     _wait_status(manager, run_id, {"running"})
-    time.sleep(0.1)  # let the thread enter the busy tool loop
+    time.sleep(0.1)
     running_state = manager.get_run(run_id)
     assert running_state is not None
     run_pipe = pipes[0]
@@ -875,7 +863,6 @@ def test_manager_cancel_running_thread_marks_cancelled() -> None:
     assert run_pipe.cancelled is True
     assert _wait_status(manager, run_id, {"cancelled"})["status"] == "cancelled"
 
-    # The interrupted worker thread must actually unwind (this is the delete gate).
     state = manager.get_run(run_id)
     assert state is not None
     deadline = time.monotonic() + 5.0
@@ -1036,7 +1023,6 @@ def test_manager_cancelled_run_does_not_enter_syncing_state() -> None:
 def test_manager_project_is_busy_tracks_thread_liveness_and_forget() -> None:
     manager = _manager(_busy_factory, hub_name="TestHub")
     run_id = manager.create(_project("busy-proj"))
-    # Not started yet: no live thread, so not busy.
     assert manager.project_is_busy("busy-proj") is False
 
     assert manager.start_run(run_id)
@@ -1048,7 +1034,6 @@ def test_manager_project_is_busy_tracks_thread_liveness_and_forget() -> None:
 
     assert manager.cancel(run_id) is True
     _wait_status(manager, run_id, {"cancelled"})
-    # Once the thread unwinds the project is no longer busy (safe to delete).
     deadline = time.monotonic() + 5.0
     while manager.project_is_busy("busy-proj") and time.monotonic() < deadline:
         time.sleep(0.02)

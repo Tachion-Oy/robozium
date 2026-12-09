@@ -1,35 +1,20 @@
-/*  Light palette, terminal raster, stream typography, and navigation  */
-
-/*  Light theme tuning
-    Strength multipliers for the places that still mix an accent by hand: the run
-    indicator, the startup loader, the project badge and the toasts. Each scales
-    the percentage of colour mixed in at that spot, so 1 keeps today's look,
-    1.3 is 30% stronger and 0.7 is 30% weaker (capped at 100%). Keys, selectors,
-    rows and panels take their colours from the names in the next block and do
-    not read these. */
 :root[data-theme="light"] {
-    --tune-fill: 1;         /* accent tint in button and row backgrounds */
-    --tune-hover-fill: 1;   /* the same while hovered or focused */
-    --tune-edge: 1;         /* accent in borders and button edges */
-    --tune-hover-edge: 1;   /* the same while hovered or focused */
-    --tune-text: 1;         /* accent in label and status text */
-    --tune-glow: 1;         /* accent glows and coloured shadows */
-    --tune-hover-glow: 1;   /* the same while hovered or focused */
-    --tune-sheen: 1;        /* white top highlights and lightened surfaces */
-    --tune-shadow: 1;       /* neutral drop shadows */
-    --tune-line: 1;         /* neutral (non-accent) borders */
+    --tune-fill: 1;
+    --tune-hover-fill: 1;
+    --tune-edge: 1;
+    --tune-hover-edge: 1;
+    --tune-text: 1;
+    --tune-glow: 1;
+    --tune-hover-glow: 1;
+    --tune-sheen: 1;
+    --tune-shadow: 1;
+    --tune-line: 1;
 }
-/*  Narrow a knob to one area by setting it on that area, for example:
-    :root[data-theme="light"] .agent-hud__logo { --tune-fill: 1.4; }          run indicator
-    :root[data-theme="light"] .agent-error-toast { --tune-fill: 1.4; }        toasts */
 
 :root[data-theme="light"] {
     color-scheme: light;
-    /* The shade the vignette darkens the terminal's edges with. Keep the
-       opacity between 0 and 1. */
     --light-stream-shade-color: 31 36 44;
     --light-stream-shade-opacity: 0.1;
-    /* The stream's paper, under its stripes and scan lines. */
     --light-stream-canvas: #fffdf6;
     --stream-ink: #242b45;
     --stream-ink-bleed: 1px;
@@ -56,16 +41,9 @@
     --term-scanline-color: rgb(
     49 55 70 / calc(0.56 * var(--term-scanline-opacity))
   );
-    /* The stream's screen effect: thin pink, mint and blue stripes over the paper,
-       and faint scan lines. Drawn in the page's pixels they would grow with the
-       zoom, and their colours would beat against the screen's pixels differently
-       at each one. So they are divided by the zoom (--zoom, kept by
-       theme/zoom.ts) and keep one width on the screen: the width three page
-       pixels to a set of stripes, and four to a scan line, have at 170%. */
     --term-scanline-size: calc(4px * 1.7 / var(--zoom, 1));
     --term-rgb-mask-opacity: 0.22;
     --term-rgb-mask-size: calc(3px * 1.7 / var(--zoom, 1));
-    /* The HUD's screens wear the stripes at a third of that strength. */
     --hud-stripe-strength: calc(var(--term-rgb-mask-opacity) * 0.33);
     --term-bloom-color: rgba(255, 255, 255, 0.16);
     --term-vignette: radial-gradient(
@@ -77,10 +55,7 @@
       ) 135%
     );
     --hud-lab-canvas: var(--light-stream-canvas);
-    /* The HUD's face. The message log keeps the terminal's. */
     --font-agent-input: var(--font-sono), ui-monospace, SFMono-Regular, Menlo, monospace;
-    /* The HUD is a beige case with near-white screens set into it; its ink is a
-       dark purple and its accent, for focus, links and scroll bars, a violet. */
     --hud-box-bg: #d9d5cc;
     --hud-input-bg: #fbf9f4;
     --hud-input-text: #2a1746;
@@ -88,43 +63,30 @@
     --hud-box-border: #62686b;
     --hud-input-border: #8b8792;
     --hud-accent: #5b3fb0;
-    /* Edges are mixed from the accent, so they belong with it. */
     --hud-edge-ink: color-mix(in oklab, var(--hud-accent) 72%, var(--hud-control-ink));
-    /* A screen is where the user reads or types: the run view's two panels and the
-       overview. It is sunk into the case. */
     --hud-screen-radius: 0.5rem;
     --hud-screen-edge: color-mix(in oklab, var(--hud-box-bg) 46%, var(--hud-edge-ink));
     --hud-screen-shadow:
       inset 0 0.14rem 0.34rem color-mix(in oklab, var(--hud-control-ink) 15%, transparent);
-    /* A card lies on a screen or on the case: a project's row, a box in Environment,
-       a menu. A floating one casts the larger shadow. */
     --hud-card-bg: #fffefa;
     --hud-card-radius: 0.42rem;
     --hud-card-edge: color-mix(in oklab, var(--hud-box-bg) 60%, var(--hud-edge-ink));
     --hud-card-shadow: 0 0.1rem 0.18rem color-mix(in oklab, var(--hud-control-ink) 10%, transparent);
     --hud-float-shadow: 0 0.5rem 1.1rem color-mix(in oklab, var(--hud-control-ink) 24%, transparent);
-    /* A field is typed into. */
     --hud-field-bg: #fffefb;
     --hud-field-radius: 0.34rem;
     --hud-field-edge: color-mix(in oklab, var(--hud-box-bg) 42%, var(--hud-edge-ink));
     --hud-field-shadow: inset 0 0.1rem 0.2rem color-mix(in oklab, var(--hud-control-ink) 11%, transparent);
-    /* Tints of the accent on a screen: a band behind a heading row or code, the
-       rule between cells, a link. */
     --hud-band: color-mix(in oklab, var(--hud-accent) 9%, var(--hud-input-bg));
     --hud-rule: color-mix(in oklab, var(--hud-accent) 26%, var(--hud-input-bg));
     --hud-link: color-mix(in oklab, var(--hud-accent) 70%, var(--hud-control-ink));
-    /* A plate names something: the project, a panel, a section, a table's columns. */
     --hud-plate-bg: #3d2a85;
     --hud-plate-ink: #fffdf6;
     --hud-plate-radius: 0.34rem;
-    /* The cap of a key that only tends the view: zoom, copy, a selector. */
     --hud-key-cap: #f1eee7;
-    /* A dialog dims the HUD behind it with the ink. */
     --hud-dialog-dim: color-mix(in oklab, var(--hud-control-ink) 50%, transparent);
     --hud-grid-color: #8e9695;
     --hud-control-ink: #21103d;
-    /* A project's status keeps the dark theme's order of colours, deep enough
-       to read as text on a screen. */
     --hud-status-running: #14806a;
     --hud-status-waiting: #c0610d;
     --hud-status-syncing: #7c8413;
@@ -148,8 +110,6 @@
     color: var(--hud-input-text);
     background: var(--hud-lab-canvas);
 }
-/* The message log and the startup backdrop keep their own muted colours. They read
-   several of the HUD's names, so they name their own values for those again. */
 :root[data-theme="light"] :is(.message-log, .terminal-backdrop) {
     --hud-box-bg: #dcd8cf;
     --hud-input-bg: #f1ede5;
@@ -174,9 +134,6 @@
     --term-glow-lime: var(--term-glow-green);
     --term-glow-lime-strong: var(--term-glow-green);
 }
-/* The stripes are named on each thing that wears them, which says how strong its
-   own are (--stripe-strength): the stream's overlay here, the HUD's screens in
-   their stylesheets. */
 :root[data-theme="light"] .term-scanlines::after,
 :root[data-theme="light"] .agent-hud__replyBox::before,
 :root[data-theme="light"] .agent-hud__project-view,

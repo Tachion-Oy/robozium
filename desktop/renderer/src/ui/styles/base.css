@@ -1,8 +1,3 @@
-/* ---------------------------------------------------------------------------
- * Base layer
- * ------------------------------------------------------------------------- */
-
-/* The HUD is the window's whole client area: the page itself never scrolls. */
 html,
 body {
   height: 100%;
@@ -18,8 +13,6 @@ body {
 }
 
 html {
-  /* One density control scales the terminal stream, title, HUD chrome,
-     selectors and feedback surfaces together. */
   font-size: var(--app-ui-root-font-size);
 }
 

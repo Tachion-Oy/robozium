@@ -1,8 +1,3 @@
-// Every project is one row with its status and buttons. Rows are not buttons: Launch reads
-// Open on a row with a run to open. Cancel is red as the HUD's Cancel and Delete are: a row
-// never offers Cancel and Delete together. A narrow row wraps its buttons onto a second
-// line, starting at the left. A first listing that fails is reported in a toast with Retry
-// instead of showing an empty hub.
 import { useState } from "react"
 import {
 	isActiveRunStatus,
@@ -27,7 +22,6 @@ type ProjectOverviewProps = {
 	onStartHere: () => void
 }
 
-// The status column's width is the theme's (project-overview.css).
 const COLS = "grid-cols-[var(--status-column)_minmax(8rem,16rem)_5rem]"
 const HUD_TEXT =
 	"font-[family-name:var(--font-agent-input)] text-[color:var(--hud-input-text)]"
@@ -92,9 +86,7 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 }) {
 	const [confirmingDelete, setConfirmingDelete] = useState(false)
 	const display = statusDisplay(project.status, locked)
-	// A project at rest has a hollow lamp before its status in dark; any other a lit one.
 	const live = !locked && project.status !== ProjectStatus.Dormant
-	// A live run opens; a dormant project launches.
 	const canOpen = !locked && isActiveRunStatus(project.status) && project.runId !== null
 	const canCancel =
 		isActiveRunStatus(project.status) ||
@@ -183,7 +175,6 @@ export function ProjectOverview({ projects, mutations, navigationPending, locked
 			</div>
 		)
 	}
-	// The toast reports the failure; the view stays empty rather than claiming no projects.
 	if (projects.loadError !== null) return <div className="agent-hud__project-view agent-hud__overview-loading">
 		<Toast tone="error" title="Could not load projects" message={projects.loadError} actions={[{ label: "Retry", onClick: projects.refresh }]} />
 	</div>

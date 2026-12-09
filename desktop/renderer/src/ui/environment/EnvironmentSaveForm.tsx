@@ -1,7 +1,3 @@
-// Desktop import paths: the save shows its own outcome, so the form only waits for it,
-// and the encryption password is entered in the password dialog instead of inline fields.
-// Save, the restart controls the panel passes in, and Reset share one row; Reset acts
-// on its click and reports in a toast, so the buttons never move.
 import { useState, type ReactNode, type SubmitEvent } from "react"
 import { HudButton } from "../hud/HudButton"
 import { PasswordDialog } from "../hud/PasswordDialog"
@@ -34,8 +30,6 @@ export function EnvironmentSaveForm({
 		if (needsPassword) setAsking(true)
 		else void onSave("")
 	}
-	// The dialog closes whether or not the save succeeds: a failure's reason shows as a toast,
-	// which an open modal dialog would hide, and the edits stay for another try.
 	const save = async (password: string) => {
 		await onSave(password)
 		setAsking(false)
@@ -51,7 +45,6 @@ export function EnvironmentSaveForm({
 		}
 	}
 
-	// The dialog's form sits beside this one; forms cannot nest.
 	return (
 		<>
 			<form

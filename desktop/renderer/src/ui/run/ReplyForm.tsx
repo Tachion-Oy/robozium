@@ -1,4 +1,3 @@
-// The composer can focus the reply on open.
 import type { SubmitEventHandler } from "react"
 import { useDropzone } from "react-dropzone"
 import {

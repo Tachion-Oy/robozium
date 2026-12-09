@@ -1,6 +1,3 @@
-// The displayed run and its reply, interrupt and cancel writes come from
-// the desktop owners as props; their owners report failures. Dictation comes
-// from App, so a recording outlives view switches.
 import type { Dispatch, SetStateAction } from "react"
 import type { ReplyAttachmentsModel } from "../../attachments/useReplyAttachments"
 import type { UseDictationResult } from "../../dictation/useDictation"
@@ -52,7 +49,6 @@ export function RunHud({
 	}
 	const handleSubmit = async () => {
 		const submittedDraft = draft
-		// The owner reports failures; an acknowledged reply clears only an unchanged draft.
 		if (await mutations.reply(draft, attachments) === "acknowledged") {
 			onDraftChange((current) =>
 				current === submittedDraft ? "" : current,

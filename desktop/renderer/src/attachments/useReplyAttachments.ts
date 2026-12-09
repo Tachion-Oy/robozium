@@ -1,8 +1,3 @@
-// Rewritten for desktop: React state holds what the composer shows, and one queue
-// per run sends the requests in order and reports through setState. Requests go
-// through the desktop client under a deadline and end with the queue; restored
-// previews load from the backend origin. Without a run there is nothing to upload
-// or retry.
 import { useLayoutEffect, useRef, useState } from "react"
 import type { FileRejection } from "react-dropzone"
 import { ApiError, type DesktopApiClient } from "../api/client"
@@ -58,9 +53,6 @@ function rejectionReason({ file, errors }: FileRejection): string {
 export function useReplyAttachments(client: DesktopApiClient, runId: string | null, ended = false): ReplyAttachmentsModel {
 	const [state, setState] = useState<ReplyAttachmentsState>(IDLE)
 	const queue = useRef<AttachmentQueue | null>(null)
-	// A queue per run. Leaving or ending the run drops local state; server attachments stay.
-	// It starts before the paint: the reply form mounts in the render that names the run, and
-	// its Add files button exists only once the queue says files can be added.
 	useLayoutEffect(() => {
 		if (ended) return
 		const started = startAttachmentQueue(client, runId, setState)
@@ -101,8 +93,6 @@ type Entry = ReplyAttachment & {
 	uploadId?: string
 }
 
-// A reopened composer waits for the previous queue's in-flight requests before
-// reading the backend's pending attachments.
 const pendingQueues = new Map<string, Promise<void>>()
 
 /**
@@ -131,7 +121,6 @@ function startAttachmentQueue(client: DesktopApiClient, runId: string | null, se
 		const isBusy = running || operations.length > 0
 		const inSync = loaded && !needsSync && !clearing
 		return {
-			// An attachment disappears once its removal starts, unless the removal failed.
 			items: entries
 				.filter(entry => !entry.discard || entry.status === "failed")
 				.map(({ url, name, kind, serverId, status }) => ({ url, name, kind, serverId, status })),
@@ -194,7 +183,6 @@ function startAttachmentQueue(client: DesktopApiClient, runId: string | null, se
 			if (!entry.serverId && entry.uploadId) entry.serverId = pending.find(item => item.uploadId === entry.uploadId)?.id
 			if (entry.serverId && !entry.discard) entry.status = "ready"
 		}
-		// Server entries precede files added while the restoration request was pending.
 		const restored = pending.map(attachment => entries.find(entry => entry.serverId === attachment.id) ?? adopt(attachment))
 		entries = [...restored, ...entries.filter(entry => !entry.serverId)]
 		loaded = true
@@ -215,7 +203,6 @@ function startAttachmentQueue(client: DesktopApiClient, runId: string | null, se
 		} catch (cause) {
 			if (!active) return
 			entry.status = entry.discard ? "removing" : "failed"
-			// Pause the rest of the batch so a retried attachment keeps its position.
 			needsSync = true
 			fail(cause)
 		}
@@ -316,7 +303,6 @@ function startAttachmentQueue(client: DesktopApiClient, runId: string | null, se
 					try {
 						const accepted = await send(submitted.length > 0)
 						if (active && accepted) submitted.forEach(forget)
-						// A response for a stopped queue must not clear the next run's text draft.
 						resolve(active && accepted)
 					} catch (cause) {
 						if (submitted.length && active && (!(cause instanceof ApiError) || cause.kind !== "http" || (cause.status ?? 500) >= 500)) {

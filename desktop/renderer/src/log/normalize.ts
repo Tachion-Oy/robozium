@@ -1,5 +1,3 @@
-// Plain object checks; the desktop renderer has no zod dependency.
-
 export type AssistantParsedContent = {
 	kind: "assistant"
 	action: string

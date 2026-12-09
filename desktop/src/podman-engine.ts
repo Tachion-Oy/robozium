@@ -105,7 +105,6 @@ export class PodmanEngine implements ContainerEngine {
 		if (info.host?.security?.rootless !== true) {
 			throw new Error("Podman runs as root here. Start Robozium as your own user, not as root.")
 		}
-		// Beyond the user's own ID, the image's own user needs its UID and GID mapped to unpack.
 		const mapped = (ranges?: { size?: number }[] | null) => (ranges ?? []).reduce((total, range) => total + (range.size ?? 0), 0)
 		if (Math.min(mapped(info.host.idMappings?.uidmap), mapped(info.host.idMappings?.gidmap)) <= SUBORDINATE_IDS) {
 			const range = `100000-${100000 + SUBORDINATE_IDS - 1}`
@@ -154,17 +153,14 @@ export class PodmanEngine implements ContainerEngine {
 
 	async run(container: BackendContainer, call: EngineCall): Promise<void> {
 		const volumes = container.mounts.flatMap(mount => {
-			// `--volume` separates its fields with colons; a path holding one cannot be mounted exactly.
 			if (mount.source.includes(":") || mount.destination.includes(":")) {
 				throw new Error(`Podman cannot mount ${mount.source}, because its path contains a colon. Choose another hub folder.`)
 			}
 			return ["--volume", `${mount.source}:${mount.destination}${mount.writable ? "" : ":ro"}`]
 		})
-		// Values go through a file only this user can read, so no other process can read them from the command line.
 		const environment = Object.entries(container.environment).map(([name, value]) => `${name}=${value}\n`).join("")
 		rmSync(container.environmentFile, { force: true })
 		writeFileSync(container.environmentFile, environment, { mode: 0o600, flag: "wx" })
-		// Podman refuses to overwrite the record of an earlier container.
 		rmSync(container.idFile, { force: true })
 		try {
 			await this.command([

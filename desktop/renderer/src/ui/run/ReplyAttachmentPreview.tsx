@@ -1,11 +1,8 @@
-// One composer attachment tile: images preview from the backend with
-// crossorigin; other files show a generic document labelled with their extension.
 import { useState } from "react"
 import type { ReplyAttachment } from "../../attachments/useReplyAttachments"
 
 export function ReplyAttachmentPreview({ attachment, onRemove }: { attachment: ReplyAttachment; onRemove: () => void }) {
 	const [loaded, setLoaded] = useState<"loading" | "loaded" | "error">("loading")
-	// The backend may decide a pasted image is a plain file; that tile needs no loading.
 	const status = attachment.kind === "image" ? loaded : "loaded"
 	const uploading = attachment.status === "queued" || attachment.status === "uploading"
 	return (
@@ -16,7 +13,6 @@ export function ReplyAttachmentPreview({ attachment, onRemove }: { attachment: R
 					<span className="agent-hud__reply-document-name">{attachment.name}</span>
 				</span>
 			) : (
-				/* The desktop backend admits hub file reads only with the renderer's Origin. */
 				<img src={attachment.url} crossOrigin="anonymous" alt={attachment.name} onLoad={() => setLoaded("loaded")} onError={() => setLoaded("error")} />
 			)}
 			{status !== "loaded" ? (
@@ -28,7 +24,6 @@ export function ReplyAttachmentPreview({ attachment, onRemove }: { attachment: R
 				{attachment.status === "failed" ? "Update failed" : attachment.status === "removing" ? "Removing…" : "Uploading…"}
 			</span> : null}
 			<button type="button" className="agent-hud__remove-image" onClick={onRemove} aria-label={`Remove ${attachment.name}`} title={`Remove ${attachment.name}`}>
-				{/* Drawn rather than typed: a font's × sits off its line box's centre. */}
 				<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg>
 			</button>
 		</li>

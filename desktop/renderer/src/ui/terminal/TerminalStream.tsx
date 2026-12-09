@@ -1,4 +1,3 @@
-// The caller supplies the items, and the pane is always readable, so the HUD visibility store is gone.
 import { Fragment, memo, useCallback, useEffect, useState, type ReactNode } from "react"
 import {
 	isPromptUserAssistantMessage,
@@ -57,10 +56,7 @@ const TerminalStreamRow = memo(function TerminalStreamRow({
 export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
 	const [reveal, setReveal] = useState({ index: -1, chars: 0 })
 	const [expandedRows, setExpandedRows] = useState<Set<number>>(() => new Set())
-	// Pages are fixed from the run's first row. Null follows the newest page;
-	// a held older page keeps its rows while new ones arrive.
 	const [heldPage, setHeldPage] = useState<number | null>(null)
-	// Stepping to a newer page starts reading at its top.
 	const [topOfPage, setTopOfPage] = useState<number | null>(null)
 
 	const latestRevealIndex = items.length - 1
@@ -140,7 +136,6 @@ export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
 							? EXPANDED_MESSAGE_MAX_CHARS
 							: LIVE_MESSAGE_MAX_CHARS,
 						interactive,
-						// Only rows that can actually open advertise hover affordance.
 						hoverable: interactive,
 						expanded,
 						onToggle: interactive ? () => toggleRow(index) : undefined,

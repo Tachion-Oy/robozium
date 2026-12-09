@@ -1,4 +1,3 @@
-// Lifecycle kinds come from the desktop run contracts, which use const objects.
 import type { LifecycleStatus, LifecyclePhase } from "../run/run-contracts"
 import type { ParsedMessageContent } from "./normalize"
 

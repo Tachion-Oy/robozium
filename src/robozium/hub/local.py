@@ -29,7 +29,6 @@ CATALOG_FILE = "robozium.json"
 
 type Kind = Literal["tool", "skill"]
 _PACKAGE_LISTS: dict[str, Kind] = {"tools": "tool", "skills": "skill"}
-# Only example files: a listed .env would copy real credentials into the import.
 _ENV_EXAMPLE_NAMES = ("env.example", ".env.example")
 
 
@@ -177,7 +176,6 @@ def _load_local_packages(config_dir: Path) -> LocalPackages:
                 _discard_namespace(f"{source}.imports.{name}")
             else:
                 labels = attempt
-        # Keep successful imports available; unwind partial imports on any failure.
         rollback.pop_all()
     return LocalPackages(capabilities, broken)
 
@@ -199,7 +197,6 @@ def _discover_packages(root: Path) -> tuple[_Packages, dict[str, _Packages], dic
             raise ValueError(f"invalid local capability directory {directory}")
         for child in sorted(directory.iterdir()):
             if kind == "imports":
-                # Hidden folders are imports still being staged.
                 if child.is_dir() and not child.name.startswith("."):
                     try:
                         folders[child.name] = _catalog_packages(root, child, read_catalog(child))
@@ -256,7 +253,6 @@ def _import_packages(
 ) -> dict[Path, tuple[Capability, ...]]:
     capabilities: dict[Path, tuple[Capability, ...]] = {}
     for package, expected in packages.items():
-        # Folders above a listed package are namespaces; their __init__.py never runs.
         for depth in range(2, len(package.parts)):
             parent = f"{namespace}.{'.'.join(package.parts[:depth])}"
             if parent not in sys.modules:
@@ -374,7 +370,6 @@ def inspect_import(
     with _IMPORT_LOCK, ExitStack() as cleanup:
         local_root = (config_dir / "local").resolve()
         own, folders, broken = _discover_packages(local_root)
-        # Staging uses the same imports/<name> layout as committed folders.
         root = folder.parent.parent
         packages = _catalog_packages(root, folder, catalog)
         requirements = _folder_requirements(local_root, folders, broken)
@@ -422,7 +417,6 @@ def _install_requirements(config_dir: Path, requirements: list[Path]) -> Path:
 
 
 def _dependency_cache(config_dir: Path) -> Path:
-    # Native development and the container must not share installed binary packages.
     environment = sha256(str(Path(sys.prefix).resolve()).encode()).hexdigest()[:8]
     key = f"{sys.implementation.cache_tag}-{get_platform()}-{environment}"
     return config_dir / ".runtime" / "local-deps" / key

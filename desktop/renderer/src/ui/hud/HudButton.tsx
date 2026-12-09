@@ -15,7 +15,6 @@ type HudButtonProps = ComponentPropsWithRef<"button"> & {
 	pending?: boolean
 }
 
-// Adapted: the pending state.
 export function HudButton({ variant = "info", type = "button", className = "", pending = false, disabled, ...props }: HudButtonProps) {
 	return (
 		<button

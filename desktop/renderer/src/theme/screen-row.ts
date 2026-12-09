@@ -1,7 +1,3 @@
-// One pixel of the screen as a CSS length, kept on <html> as --screen-row. The dark
-// theme draws its scan lines in whole screen rows (theme.css), so they stay even at
-// every zoom instead of falling between pixels.
-
 /** The zoom at which one pixel is a row; a screen twice as dense gets two pixels to the row. */
 const ROW_ZOOM = 1.4
 

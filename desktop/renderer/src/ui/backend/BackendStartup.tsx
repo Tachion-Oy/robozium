@@ -1,7 +1,3 @@
-// Cover the application with the startup screen until the backend is ready and the
-// HUD has drawn beneath it, then preserve the mounted app during outages.
-// Backend hooks own IPC discovery and HTTP health checks; this component presents their status.
-// Failures and outages are toasts over the screen or the HUD, so nothing moves.
 import { useEffect, useState } from "react"
 import { useBackendStartup } from "../../backend/useBackendStartup"
 import { useBackendReadiness } from "../../backend/useBackendReadiness"
@@ -28,24 +24,19 @@ export function BackendStartup() {
 	const screen = useStartupScreen(status.state === "ready", startup.state === "stopping")
 
 	useEffect(() => {
-		// Once opened, keep the HUD mounted through outages to retain local UI state.
 		if (status.state === "ready") setHasOpenedHud(true)
 	}, [status.state])
 
 	const backend: BackendOperations = {
 		restartApp: () => screen.cover(() => window.robozium.restartApp()),
 	}
-	// Failures show, with Retry, except during the expected outage while an operation runs
-	// or the app exits; a reconnect in progress shows only over the open HUD.
 	const expectedOutage = screen.mode !== null && screen.busy
 	const hubFolderFailure = startup.state === "error" && startup.action === "choose-hub-folder"
 	const startupFailed = startup.state === "error"
 	const failed = status.state === "error" && !expectedOutage && !hubFolderFailure
 	const reconnecting = status.state !== "ready" && status.state !== "error" && hasOpenedHud && screen.mode === null
 	return <>
-		{/* The covered HUD stays mounted, but focus and assistive technology cannot reach it. */}
 		<div className="backend-startup__app" inert={screen.mode !== null}>
-			{/* Startup stays ready once reached, so the app always has its client. */}
 			{startup.state === "ready" && (hasOpenedHud || status.state === "ready") && <App
 				client={startup.client}
 				connected={status.state === "ready"}
@@ -53,7 +44,6 @@ export function BackendStartup() {
 				operating={screen.busy}
 				backend={backend} />}
 		</div>
-		{/* Closing starts the screen afresh, so a close during the intro still shows Stopping. */}
 		{screen.mode && <StartupScreen
 			key={screen.closing ? "closing" : "startup"}
 			mode={screen.mode}

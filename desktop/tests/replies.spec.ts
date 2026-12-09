@@ -53,7 +53,6 @@ test("a wait with an empty prompt keeps the last output, shows its cause as a to
 	await send(page).click()
 	emit(run.streams[0], delta(2, "Half an ans", 0))
 	await expect(output(page)).toHaveText("Half an ans")
-	// The model call fails: the backend explains it in a notice and waits with an empty prompt.
 	const cause = "The request to openrouter/z-ai/glm-5.3 failed: the provider account does not have enough credit for it."
 	emit(run.streams[0], { type: "runtime_event", sequence: 3, payload: { category: "llm", kind: "failed", level: "error", agent_name: "orchestrator", message: cause } })
 	current = waiting("p2", { current_prompt: "", message_trace: history })
@@ -134,7 +133,6 @@ test("a late snapshot cannot revive an answered prompt, and the next prompt can 
 	await editor.fill("Answer")
 	await send(page).click()
 	await expect(editor).toHaveValue("")
-	// The backend still reports the answered prompt for one more read.
 	await page.clock.fastForward(2001)
 	await editor.fill("Too early")
 	await expect(send(page)).toBeDisabled()

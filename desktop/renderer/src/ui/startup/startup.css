@@ -1,38 +1,24 @@
-/* Adapted: the screen covers the application inside the renderer, so it is fixed
-   above every HUD layer, toasts included. */
 .startup { --startup-loading-art-width: 142px; --startup-label-gap: 46px; --startup-progress-offset: 14px; --startup-progress-width: 166px; --startup-loader-size: calc(var(--startup-loading-art-width) + 4.5rem); position: fixed; inset: 0; z-index: 10000; background: var(--term-bg); opacity: 1; transition: opacity var(--intro-hud-box-fade) ease; }
 .startup--revealing { opacity: 0; }
 .startup__hud { --startup-loader-top: 50%; z-index: 70; }
-/* The terminal starts below the title row. */
 .startup .term-frame { position: absolute; top: var(--title-row-height); bottom: 0; }
-/* A failure keeps the loader centred unless the window is too short for its message
-   and actions below it; then the loader rises only by the difference. */
-/* Loading and run surfaces let the terminal show through. The whole startup
-   view fades into the painted app without changing the shell geometry. */
 :root[data-theme="dark"] .startup__hud .agent-hud__box { background-color: rgb(var(--hud-shell-rgb) / 0.72); }
 :root[data-theme="light"] .startup__hud .agent-hud__box { background-color: transparent; }
 :root[data-theme="light"] .startup__hud .agent-hud__box::before { opacity: 0.72; }
 .startup__hud--enter { animation: startup-hud-in var(--intro-hud-box-fade) ease both; }
 @keyframes startup-hud-in { from { opacity: 0; } to { opacity: 1; } }
 .startup__loading { position: absolute; top: var(--startup-loader-top); left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 18px; z-index: 1; }
-/* The padding lowers the label and mark, away from the octagon's upper cuts. */
 .startup__loading .agent-hud__loader { --loader-size: var(--startup-loader-size); width: var(--loader-size); height: var(--loader-size); min-height: 0; gap: var(--startup-label-gap); box-sizing: border-box; padding-top: 1.25rem; }
 .startup__loading .agent-hud__loader::after { content: none; }
-/* The loader's edge and halo: the octagon behind its fill (hud-frame.css), in the
-   panels' blue. The halo is a filter on this still shape, not on the loader, whose
-   progress bar would have it worked out again on every step. */
 .startup__outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: var(--term-blue); z-index: -2; filter: drop-shadow(0 0 3px color-mix(in oklab, var(--term-blue) 55%, transparent)) drop-shadow(0 0 12px color-mix(in oklab, var(--term-blue) 28%, transparent)); }
 :root[data-theme="light"] .startup__outline { display: none; }
 .startup__heading { position: relative; }
-/* The words share one cell at the same letter height; only their opacity changes. */
 .startup__loading { --startup-ink: var(--term-lime); }
 :root[data-theme="light"] .startup__loading { --startup-ink: var(--hud-input-text); }
 .startup__label { margin: 0; color: var(--startup-ink); display: grid; justify-items: center; }
 .startup__loading-art, .startup__updating-art, .startup__stopping-art { grid-area: 1 / 1; display: block; height: 16px; background: currentColor; transition: opacity 400ms ease; }
 .startup__loading-art { width: var(--startup-loading-art-width); mask: url("/branding/loading.svg") center / contain no-repeat; }
-/* Wide enough that the word keeps the 16px height; the viewBox is 7223 by 734. */
 .startup__updating-art { width: 158px; mask: url("/branding/updating.svg") center / contain no-repeat; opacity: 0; }
-/* The viewBox is 6968 by 734. */
 .startup__stopping-art { width: 152px; mask: url("/branding/stopping.svg") center / contain no-repeat; opacity: 0; }
 .startup__label:not([data-label="loading"]) .startup__loading-art { opacity: 0; }
 .startup__label[data-label="updating"] .startup__updating-art, .startup__label[data-label="stopping"] .startup__stopping-art { opacity: 1; }

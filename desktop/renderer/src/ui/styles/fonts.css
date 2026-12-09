@@ -26,7 +26,6 @@
   font-display: swap;
 }
 
-/* The file with both of Sono's axes, weight and MONO. */
 @font-face {
   font-family: "Sono";
   src: url("../../../../node_modules/@fontsource-variable/sono/files/sono-latin-full-normal.woff2") format("woff2");

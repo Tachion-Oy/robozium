@@ -1,6 +1,3 @@
-// Records and Check Now come from the dependencies owner, the diagnostic is
-// copied through the clipboard bridge to the main process, and cells wrap.
-// A failed read is a toast with Check now; the table area stays empty.
 import { Fragment, useMemo, useState, type ReactElement } from "react"
 import type { DependencyRecord, DependencyStatus } from "../../dependencies/dependencies-api"
 import type { DependenciesState } from "../../dependencies/useDependencies"

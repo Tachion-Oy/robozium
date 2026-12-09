@@ -11,7 +11,6 @@ const lifecycle = (sequence: number, kind: string, extra: Record<string, unknown
 	type: "run_lifecycle", payload: { kind, agent_name: "orchestrator", sequence, parent_agent_name: null, status: null, model_name: "mock", ...extra },
 })
 const script = (sequence: number, content: string, caller = "run_shell_script") => ({ type: "script_output", sequence, payload: { content, caller } })
-// RoboZ truncation rules as the backend sends them; severity 1 is Light and 3 is Remove.
 const LIGHT_FROM_START = { threshold: 0, severity: 1 }
 const REMOVED_FROM_START = { threshold: 0, severity: 3 }
 const wire = (
@@ -45,23 +44,19 @@ test("the log projects messages, grouped script output and lifecycle banners fro
 		{ kind: "lifecycle", role: "lifecycle", phase: "started", agentName: "orchestrator", details: { model_name: "mock" } },
 		{ kind: "message", role: "agent", content: JSON.stringify({ action: "run_script", rationale: "Inspect", path: "a.py" }),
 			parsed: { kind: "assistant", action: "run_script", rationale: "Inspect", extra: { path: "a.py" } } },
-		// A retry is not displayed, so it does not split the script output.
 		{ kind: "message", role: "script", content: "line one\nline two\nafter retry", caller: "run_shell_script" },
 		{ kind: "message", role: "tool", content: "plain output", parsed: { kind: "user", caller: "script_result", extra: {} } },
 		{ kind: "message", role: "tool", content: "unlabelled" },
 		{ kind: "message", role: "tool", content: JSON.stringify({ status: "ok", agent: "librarian" }),
 			parsed: { kind: "user", caller: "run_file_command", extra: { status: "ok", agent: "librarian" } } },
 		{ kind: "message", role: "error", content: "Boom", parsed: { kind: "error", value: "Boom" } },
-		// Runtime notices are shown as written: informational ones as system rows, error-level ones as errors.
 		{ kind: "message", role: "system", content: "Images are omitted for text-model because it cannot read them." },
 		{ kind: "message", role: "error", content: "Tool broke" },
 		{ kind: "lifecycle", role: "lifecycle", phase: "stopped", agentName: "orchestrator", status: "completed",
 			details: { parent_agent_name: "null", status: "completed", model_name: "mock" } },
 	])
-	// The selector keeps no state: recovered history and live appends give the same rows.
 	const events = records(script(1, "a"), script(2, "b"), wire("assistant", "{}", 3))
 	expect(selectLogItems(events)).toEqual(selectLogItems([...events]))
-	// Output another tool printed starts a row of its own.
 	expect(selectLogItems(records(script(1, "a"), script(2, "b"), script(3, "c", "execute_shell_command")))).toEqual([
 		{ kind: "message", role: "script", content: "ab", caller: "run_shell_script" },
 		{ kind: "message", role: "script", content: "c", caller: "execute_shell_command" },
@@ -78,7 +73,6 @@ test("the log leaves out messages the agent never sees and keeps ones removed la
 		wire("user", "old output", 6, null, null, { threshold: 5, severity: 3 }),
 	))
 	expect(items).toEqual([
-		// A hidden message is not displayed, so it does not split the script output.
 		{ kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
 		{ kind: "message", role: "error", content: "Retrying", parsed: { kind: "error", value: "Retrying" } },
 		{ kind: "message", role: "tool", content: "old output" },
@@ -91,18 +85,14 @@ test("the log gives a question's record no row", () => {
 		wire("assistant", call, 1),
 		wire("assistant", "Continue?", 2, "user_prompt"),
 		script(3, "before "),
-		// A question a tool asked has a record and no call.
 		wire("assistant", "Run the command?", 4, "user_prompt"),
 		script(5, "after"),
 		wire("assistant", "Done", 6, "user_notification"),
 	))
 	expect(items).toEqual([
-		// The agent's question is shown once, in the call that asked it.
 		{ kind: "message", role: "agent", content: call,
 			parsed: { kind: "assistant", action: "prompt_user", rationale: "Ask", extra: { value: "Continue?" } } },
-		// A record is not displayed, so it does not split the script output.
 		{ kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
-		// A notification keeps its row.
 		{ kind: "message", role: "agent", content: "Done" },
 	])
 })
@@ -112,7 +102,6 @@ test("a long script row keeps its newest whole lines", () => {
 	const shown = cleanTailText(`${lines.join("\n")}\n`, 100)
 	expect(shown.length).toBeLessThanOrEqual(100)
 	expect(shown).toBe(`…\n${lines.slice(-4).join("\n")}`)
-	// Short output is shown whole, without its final line break.
 	expect(cleanTailText("one\ntwo\n", 100)).toBe("one\ntwo")
 })
 
@@ -123,13 +112,10 @@ test("the toggle opens the placeholder log before a run and the run's rows durin
 	await toggle(page, "Show message log").click()
 	await expect(toggle(page, "Hide message log")).toHaveAttribute("aria-expanded", "true")
 	await expect(page.locator(".workspace__panes")).toHaveAttribute("data-log-open", "true")
-	// Without an active run the pane shows the titled placeholder log.
 	await expect(log(page).locator(".term-title__brand")).toBeVisible()
-	// The title is drawn from bundled art, so it must ship with the renderer.
 	expect(await app.evaluate(async ({ net }) => (await net.fetch("robozium://app/branding/robozium.svg")).status)).toBe(200)
 	await expect(log(page).locator(".term-msg-badge")).not.toHaveCount(0)
 	await expect(log(page).locator(".term-prompt")).toHaveText("robozium@local:~$START AN AGENT TO SEE THE LIVE MESSAGES !")
-	// Rows fade out at both edges of the pane rather than being cut off; the scrollbar gutter is not faded.
 	expect(await log(page).locator(".term-log").evaluate(element => getComputedStyle(element).maskImage))
 		.toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\), .*, rgba\(0, 0, 0, 0\)\), linear-gradient\(rgb\(0, 0, 0\), rgb\(0, 0, 0\)\)$/)
 	await toggle(page, "Hide message log").click()
@@ -146,25 +132,20 @@ test("the toggle opens the placeholder log before a run and the run's rows durin
 	await expect(log(page)).toContainText("orchestrator")
 	await expect(log(page)).toContainText("Hello from the agent")
 	await expect(log(page)).toContainText("line one line two")
-	// Script output keeps one line per entry, unlike the crammed message rows, under the name of the tool that printed it.
 	const scriptRow = log(page).locator('.term-msg[data-role="script"] .term-msg-content').last()
 	expect(await scriptRow.evaluate(element => getComputedStyle(element).whiteSpace)).toBe("pre-wrap")
 	await expect.poll(() => scriptRow.innerText()).toContain("run_shell_script\nline one\nline two")
 	await expect(scriptRow.locator(".intro-emph__rich .term-tag")).toHaveText("run_shell_script")
-	// The live log has no title, and its first row sits as far below the top as the tail's margin at the bottom.
-	// Opening the log grows the window; sample once it is side by side and settled.
 	const marginDifference = () => log(page).evaluate(pane => {
 		const top = pane.getBoundingClientRect().top
 		const scroller = pane.querySelector(".term-log")!
 		const rail = scroller.parentElement!
 		const content = scroller.firstElementChild!
-		// Where rows begin, before any row's own margin (a lifecycle banner adds a few pixels).
 		const first = content.getBoundingClientRect().top + parseFloat(getComputedStyle(content).paddingTop)
 		const bottom = parseFloat(getComputedStyle(rail).paddingBottom) + parseFloat(getComputedStyle(content).paddingBottom)
 		return Math.abs(first - top - bottom)
 	})
 	await expect.poll(marginDifference).toBeLessThanOrEqual(1)
-	// The HUD keeps working beside the open log.
 	await expect(page.locator(".agent-hud__replyBox--agent")).toContainText("line one line two")
 	await toggle(page, "Hide message log").click()
 	await expect(log(page)).toHaveCount(0)
@@ -176,7 +157,6 @@ test("closing the log hides it before the window shrinks back", async ({ desktop
 	await toggle(page, "Show message log").click()
 	await expect(log(page)).toBeVisible()
 	await expect.poll(() => page.evaluate(() => innerWidth)).toBeGreaterThanOrEqual(1120)
-	// Sample every frame: no frame may show the log in the narrower window, where it docks below the HUD.
 	await page.evaluate(() => {
 		const docked: number[] = []
 		Reflect.set(window, "dockedFrames", docked)
@@ -225,7 +205,6 @@ test("a message arriving at the tail slides the log up instead of jumping", asyn
 	await expect(log(page)).toContainText("Row 3")
 	const column = log(page).locator(".term-log > div")
 	await expect.poll(() => column.evaluate(element => element.getAnimations().length)).toBe(0)
-	// Sample the column's offset every frame, however late a row arrives.
 	await column.evaluate(element => {
 		const offsets: number[] = []
 		Reflect.set(window, "columnOffsets", offsets)
@@ -236,7 +215,6 @@ test("a message arriving at the tail slides the log up instead of jumping", asyn
 		requestAnimationFrame(sample)
 	})
 	const largestOffset = async () => Math.max(...await page.evaluate(() => Reflect.get(window, "columnOffsets") as number[]))
-	// With room below, a new row pushes nothing: the rows above must not move in any frame.
 	emit(run.streams[0], message(4, "Row 4"))
 	await expect(log(page)).toContainText("Row 4")
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -248,7 +226,6 @@ test("a message arriving at the tail slides the log up instead of jumping", asyn
 	await page.evaluate(() => { (Reflect.get(window, "columnOffsets") as number[]).length = 0 })
 	emit(run.streams[0], message(31, "Newest row"))
 	await expect(log(page)).toContainText("Newest row")
-	// The pane is full: it started lower and eased up into place.
 	await expect.poll(largestOffset).toBeGreaterThan(0)
 	await expect.poll(() => column.evaluate(element => element.getAnimations().length)).toBe(0)
 	await expect.poll(() => column.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42)).toBe(0)
@@ -263,20 +240,16 @@ test("scrolled up, the row being read stays put while messages arrive", async ({
 	await toggle(page, "Show message log").click()
 	for (let i = 1; i <= 40; i++) emit(run.streams[0], wire("user", JSON.stringify({ value: `Row ${i}` }), i, null, "status"))
 	await expect(log(page)).toContainText("Row 40")
-	// A tool row names its tool as a tag and emphasises its keys.
 	const last = log(page).locator(".term-msg", { hasText: "Row 40" })
 	await expect(last.locator(".intro-emph__rich .term-tag-label")).toHaveText("status")
 	await expect(last.locator(".intro-emph__rich .term-emph")).toHaveText("value")
-	// One GPU layer per label exhausts the tile budget in a long log, and labels then paint blank.
 	expect(await log(page).locator(".term-tag-label").first().evaluate(label => getComputedStyle(label).willChange)).toBe("auto")
 	const scroller = log(page).locator(".term-log")
 	await scroller.evaluate(box => { box.scrollTop = -(box.scrollHeight - box.clientHeight) / 2 })
 	const row = log(page).locator(".term-msg", { hasText: "Row 20" })
 	await row.scrollIntoViewIfNeeded()
-	// The log's opening animation moves the whole box; measure once it rests.
 	await waitForPanelLayout(page)
 	const before = (await row.boundingBox())!.y
-	// Rows arrive one at a time, as in a run: a position error per row would add up.
 	for (let i = 41; i <= 50; i++) {
 		emit(run.streams[0], wire("user", JSON.stringify({ value: `Row ${i}` }), i, null, "status"))
 		await expect(log(page)).toContainText(`Row ${i}`)
@@ -301,7 +274,6 @@ test("the log shows one page of 50 rows, follows the newest page and holds an ol
 	await expect(pager).toHaveCount(0)
 
 	for (let i = 51; i <= 120; i++) emit(run.streams[0], row(i))
-	// Only the newest page is in the window: rows 101-120.
 	await expect(pager).toContainText("PAGE 3 / 3")
 	await expect(rows).toHaveCount(20)
 	await expect(rows.first()).toContainText("Row 101.")
@@ -313,9 +285,7 @@ test("the log shows one page of 50 rows, follows the newest page and holds an ol
 	await expect(rows).toHaveCount(50)
 	await expect(rows.first()).toContainText("Row 51.")
 	await expect(rows.last()).toContainText("Row 100.")
-	// Stepping back opens the older page at its tail.
 	expect(await scroller.evaluate(box => box.scrollTop)).toBe(0)
-	// New rows only add pages while an older page is held.
 	for (let i = 121; i <= 151; i++) emit(run.streams[0], row(i))
 	await expect(pager).toContainText("PAGE 2 / 4")
 	await expect(rows.first()).toContainText("Row 51.")
@@ -326,13 +296,11 @@ test("the log shows one page of 50 rows, follows the newest page and holds an ol
 	await expect(older).toBeDisabled()
 	await newer.click()
 	await expect(pager).toContainText("PAGE 2 / 4")
-	// Stepping forward opens the newer page at its top.
 	await expect.poll(() => scroller.evaluate(box => box.scrollTop + box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1)
 	await newer.click()
 	await newer.click()
 	await expect(pager).toContainText("PAGE 4 / 4")
 	await expect(rows).toHaveCount(1)
-	// Back on the newest page, the log follows again and rolls over to the next page.
 	for (let i = 152; i <= 201; i++) emit(run.streams[0], row(i))
 	await expect(pager).toContainText("PAGE 5 / 5")
 	await expect(rows).toHaveCount(1)
@@ -359,7 +327,6 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	await expect(log(page)).toContainText("First says hello")
 	await expect(logRunTrigger(page)).toHaveText("first-project▴")
 
-	// The list rises above the button and marks the shown run.
 	await logRunTrigger(page).click()
 	const runs = log(page).getByRole("listbox", { name: "Log runs" })
 	await expect(runs.getByRole("option")).toHaveText(["first-project●", "second-project"])
@@ -368,7 +335,6 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	await page.keyboard.press("Escape")
 	await expect(runs).toHaveCount(0)
 
-	// Choosing another run changes the log only.
 	await logRunTrigger(page).click()
 	await runs.getByRole("option", { name: "second-project" }).click()
 	await expect.poll(() => second.streams.length).toBe(1)
@@ -378,22 +344,18 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	await expect(runStatus(page)).toContainText("first-project")
 	await expect(page.locator(".agent-hud__run-trigger")).toHaveAttribute("title", "first-project")
 
-	// Other screens keep the log's run.
 	await view(page, "Runs Overview")
 	await expect(log(page)).toContainText("Second reporting")
 	await view(page, "Environment")
 	await expect(log(page)).toContainText("Second reporting")
 
-	// Opening a run shows it in the log again.
 	await view(page, "Runs Overview")
 	await page.getByRole("button", { name: "Open first-project", exact: true }).click()
 	await expect(log(page)).toContainText("First says hello")
 	await expect(logRunTrigger(page)).toHaveText("first-project▴")
 
-	// The log's run ending leaves the placeholder; the selector still offers the live run.
 	await logRunTrigger(page).click()
 	await runs.getByRole("option", { name: "second-project" }).click()
-	// The mock's snapshots carry no history, so the new watch hears the message again.
 	await expect.poll(() => second.streams.length).toBe(2)
 	emit(second.streams[1], message(1, "Second reporting"))
 	await expect(log(page)).toContainText("Second reporting")
@@ -405,7 +367,6 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	await expect(runs.getByRole("option")).toHaveText(["first-project"])
 	await page.keyboard.press("Escape")
 
-	// Without live runs the list only says where runs are launched.
 	listing = [project("first-project"), project("second-project")]
 	backend.handlers.set("GET /run/run-first", response => json(response, snapshot({ project: "first-project", status: "completed" })))
 	await expect(log(page).locator(".term-title__brand")).toBeVisible()

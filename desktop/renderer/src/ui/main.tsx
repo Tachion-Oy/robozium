@@ -8,8 +8,6 @@ import "./styles/globals.css"
 
 const root = document.getElementById("root")
 if (!root) throw new Error("The application root element is missing.")
-// Apply the saved theme before the first render. The window stays hidden until the
-// intro has painted in its own fonts rather than fallbacks.
 applyTheme(window.robozium.theme)
 trackScreenRow()
 trackZoom()
@@ -28,7 +26,6 @@ async function start(element: HTMLElement): Promise<void> {
 	// fonts it uses: Chromium may have replaced the faces loaded above, but their files are cached.
 	document.body.getBoundingClientRect()
 	await document.fonts.ready
-	// The first frame drawn after the window shows is the intro in its own fonts.
 	await window.robozium.painted()
 }
 

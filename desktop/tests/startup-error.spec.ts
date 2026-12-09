@@ -11,12 +11,8 @@ test("a failed start explains itself in an error window, then exits", async () =
 	try {
 		const profile = path.join(directory, "profile")
 		await mkdir(profile)
-		// An identity file that names no installation stops the live backend from being created.
 		await writeFile(path.join(profile, "backend-installation-id"), "not-an-id\n")
 		const shown = path.join(directory, "error-box.json")
-		// Record the error box instead of showing a native dialog nobody can close.
-		// A preload replaces it once the main script has loaded, long before startup can
-		// fail; the electron module is not available to the preload itself yet.
 		const stub = path.join(directory, "record-error-box.cjs")
 		await writeFile(stub, `setImmediate(() => { require("electron").dialog.showErrorBox = (title, content) =>
 	require("node:fs").writeFileSync(${JSON.stringify(shown)}, JSON.stringify({ title, content })) })\n`)
