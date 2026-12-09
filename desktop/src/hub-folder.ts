@@ -3,17 +3,13 @@ import path from "node:path"
 import { isInside, locations } from "./backend-layout.ts"
 import type { HubFolderLocation } from "./locations.ts"
 
-/** A hub folder that cannot be used; the user must reconnect it or choose another. */
 export class HubFolderError extends Error {}
 
-/** A folder from the picker, checked and ready to record. */
 export interface HubFolderChoice {
 	folder: string
-	/** Non-empty but without a hub's projects folder: picking a parent by mistake would scatter hub files into it. */
 	needsConfirmation: boolean
 }
 
-/** Refuse anything but an existing, writable directory outside the app's data folder. */
 function usableFolder(folder: string, profile: string): string {
 	let resolved: string
 	try {
@@ -34,11 +30,6 @@ function usableFolder(folder: string, profile: string): string {
 	return resolved
 }
 
-/**
- * The hub folder for this launch. With nothing recorded, the default is used and
- * created if absent. A chosen folder is never replaced or recreated: when it is
- * missing or the record is unreadable, startup stops so no data is hidden.
- */
 export function resolveHubFolder(location: HubFolderLocation, profile: string): string {
 	let recorded: string
 	try {
@@ -60,7 +51,6 @@ export function resolveHubFolder(location: HubFolderLocation, profile: string): 
 	return usableFolder(recorded, profile)
 }
 
-/** The recorded folder, or null when none is recorded or the record cannot be read. */
 export function recordedHubFolder(location: HubFolderLocation): string | null {
 	try {
 		const recorded = readFileSync(location.file, "utf8").trim()
@@ -78,7 +68,6 @@ function hasEntries(folder: string): boolean {
 	}
 }
 
-/** Check a folder from the picker; temporary folders are refused because they are cleared on reboot. */
 export function checkHubFolderChoice(folder: string, profile: string, temporary: string): HubFolderChoice {
 	if (!path.isAbsolute(folder)) throw new HubFolderError("Choose an absolute folder.")
 	const resolved = usableFolder(folder, profile)
@@ -89,7 +78,6 @@ export function checkHubFolderChoice(folder: string, profile: string, temporary:
 	return { folder: resolved, needsConfirmation: entries.length > 0 && !entries.includes(locations.hubProjects) }
 }
 
-/** Record the hub folder; `hub-folder` is its only home, and only Electron writes it. */
 export function saveHubFolder(location: HubFolderLocation, folder: string): void {
 	writeFileSync(`${location.file}.tmp`, folder + "\n", { mode: 0o600 })
 	renameSync(`${location.file}.tmp`, location.file)

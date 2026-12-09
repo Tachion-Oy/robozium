@@ -17,7 +17,6 @@ const requestsTo = (backend: Backend, method: string, prefix: string) =>
 
 interface Attachment { id: string; name: string; path: string; kind: "image" | "file"; upload_id: string | null }
 
-/** Stage uploads like the backend: one attachment per upload_id, readable through /files. */
 function stageImages(backend: Backend, pending: Attachment[] = []) {
 	let next = pending.length
 	const serve = (attachment: Attachment) => backend.handlers.set(`GET /files/${attachment.path}`, response => {

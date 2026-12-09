@@ -3,24 +3,17 @@ import path from "node:path"
 import definition from "./backend-layout.json" with { type: "json" }
 import { endpointType } from "./host-endpoints.ts"
 
-/** The desktop's named locations; this layout file is the only place paths are written out. */
 export const locations = definition.desktop.locations
 
-/** Whether `child` is `parent` or lies within it. */
 export function isInside(child: string, parent: string): boolean {
 	const relative = path.relative(parent, child)
 	return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))
 }
 
-/**
- * The backend's variables: the layout's own values and the selected mode and
- * port. The backend reads the saved settings and the manual `.env` itself.
- */
 export function backendEnvironment(mode: "live" | "mock", port: number): Record<string, string> {
 	return { ...definition.backend.environment, ROBOZIUM_MODE: mode, ROBOZIUM_DESKTOP_API_PORT: String(port) }
 }
 
-/** The backend command for this mode and port; the engine fills in the listening address. */
 export function backendCommand(mode: "live" | "mock", port: number): string[] {
 	return definition.backend.command.map(part => part.replace("{mode}", mode).replace("{port}", String(port)))
 }
@@ -28,49 +21,35 @@ export function backendCommand(mode: "live" | "mock", port: number): string[] {
 export const backendStopTimeoutSeconds = definition.backend.stopTimeoutSeconds
 export const backendBuildTarget = definition.backend.buildTarget
 
-/** A program the desktop runs on the host beside the backend container, resolved for one runtime and hub. */
 export interface HostServiceLayout {
 	name: string
 	platforms: string[]
 	modes: string[]
-	/** How the backend reaches the service; its endpoint type defines what `address` means. */
 	endpoint: { type: string; address: string }
 	log: string
-	/** Records the running process, so a launch after a crash can stop what the crash left. */
 	pidFile: string
-	/** Absolute path inside the host environment. */
 	executable: string
 	arguments: string[]
 }
 
-/** One bind mount: the host folder the container shares and where the container sees it. */
 export interface BackendMount {
 	source: string
 	destination: string
 	writable: boolean
 }
 
-/** Every host path one runtime and hub use, resolved from this layout file. */
 export interface BackendLayout {
 	runtime: string
 	hub: string
 	mounts: BackendMount[]
-	/** Folders a launch creates before the container binds them. */
 	directories: string[]
-	/** Build and start diagnostics from the container engine. */
 	containerLog: string
-	/** A private file an engine may hand the backend's variables over in, while it starts the container. */
 	containerEnvironment: string
-	/** Where an engine records the container it created, so the exit guard can stop it once the app is gone. */
 	containerId: string
-	/** The Python environment every host service runs from, and the log of building it. */
 	hostEnvironment: { directory: string; log: string }
 	hostServices: HostServiceLayout[]
 }
 
-/** Resolve the backend container's bind mounts and files, without touching runtime data.
- * Without a hub folder, the runtime's own throwaway hub is used.
- */
 export function resolveBackendLayout(runtime: string, hub = path.join(runtime, locations.isolatedHub)): BackendLayout {
 	if (!path.isAbsolute(runtime)) {
 		throw new Error("Select an absolute desktop runtime directory.")
@@ -103,7 +82,6 @@ export function resolveBackendLayout(runtime: string, hub = path.join(runtime, l
 		return mount.source
 	}
 
-	/** The host path behind a container path, through the deepest mount that holds it. */
 	const hostPath = (containerPath: string): string => {
 		const mount = mounts
 			.filter(mount => !path.posix.relative(mount.destination, containerPath).startsWith(".."))
@@ -158,10 +136,6 @@ export function resolveBackendLayout(runtime: string, hub = path.join(runtime, l
 	}
 }
 
-/** Prepare bind sources.
- * The hub owns application directories and files within those mounts. Only a
- * throwaway hub inside the runtime is created here; a user's hub folder must exist.
- */
 export function prepareBackendRuntime(layout: BackendLayout): void {
 	if (!isInside(layout.hub, layout.runtime) && !existsSync(layout.hub)) {
 		throw new Error(`Hub folder ${layout.hub} is missing.`)

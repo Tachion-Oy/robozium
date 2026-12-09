@@ -23,12 +23,6 @@ export function permissionRequestAllowed(
 	return permissionAllowed(window, webContents, documentUrl, permission, { ...details, mediaType })
 }
 
-/**
- * Reading a folder the user dropped on the window. Electron checks each read through a
- * browser file handle with no frame (`webContents` null), the page's origin, the path and
- * readable access. The renderer never opens the browser's file pickers, so a drop is its
- * only source of such handles. Writing, and any check with a frame, stay refused.
- */
 export function droppedFolderReadAllowed(
 	documentUrl: string, webContents: WebContents | null, permission: string, requestingOrigin: string,
 	details: { fileAccessType?: string; filePath?: string },

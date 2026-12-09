@@ -5,7 +5,6 @@ import { chooseModel, chooseView as view, modelOption, modelTrigger, reloadApp, 
 import { prepareRun, start, launchButton } from "./run-fixture"
 
 const notices = (page: Page) => toast(page, "Model unavailable")
-/** "Backend unavailable" once readiness fails, "Backend connection" while it retries. */
 const backendNotice = (page: Page) => toast(page, "Backend")
 
 test("model changes await acknowledgement, reject duplicate writes, and retry by choosing again", async ({ desktop: { page }, backend }) => {

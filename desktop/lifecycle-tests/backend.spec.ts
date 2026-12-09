@@ -21,7 +21,6 @@ interface Runtime {
 	profile: string
 	port: number
 	commands: string
-	/** Mock unless a test needs the live backend's own behavior, such as first-start setup. */
 	launch: (mode?: "mock" | "live") => Promise<ElectronApplication>
 }
 
@@ -108,7 +107,6 @@ async function launchConnected(runtime: Runtime) {
 	return { app, page }
 }
 
-/** Create a project through the capability selector and launch it with the defaults. */
 async function createAndLaunch(page: Page, name: string) {
 	await page.getByRole("button", { name: "New Project", exact: true }).click()
 	await page.getByRole("textbox", { name: "Project name" }).fill(name)
@@ -569,7 +567,6 @@ test("a setting saved in Environment is stored by the backend and shown after re
 
 test("a secret saved in Environment is in use at once, is asked for after Restart app, and a reset removes it", async ({ runtime }) => {
 	const marker = path.join(runtime.directory, "relaunched")
-	/** Playwright cannot follow a relaunched process; record the request, wait for a clean exit, then start again. */
 	const restartApp = async (app: ElectronApplication, page: Page) => {
 		await app.evaluate(({ app }, marker) => {
 			app.relaunch = () => process.getBuiltinModule("fs").writeFileSync(marker, "relaunch")

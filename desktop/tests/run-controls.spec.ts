@@ -10,7 +10,6 @@ const cancelButton = (page: Page) => page.locator(".agent-hud__cancel")
 const send = (page: Page) => page.locator(".agent-hud__send")
 const posts = (backend: Backend, suffix: string) => backend.requests.filter(request => request.method === "POST" && request.path.endsWith(suffix))
 const alert = (page: Page, title: string) => page.getByRole("alert").filter({ hasText: title })
-/** A pending action keeps its label, so its width and the footer layout stay put. */
 async function expectBusy(button: Locator, label: string) {
 	await expect(button).toHaveAttribute("aria-busy", "true")
 	await expect(button).toHaveText(label)

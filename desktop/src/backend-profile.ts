@@ -10,11 +10,6 @@ interface BackendProfile {
 	project: string
 }
 
-/**
- * The installation identity names this installation's Docker backend in both
- * modes; backend-installation-id is its only home. The profile's settings.json
- * holds UI preferences and is never read here.
- */
 export function loadOrCreateBackendProfile(directory: string, mode: "live" | "mock", portOverride?: string): BackendProfile {
 	mkdirSync(directory, { recursive: true, mode: 0o700 })
 	const profileDirectory = realpathSync(directory)

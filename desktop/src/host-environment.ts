@@ -3,7 +3,6 @@ import type { CommandOptions, runCommand } from "./host-command.ts"
 
 interface HostEnvironmentOptions {
 	uv: string
-	/** Staged backend sources; their `pyproject.toml` and `uv.lock` pin the host programs. */
 	source: string
 	directory: string
 	log: string
@@ -12,7 +11,6 @@ interface HostEnvironmentOptions {
 	run: typeof runCommand
 }
 
-/** The variables a host program receives: the user's own, without the backend's controlled names. */
 export function hostProcessEnvironment(directory: string): NodeJS.ProcessEnv {
 	return {
 		...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ROBOZIUM_|ROBOZ_)/.test(name))),
@@ -20,9 +18,6 @@ export function hostProcessEnvironment(directory: string): NodeJS.ProcessEnv {
 	}
 }
 
-/** Sync the one Python environment every host service runs from with the backend's locked `host` group.
- * An environment that already matches the lock is left as it is, without network access.
- */
 export async function prepareHostEnvironment(options: HostEnvironmentOptions): Promise<void> {
 	const command: CommandOptions = {
 		cwd: options.source,

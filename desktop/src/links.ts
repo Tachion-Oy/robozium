@@ -2,7 +2,6 @@ import { realpath } from "node:fs/promises"
 import path from "node:path"
 import { locations } from "./backend-layout.ts"
 
-/** Only web pages leave the app; any other scheme could run a local handler. */
 export function externalUrl(value: unknown): string {
 	if (typeof value !== "string") throw new TypeError("A link must be a URL.")
 	let url: URL
@@ -15,10 +14,6 @@ export function externalUrl(value: unknown): string {
 	return url.href
 }
 
-/**
- * Resolve a hub-relative path to an existing file or folder inside the hub.
- * Both sides are real paths, so a symlink cannot lead outside.
- */
 export async function hubFilePath(hub: string, value: unknown): Promise<string> {
 	if (typeof value !== "string") throw new TypeError("A hub file must be a path.")
 	const segments = value.split("/")
@@ -39,7 +34,6 @@ export async function hubFilePath(hub: string, value: unknown): Promise<string> 
 	return target
 }
 
-/** Resolve a project's folder in the hub; a project is named by its folder name alone. */
 export async function projectFolderPath(hub: string, project: unknown): Promise<string> {
 	if (typeof project !== "string" || !project || project.includes("/")) throw new TypeError("A project must be named by its folder.")
 	return hubFilePath(hub, `${locations.hubProjects}/${project}`)

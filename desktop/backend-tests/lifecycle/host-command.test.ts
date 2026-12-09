@@ -44,7 +44,6 @@ test("log failures terminate the process without an uncaught exception", async (
 	}), /Could not write the desktop log/)
 })
 
-/** A stand-in app: a process of its own that arms a guard, says so, then lives until it is ended. */
 async function guarded(t: TestContext, afterArming = "") {
 	const directory = mkdtempSync(path.join(tmpdir(), "robozium-guard-"))
 	t.after(() => rmSync(directory, { recursive: true, force: true }))

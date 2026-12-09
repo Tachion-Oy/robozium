@@ -16,16 +16,13 @@ import type { HubFolderLocation } from "./locations.ts"
 interface BackendOptions {
 	profile: string
 	source: string
-	/** The user's hub folder; without one, the runtime keeps a throwaway hub. */
 	hubFolder?: HubFolderLocation | null
 	mode: "live" | "mock"
 	port?: string
-	/** The container engine for this platform, as `platformEngine` chooses it. */
 	engine: ContainerEngine
 	fetch?: typeof fetch
 	checkPort?: typeof portAvailable
 	hostServices?: HostServices
-	/** Starts the exit guard; tests pass a stand-in, so they start no guard process. */
 	startExitGuard?: typeof runAfterExit
 	readinessTimeout?: number
 	pollInterval?: number
@@ -37,14 +34,12 @@ const LABELS = {
 	project: "fi.tachion.robozium.desktop.project",
 	installation: "fi.tachion.robozium.desktop.installation",
 	port: "fi.tachion.robozium.desktop.port",
-	/** The staged backend's build identifier, on both the image and the container. */
 	build: "fi.tachion.robozium.desktop.build",
 }
 
 interface OwnedContainer {
 	id: string
 	running: boolean
-	/** Built from the current image with the current mounts, so it can be kept as it is. */
 	current: boolean
 }
 
@@ -64,24 +59,16 @@ export function portAvailable(port: number): Promise<boolean> {
 	})
 }
 
-/** Starts, watches and stops the API container: one owner, and cancellation at each step. */
 export class BackendController {
 	private status: BackendStatus = { state: "starting", message: "Checking the container engine…" }
-	/** Startup; shutdown waits for it. */
 	private pendingStartup?: Promise<void>
 	private pendingShutdown?: Promise<void>
 	private startupAbort = new AbortController()
 	private closing = false
 	private ownershipVerified = false
-	/**
-	 * Calls off the exit guard. The app stops its container and host services as it closes;
-	 * the guard does it when the app ends any other way, so neither outlives the app.
-	 */
 	private disarmExitGuard?: () => void
 	private readonly settings: ReturnType<typeof loadOrCreateBackendProfile>
-	/** Resolved at each launch, so a newly chosen hub folder applies on retry or restart. */
 	private launchedLayout?: BackendLayout
-	/** The staged backend's build identifier, read at each launch. */
 	private buildId = ""
 	private readonly engine: ContainerEngine
 	private readonly hostServices: HostServices
@@ -100,7 +87,6 @@ export class BackendController {
 		return { ...this.status }
 	}
 
-	/** A startup step's status; once the app closes, Stopping stays whatever the step reports. */
 	private report(status: BackendStatus): void {
 		if (!this.closing) this.status = status
 	}
@@ -109,7 +95,6 @@ export class BackendController {
 		return this.hostServices.status()
 	}
 
-	/** The host directory mounted as the backend's hub, where agents' files live. */
 	get hubDirectory(): string {
 		return this.layout.hub
 	}
@@ -194,7 +179,6 @@ export class BackendController {
 		await this.waitUntilReady()
 	}
 
-	/** Create and start this installation's API container from the current image and layout. */
 	private async runContainer(): Promise<void> {
 		const { project, installation, port } = this.settings
 		const container: BackendContainer = {
@@ -212,7 +196,6 @@ export class BackendController {
 		await this.engine.run(container, this.call({ timeout: 120_000, log: this.log }))
 	}
 
-	/** Before any container or host service starts: once this process is gone, stop the recorded container, then the services. */
 	private armExitGuard(): () => void {
 		let startGuard = runAfterExit
 		if (this.options.startExitGuard !== undefined) {
@@ -231,7 +214,6 @@ export class BackendController {
 		return disarm
 	}
 
-	/** Stop and remove containers whose ownership was verified. */
 	private async removeContainers(containers: OwnedContainer[]): Promise<void> {
 		if (containers.length === 0) return
 		const running = containers.filter(container => container.running).map(container => container.id)
@@ -279,7 +261,6 @@ export class BackendController {
 		return containers
 	}
 
-	/** Throws unless the container is this installation's; reports whether it matches the current build and mounts. */
 	private validateOwnership(container: ContainerInspection): boolean {
 		const { project, installation, port } = this.settings
 		const expectedLabels = {
@@ -306,7 +287,6 @@ export class BackendController {
 			&& this.layout.mounts.every(expected => container.mounts.some(mount => mount.destination === expected.destination && mount.source === expected.source))
 	}
 
-	/** Build the backend image unless this build is already cached; reports whether it built. */
 	private async ensureImage(): Promise<boolean> {
 		const image = `${this.settings.project}-api`
 		const cachedBuildId = await this.engine.imageLabel(image, LABELS.build, this.call())
@@ -360,7 +340,6 @@ export class BackendController {
 		throw new Error("Backend readiness timed out. Check the desktop container log and retry; your data is preserved.")
 	}
 
-	/** A backend that exited during startup will never become ready; report its own error at once. */
 	private async failIfStopped(): Promise<void> {
 		const containers = await this.ownedContainers()
 		if (containers.length === 0 || containers.some(container => container.running)) return
@@ -393,12 +372,6 @@ export class BackendController {
 		this.disarmExitGuard = undefined
 	}
 
-	/**
-	 * Before a running container is stopped, stop every run as the HUD's Stop does and wait
-	 * until each project is dormant. A run's stream lasts until the run ends, and the API's
-	 * own shutdown waits for open streams. One project's failed cancel leaves the others'
-	 * alone; an unreachable API or a slow cancellation leaves the rest to the engine's stop.
-	 */
 	private async stopRuns(containers: OwnedContainer[]): Promise<void> {
 		if (!containers.some(container => container.running)) return
 		const signal = AbortSignal.timeout(20_000)
@@ -412,7 +385,6 @@ export class BackendController {
 		}
 	}
 
-	/** Startup's cancellation unless overridden, as shutdown does with its own deadline. */
 	private call(overrides: Partial<EngineCall> = {}): EngineCall {
 		return { signal: this.startupAbort.signal, ...overrides }
 	}
