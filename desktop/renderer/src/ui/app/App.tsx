@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useMemo, useReducer, useState, type ReactNode } from "react"
 import { RunHud } from "../run/RunHud"
 import { HudCopyControls } from "../run/HudCopyControls"
 import { HubFileUrlContext } from "../run/HudImage"
@@ -72,12 +72,26 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const replyAttachments = useReplyAttachments(client, run?.runId ?? null, runEnded)
 	const fileUrl = useMemo(() => (path: string) => hubFileUrl(client, path), [client])
 	const [draft, setDraft] = useState("")
+	const [queued, setQueued] = useState(false)
 	const draftRunId = runEnded ? null : run?.runId ?? null
 	const [draftOwner, setDraftOwner] = useState(draftRunId)
 	if (draftOwner !== draftRunId) {
 		setDraftOwner(draftRunId)
 		setDraft("")
+		setQueued(false)
 	}
+	const sendDraft = async () => {
+		const submittedDraft = draft
+		if (await runMutations.reply(draft, replyAttachments) === "acknowledged") {
+			setDraft(current => current === submittedDraft ? "" : current)
+		}
+	}
+	const deliverable = queued && runMutations.canReply
+	useLayoutEffect(() => {
+		if (!deliverable) return
+		setQueued(false)
+		void sendDraft()
+	}, [deliverable])
 	const dictation = useDictation({ client, onTranscript: text =>
 		setDraft(current => current.trim() ? `${current.trimEnd()} ${text}` : text) })
 	const [layout, setLayout] = useState<LayoutMode>("top")
@@ -139,7 +153,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	let copyControls: ReactNode = null
 	if (screen === "run" && run) {
 		copyControls = <HudCopyControls key={run.runId} message={display} replyDraft={draft} hasAttachments={replyAttachments.items.length > 0}
-			onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
+			queued={queued} onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
 	} else if (screen === "onboarding") {
 		copyControls = <HudCopyControls message={null} replyDraft="" hasAttachments={false} disabled onClearReply={() => {}} />
 	}
@@ -150,7 +164,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 				return <div className="agent-hud__run-view">
 					{run && <p className="sr-only" role="status" aria-label="Run status">{run.project} · {statusLabel}</p>}
 					<HubFileUrlContext value={fileUrl}>
-						<RunHud key={run?.runId} draft={draft} onDraftChange={setDraft} attachments={replyAttachments} dictation={dictation}
+						<RunHud key={run?.runId} draft={draft} onDraftChange={setDraft} queued={queued} onSubmit={() => setQueued(!queued)} attachments={replyAttachments} dictation={dictation}
 							layoutMode={layout} display={display} awaitingInput={Boolean(run?.prompt)}
 							focusOnOpen={focusRunEditor} onSelect={runSession.select}
 							mutations={runMutations}

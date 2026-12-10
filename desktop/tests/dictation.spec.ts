@@ -7,6 +7,7 @@ import { test, json, prepareRun, snapshot, start, replyBox } from "./run-fixture
 test.use({ launchSwitches: ["--use-fake-device-for-media-stream"] })
 
 const record = (page: Page) => page.locator(".agent-hud__dictate")
+const send = (page: Page) => page.locator(".agent-hud__send")
 const waiting = () => snapshot({ status: "awaiting_user_input", current_prompt_id: "p1", current_prompt: "Question p1" })
 
 test("Record dictates into the draft: recording, transcribing, then the text joins the draft", async ({ desktop: { page }, backend }) => {
@@ -48,6 +49,25 @@ test("Record dictates into the draft: recording, transcribing, then the text joi
 	await expect(replyBox(page)).toHaveValue("Draft dictated words")
 	await expect(record(page)).toHaveAccessibleName("Record")
 	await expect(record(page)).toBeEnabled()
+})
+
+test("a reply cannot be queued while a recording or its transcription runs", async ({ desktop: { page }, backend }) => {
+	prepareRun(backend)
+	let pending: ServerResponse | undefined
+	backend.handlers.set("POST /transcribe", response => { pending = response })
+	await start(page, backend)
+	await replyBox(page).fill("Draft")
+	await expect(send(page)).toBeEnabled()
+	await record(page).click()
+	await expect(record(page)).toHaveAccessibleName("Stop")
+	await expect(send(page)).toBeDisabled()
+	await page.waitForTimeout(500)
+	await record(page).click()
+	await expect.poll(() => pending).toBeDefined()
+	await expect(send(page)).toBeDisabled()
+	json(pending!, { text: "dictated" })
+	await expect(replyBox(page)).toHaveValue("Draft dictated")
+	await expect(send(page)).toBeEnabled()
 })
 
 test("light Record is as wide while it records as at rest, and stays where it is", async ({ desktop: { page }, backend }) => {

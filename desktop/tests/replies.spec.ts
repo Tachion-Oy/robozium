@@ -2,12 +2,22 @@ import { expect, type Page } from "@playwright/test"
 import type { ServerResponse } from "node:http"
 import { test, json, project, prepareRun, snapshot, start, output, view, replyBox, launchButton, runStatus, delta, emit, message } from "./run-fixture"
 import type { Backend } from "./selection-fixture"
-import { toast } from "./native"
+import { toast, waitForPanelLayout } from "./native"
 
 const waiting = (prompt = "p1", overrides: Record<string, unknown> = {}) =>
 	snapshot({ status: "awaiting_user_input", current_prompt_id: prompt, current_prompt: `Question ${prompt}`, ...overrides })
 const send = (page: Page) => page.locator(".agent-hud__send")
 const replies = (backend: Backend) => backend.requests.filter(request => request.path.endsWith("/reply"))
+const queuedLabel = (page: Page) => page.locator(".agent-hud__panel-label--queued")
+const record = (page: Page) => page.locator(".agent-hud__dictate")
+const addFiles = (page: Page) => page.locator(".agent-hud__image")
+const clear = (page: Page) => page.locator(".agent-hud__clear-reply")
+const geometry = (page: Page) => page.evaluate(() =>
+	Array.from(document.querySelectorAll(".agent-hud__replyBox, .agent-hud__textarea, .agent-hud__panel-label:not(.agent-hud__panel-label--queued), .agent-hud__actions button"))
+		.map(element => {
+			const { left, top, width, height } = element.getBoundingClientRect()
+			return [left, top, width, height]
+		}))
 
 test("Enter and Send post one trimmed reply; Shift+Enter and IME composition do not send", async ({ desktop: { page }, backend }) => {
 	prepareRun(backend)
@@ -117,7 +127,7 @@ for (const edited of [false, true]) {
 		await expect.poll(() => pending).toBeDefined()
 		if (edited) await editor.fill("Next draft")
 		json(pending!, { ok: true })
-		await expect(send(page)).toBeDisabled()
+		await expect(send(page)).toBeEnabled({ enabled: edited })
 		await expect(editor).toHaveValue(edited ? "Next draft" : "")
 	})
 }
@@ -135,12 +145,14 @@ test("a late snapshot cannot revive an answered prompt, and the next prompt can 
 	await expect(editor).toHaveValue("")
 	await page.clock.fastForward(2001)
 	await editor.fill("Too early")
-	await expect(send(page)).toBeDisabled()
+	await send(page).click()
+	await expect(send(page)).toHaveText("Edit")
+	expect(replies(backend)).toHaveLength(1)
 	current = waiting("p2")
 	await page.clock.fastForward(2001)
 	await expect(output(page)).toHaveText("Question p2")
-	await expect(send(page)).toBeEnabled()
-	expect(replies(backend)).toHaveLength(1)
+	await expect(editor).toHaveValue("")
+	expect(replies(backend)).toHaveLength(2)
 })
 
 for (const failure of ["rejection", "refusal", "timeout"] as const) {
@@ -197,12 +209,90 @@ test("opening another run aborts a pending reply, empties the reply box and igno
 	expect(replies(backend)).toHaveLength(1)
 })
 
-test("Send stays unavailable while the run is working", async ({ desktop: { page }, backend }) => {
+for (const theme of ["dark", "light"]) {
+	test(`Send while the agent works queues the reply, locks it without moving anything and delivers it when the agent asks; ${theme}`, async ({ desktop: { page }, backend }) => {
+		prepareRun(backend)
+		let current = snapshot()
+		backend.handlers.set("GET /run/run-one", response => json(response, current))
+		backend.handlers.set("POST /run/run-one/reply", (response, body) => {
+			expect(body).toEqual({ prompt_id: "p1", content: "Later" })
+			json(response, { ok: true })
+		})
+		await start(page, backend)
+		if (theme === "light") {
+			await page.getByRole("button", { name: "Toggle color theme" }).click()
+			await expect(page.locator('html[data-theme="light"]:not([data-theme-switching])')).toHaveCount(1)
+		}
+		const editor = replyBox(page)
+		await editor.fill("Later")
+		await expect(runStatus(page)).toContainText("Running")
+		await waitForPanelLayout(page)
+		const resting = await geometry(page)
+		await editor.press("Enter")
+		await expect(queuedLabel(page)).toHaveText("Queued")
+		await expect(send(page)).toHaveText("Edit")
+		await waitForPanelLayout(page)
+		expect(await geometry(page)).toEqual(resting)
+		await expect(editor).not.toBeEditable()
+		await editor.press("Enter")
+		await expect(queuedLabel(page)).toBeVisible()
+		for (const control of [record(page), addFiles(page), clear(page)]) await expect(control).toBeDisabled()
+		expect(replies(backend)).toHaveLength(0)
+		await view(page, "Runs Overview")
+		current = waiting()
+		await expect.poll(() => replies(backend).length).toBe(1)
+		await view(page, "Current Runs")
+		await expect(replyBox(page)).toHaveValue("")
+		await expect(replyBox(page)).toBeEditable()
+		await expect(queuedLabel(page)).toHaveCount(0)
+		await expect(send(page)).toHaveText("Send")
+		expect(replies(backend)).toHaveLength(1)
+	})
+}
+
+test("Edit turns a queued reply back into a draft, which is not sent when the agent asks", async ({ desktop: { page }, backend }) => {
 	prepareRun(backend)
+	let current = snapshot()
+	backend.handlers.set("GET /run/run-one", response => json(response, current))
 	await start(page, backend)
-	await replyBox(page).fill("Not now")
-	await expect(runStatus(page)).toContainText("Running")
-	await expect(send(page)).toBeDisabled()
-	await replyBox(page).press("Enter")
+	const editor = replyBox(page)
+	await editor.fill("Not yet")
+	await send(page).click()
+	await expect(send(page)).toHaveText("Edit")
+	await send(page).click()
+	await expect(send(page)).toHaveText("Send")
+	await expect(queuedLabel(page)).toHaveCount(0)
+	await expect(editor).toBeEditable()
+	for (const control of [record(page), addFiles(page), clear(page)]) await expect(control).toBeEnabled()
+	current = waiting()
+	await expect(output(page)).toHaveText("Question p1")
+	await expect(send(page)).toBeEnabled()
+	await expect(editor).toHaveValue("Not yet")
 	expect(replies(backend)).toHaveLength(0)
+})
+
+test("Send with the agent waiting never draws the queued state", async ({ desktop: { page }, backend }) => {
+	prepareRun(backend)
+	backend.handlers.set("GET /run/run-one", response => json(response, waiting()))
+	let pending: ServerResponse | undefined
+	backend.handlers.set("POST /run/run-one/reply", response => { pending = response })
+	await start(page, backend)
+	await replyBox(page).fill("Now")
+	const frames = page.evaluate(() => new Promise<boolean[]>(resolve => {
+		const queued: boolean[] = []
+		const sample = () => {
+			queued.push(document.querySelector("[data-queued], .agent-hud__panel-label--queued") !== null ||
+				document.querySelector(".agent-hud__send")!.textContent === "Edit")
+			if (document.querySelector<HTMLTextAreaElement>(".agent-hud__textarea")!.value === "") resolve(queued)
+			else requestAnimationFrame(sample)
+		}
+		sample()
+	}))
+	await send(page).click()
+	await expect.poll(() => pending).toBeDefined()
+	await expect(replyBox(page)).toBeEditable()
+	json(pending!, { ok: true })
+	const drawn = await frames
+	expect(drawn.length).toBeGreaterThan(1)
+	expect(drawn).not.toContain(true)
 })

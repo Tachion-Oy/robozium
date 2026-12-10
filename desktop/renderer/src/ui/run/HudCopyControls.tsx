@@ -9,6 +9,7 @@ type HudCopyControlsProps = {
 	message: Pick<HudDisplay, "id" | "text" | "working"> | null
 	replyDraft: string
 	hasAttachments: boolean
+	queued?: boolean
 	disabled?: boolean
 	onClearReply: () => void
 }
@@ -17,6 +18,7 @@ export function HudCopyControls({
 	message,
 	replyDraft,
 	hasAttachments,
+	queued = false,
 	disabled = false,
 	onClearReply,
 }: HudCopyControlsProps) {
@@ -50,7 +52,7 @@ export function HudCopyControls({
 				variant="icon"
 				className="agent-hud__clear-reply"
 				onClick={onClearReply}
-				disabled={disabled || (!replyDraft && !hasAttachments)}
+				disabled={disabled || queued || (!replyDraft && !hasAttachments)}
 				aria-label="Clear reply"
 				title="Clear reply">
 				<svg

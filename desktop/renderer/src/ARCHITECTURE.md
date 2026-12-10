@@ -54,7 +54,7 @@ TypeScript hooks, contracts and state live in the matching folders outside `ui/`
 
 `ui/app/App.tsx` composes the owners and keeps navigation (`app/hud-navigation`:
 the selected screen and the selector's launch draft, changed only through its
-events), the reply draft, divider layout and focus. `ui/backend/BackendStartup` renders App only once startup has found the
+events), the reply draft and whether it is queued, divider layout and focus. Send only queues the draft; App sends a queued draft through `useRunMutations.reply` as soon as the run can take a reply, before the next paint, so a reply to a waiting agent is never drawn as queued. `ui/backend/BackendStartup` renders App only once startup has found the
 backend, so every owner receives a client. Owners do not import each other; App passes results between them, as when
 a launch hands its new run to `useRunSession.open`, the HUD's Cancel uses
 `useProjectMutations.cancel`, or the listing marks rows with pending writes. A run that ends or goes missing

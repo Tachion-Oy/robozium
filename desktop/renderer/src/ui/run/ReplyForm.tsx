@@ -19,12 +19,13 @@ import { ReplyEditor } from "./ReplyEditor"
 
 export type ReplyComposerModel = {
 	draft: string
+	queued: boolean
 	attachments: ReplyAttachmentsModel
 	canReply: boolean
 	replying: boolean
 	focusOnOpen?: boolean
 	onChange: (value: string) => void
-	onSubmit: () => void | Promise<void>
+	onSubmit: () => void
 }
 
 type ReplyFormProps = {
@@ -49,22 +50,25 @@ export function ReplyForm({
 		maxFiles: REPLY_ATTACHMENT_LIMIT,
 		noClick: true,
 		noKeyboard: true,
+		noDrag: composer.queued,
+		noPaste: composer.queued,
 		onDrop: composer.attachments.onDrop,
 		disabled: locked || !composer.attachments.canAdd || controls.cancel.isPending,
 	})
-	const canSubmit = Boolean(
-		!locked &&
+	const sendable = Boolean(
 		(composer.draft.trim() || composer.attachments.items.length) &&
 			composer.attachments.isReady &&
-			composer.canReply &&
 			!composer.replying &&
-			!controls.cancel.isPending &&
-			!controls.interrupt.isPending,
+			!controls.cancel.isPending,
 	)
+	const dictating = controls.dictation.isRecording || controls.dictation.isTranscribing
+	let canSend = sendable && !dictating
+	if (composer.canReply) canSend = sendable && !controls.interrupt.isPending
+	const canSubmit = !locked && (composer.queued || canSend)
 
 	const handleSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
 		event.preventDefault()
-		if (canSubmit) void composer.onSubmit()
+		if (canSubmit) composer.onSubmit()
 	}
 
 	return (
@@ -83,6 +87,7 @@ export function ReplyForm({
 					attachments={composer.attachments}
 					dropzone={dropzone}
 					canSubmit={canSubmit}
+					queued={composer.queued}
 					disabled={locked}
 					autoFocus={composer.focusOnOpen}
 					onChange={composer.onChange}
@@ -93,8 +98,9 @@ export function ReplyForm({
 				navigation={navigation}
 				locked={locked}
 				onAddAttachments={dropzone.open}
-				attachmentsDisabled={locked || !composer.attachments.canAdd || controls.cancel.isPending}
+				attachmentsDisabled={locked || !composer.attachments.canAdd || controls.cancel.isPending || composer.queued}
 				canSubmit={canSubmit}
+				queued={composer.queued}
 			/>
 		</form>
 	)

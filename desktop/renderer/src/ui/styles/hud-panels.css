@@ -725,6 +725,19 @@ button.agent-hud__image-preview {
   background: var(--panel-corner);
 }
 
+.agent-hud__replyBox--user > .agent-hud__panel-label:not(.agent-hud__panel-label--queued) {
+  anchor-name: --user-label;
+}
+
+.agent-hud__panel-label--queued {
+  --panel-corner: var(--term-amber);
+  right: calc(anchor(--user-label left) + 0.67rem);
+}
+
+.agent-hud__replyBox--user[data-queued] .agent-hud__reply-text > .agent-hud__textarea {
+  color: var(--hud-input-placeholder);
+}
+
 
 
 .agent-hud__replyBox-scroll {
@@ -1286,6 +1299,12 @@ button.agent-hud__image-preview {
 }
 :root[data-theme="light"] .agent-hud__panel-label::after {
   content: none;
+}
+:root[data-theme="light"] .agent-hud__panel-label--queued {
+  right: calc(anchor(--user-label left) + 0.67rem);
+  border-color: color-mix(in oklab, var(--term-amber) 62%, var(--hud-control-ink));
+  background: color-mix(in oklab, var(--term-amber) 48%, white);
+  color: var(--hud-control-ink);
 }
 :root[data-theme="light"] .agent-hud__replyBox--user:focus-within > .agent-hud__panel-label {
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--hud-accent) 34%, transparent);
