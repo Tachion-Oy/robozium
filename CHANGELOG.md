@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.25 - 2026-12-10
+
+- An error toast stays until **Dismiss** is pressed, so a failure such as a
+  provider account without credit can be read. Info, warning and success
+  toasts still expire after five seconds and pause while hovered.
+
 ## 0.6.24 - 2026-12-10
 
 - A reply can be sent while the agent works. **Send** queues it: the text
