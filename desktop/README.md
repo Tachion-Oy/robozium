@@ -245,7 +245,8 @@ always identifies the captured run.
 
 Action notifications appear as top-centre toasts over the HUD in both themes.
 Errors are announced as alerts; warnings and successes are polite status messages.
-Each toast has **Dismiss**, expires after five seconds, and pauses while hovered.
+Each toast has **Dismiss**. An error stays until it is dismissed; the others
+expire after five seconds and pause while hovered.
 A repeated title replaces its earlier toast. Problems and statuses never take
 space in the HUD: a connection loss, a failed read, a model or run error, a
 required restart or a confirmation is a toast that stays until it is resolved,

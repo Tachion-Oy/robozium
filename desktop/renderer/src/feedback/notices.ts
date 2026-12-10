@@ -109,7 +109,7 @@ export function showNotificationToast(options: ShowNotificationToastOptions): vo
 	discard(toasts.get(key))
 	const toast: Toast = { key, id: ++nextId, options, owned: false, state: "shown", exiting: false, remaining: LIFETIME_MS, startedAt: 0 }
 	toasts.set(key, toast)
-	if (!paused) startLifetime(toast)
+	if (!paused && options.tone !== "error") startLifetime(toast)
 	publish()
 }
 
@@ -146,7 +146,7 @@ export function dismiss(id: number): void {
 	if (toast) leave(toast, toast.owned ? "dismissed" : "removed")
 }
 
-const timedShown = () => [...toasts.values()].filter(toast => !toast.owned && toast.state === "shown")
+const timedShown = () => [...toasts.values()].filter(toast => !toast.owned && toast.options.tone !== "error" && toast.state === "shown")
 
 export function pause(): void {
 	if (paused) return
