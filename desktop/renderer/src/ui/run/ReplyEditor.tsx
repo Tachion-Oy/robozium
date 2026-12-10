@@ -9,6 +9,7 @@ type ReplyEditorProps = {
 	attachments: ReplyAttachmentsModel
 	dropzone: DropzoneState
 	canSubmit: boolean
+	queued: boolean
 	disabled?: boolean
 	autoFocus?: boolean
 	onChange: (value: string) => void
@@ -19,6 +20,7 @@ export function ReplyEditor({
 	attachments,
 	dropzone,
 	canSubmit,
+	queued,
 	disabled = false,
 	autoFocus = false,
 	onChange,
@@ -54,7 +56,7 @@ export function ReplyEditor({
 		) return
 
 		event.preventDefault()
-		if (canSubmit) event.currentTarget.form?.requestSubmit()
+		if (canSubmit && !queued) event.currentTarget.form?.requestSubmit()
 	}
 
 	return (
@@ -62,6 +64,7 @@ export function ReplyEditor({
 			{...dropzone.getRootProps({ role: "group", "aria-label": "Reply composer", tabIndex: 0 })}
 			className="agent-hud__panel agent-hud__replyBox agent-hud__replyBox--user"
 			data-drag-active={dropzone.isDragActive || undefined}
+			data-queued={queued || undefined}
 			aria-disabled={disabled || undefined}>
 			{attachments.error && <Toast tone="error" title="Attachments" message={attachments.error}
 				actions={attachments.canRetry ? [{ label: "Retry attachments", onClick: attachments.onRetry }] : []} />}
@@ -78,6 +81,7 @@ export function ReplyEditor({
 					}}
 					onKeyDown={handleKeyDown}
 					disabled={disabled}
+					readOnly={queued}
 					autoFocus={autoFocus}
 					placeholder="Enter your reply..."
 				/>
@@ -85,7 +89,7 @@ export function ReplyEditor({
 			{items.length ? (
 				<ul className="agent-hud__reply-images" aria-label="Attachments" ref={attachmentListRef} tabIndex={0}>
 					{items.map((attachment) => (
-						<ReplyAttachmentPreview key={attachment.url} attachment={attachment} onRemove={() => {
+						<ReplyAttachmentPreview key={attachment.url} attachment={attachment} disabled={queued} onRemove={() => {
 							attachments.onRemove(attachment.url)
 							textareaRef.current?.focus({ preventScroll: true })
 						}} />
@@ -93,6 +97,7 @@ export function ReplyEditor({
 				</ul>
 			) : null}
 			<span className="agent-hud__panel-label" aria-hidden="true">User</span>
+			{queued ? <span className="agent-hud__panel-label agent-hud__panel-label--queued">Queued</span> : null}
 		</div>
 	)
 }

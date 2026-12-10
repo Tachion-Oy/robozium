@@ -53,6 +53,7 @@ export function OnboardingHud({ layoutMode, onExit }: OnboardingHudProps) {
 			message={{ ...page, contentType: "markdown", mode: "current" }}
 			composer={{
 				draft: "",
+				queued: false,
 				attachments: NO_ATTACHMENTS,
 				canReply: false,
 				replying: false,

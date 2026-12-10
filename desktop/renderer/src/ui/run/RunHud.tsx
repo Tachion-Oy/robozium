@@ -13,6 +13,8 @@ import type { HudMessageNavigationDirection } from "./HudMessageNavigation"
 type RunHudProps = {
 	draft: string
 	onDraftChange: Dispatch<SetStateAction<string>>
+	queued: boolean
+	onSubmit: () => void
 	attachments: ReplyAttachmentsModel
 	dictation: UseDictationResult
 	layoutMode: LayoutMode
@@ -20,7 +22,7 @@ type RunHudProps = {
 	awaitingInput: boolean
 	focusOnOpen: boolean
 	onSelect: (index: number) => void
-	mutations: Pick<RunMutations, "canReply" | "replying" | "reply">
+	mutations: Pick<RunMutations, "canReply" | "replying">
 	cancel: HudPendingAction
 	interrupt: HudPendingAction
 }
@@ -28,6 +30,8 @@ type RunHudProps = {
 export function RunHud({
 	draft,
 	onDraftChange,
+	queued,
+	onSubmit,
 	attachments,
 	dictation,
 	layoutMode,
@@ -47,15 +51,6 @@ export function RunHud({
 		mode: display.streaming ? "streaming" : index === currentIndex ? "current" : "history",
 		working: display.working,
 	}
-	const handleSubmit = async () => {
-		const submittedDraft = draft
-		if (await mutations.reply(draft, attachments) === "acknowledged") {
-			onDraftChange((current) =>
-				current === submittedDraft ? "" : current,
-			)
-		}
-	}
-
 	const targets: Record<HudMessageNavigationDirection, number> = {
 		first: 0,
 		previous: index - 1,
@@ -69,12 +64,13 @@ export function RunHud({
 			layoutMode={layoutMode}
 			composer={{
 				draft,
+				queued,
 				attachments,
 				canReply: mutations.canReply,
 				replying: mutations.replying,
 				focusOnOpen,
 				onChange: onDraftChange,
-				onSubmit: handleSubmit,
+				onSubmit,
 			}}
 			navigation={{
 				agentActivityState: awaitingInput

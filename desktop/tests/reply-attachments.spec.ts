@@ -52,7 +52,7 @@ function stageImages(backend: Backend, pending: Attachment[] = []) {
 	return pending
 }
 
-async function transferFile(target: Locator, name: string, event: "paste" | "drop", buffer = png, type = "image/png") {
+async function transferFile(target: Locator, name: string, event: "paste" | "drop", buffer = png, type = "image/png", attached = true) {
 	await target.evaluate((element, { bytes, name, event, type }) => {
 		const data = new DataTransfer()
 		data.items.add(new File([new Uint8Array(bytes)], name, { type }))
@@ -64,7 +64,7 @@ async function transferFile(target: Locator, name: string, event: "paste" | "dro
 			element.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }))
 		}
 	}, { bytes: [...buffer], name, event, type })
-	await expect(target.page().getByRole("img", { name, exact: true })).toBeAttached()
+	if (attached) await expect(target.page().getByRole("img", { name, exact: true })).toBeAttached()
 }
 
 async function openWaitingRun(page: Page, backend: Backend) {
@@ -165,6 +165,24 @@ test("a failed upload keeps its preview, blocks Send and retries with the same u
 	expect(uploads).toHaveLength(2)
 	expect(new Set(uploads.map(upload => new URL(upload.path, "http://backend").searchParams.get("upload_id"))).size).toBe(1)
 	expect(pending.map(item => item.name)).toEqual(["flaky.png"])
+})
+
+test("a queued reply keeps its files: none can be added, pasted, dropped or removed", async ({ desktop: { page }, backend }) => {
+	stageImages(backend, [{ id: "a1", name: "kept.png", path: ".robozium-attachments/a1.png", kind: "image", upload_id: null }])
+	prepareRun(backend)
+	await start(page, backend)
+	await expect(previews(page)).toHaveCount(1)
+	await send(page).click()
+	await expect(send(page)).toHaveText("Edit")
+	await expect(imageButton(page)).toBeDisabled()
+	await expect(page.getByRole("button", { name: "Remove kept.png", exact: true })).toBeDisabled()
+	await transferFile(panel(page), "pasted.png", "paste", png, "image/png", false)
+	await transferFile(replyBox(page), "dropped.png", "drop", png, "image/png", false)
+	await send(page).click()
+	await expect(send(page)).toHaveText("Send")
+	await expect(page.getByRole("button", { name: "Remove kept.png", exact: true })).toBeEnabled()
+	await expect(previews(page)).toHaveCount(1)
+	expect(requestsTo(backend, "POST", "/run/run-one/files")).toHaveLength(0)
 })
 
 test("staged attachments load from the backend, with the renderer's origin, and survive switching views", async ({ desktop: { page }, backend }) => {

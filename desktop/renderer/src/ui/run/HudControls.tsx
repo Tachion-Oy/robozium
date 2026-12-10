@@ -30,6 +30,7 @@ type HudControlsProps = HudControlModel & {
 	onAddAttachments?: () => void
 	attachmentsDisabled: boolean
 	canSubmit: boolean
+	queued: boolean
 }
 
 export function HudControls({
@@ -39,6 +40,7 @@ export function HudControls({
 	onAddAttachments,
 	attachmentsDisabled,
 	canSubmit,
+	queued,
 	cancel,
 	interrupt,
 }: HudControlsProps) {
@@ -100,7 +102,7 @@ export function HudControls({
 					type="button"
 					className="agent-hud__dictate"
 					onClick={dictation.onToggle}
-					disabled={locked || dictation.isTranscribing}
+					disabled={locked || dictation.isTranscribing || queued}
 					data-dictation-state={dictationState}
 					aria-label={dictationAccessibleLabel}
 					title={dictation.isTranscribing ? dictationAccessibleLabel : undefined}
@@ -114,7 +116,7 @@ export function HudControls({
 					type="submit"
 					className="agent-hud__send"
 					disabled={!canSubmit}>
-					<span>Send</span>
+					<span>{queued ? "Edit" : "Send"}</span>
 				</button>
 			</div>
 		</div>
