@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.6.24 - 2026-12-10
+
+- A reply can be sent while the agent works. **Send** queues it: the text
+  turns gray, a **Queued** label appears beside **User**, and the reply is
+  delivered the moment the agent asks for input. With the agent already
+  waiting, **Send** works as before.
+- A queued reply is locked. Typing, **Record**, adding and removing files and
+  **Clear** are off, and the Send button reads **Edit**. **Edit** turns the
+  reply back into a draft, which is not sent until **Send** is pressed again.
+- While a recording or its transcription runs and the agent works, **Send**
+  is disabled until the transcript is in the draft.
+- Opening another run, or the end of the run, discards a queued reply together
+  with the draft.
+
 ## 0.6.23 - 2026-12-09
 
 - Projects can be archived. **Archive** on a project's Edit screen takes it
