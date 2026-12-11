@@ -58,7 +58,8 @@ carry the meaning. The only exception is a comment marking a patch, a
 workaround, or something to fix later, and it says what to revisit. Tool
 directives such as `# type: ignore[...]`, `# noqa: ...`, `# pragma: no cover`,
 and `// eslint-disable-next-line` carry no explanation. JSDoc blocks count as
-comments.
+comments. Generated files such as `model_catalogue/providers.py` stay exactly
+as their tool writes them, comments included.
 
 ## Docstrings and prompts
 
