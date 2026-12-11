@@ -189,6 +189,8 @@ for (const theme of ["dark", "light"]) {
 			const [hud, pane] = await Promise.all([page.locator(".agent-hud").boundingBox(), log(page).boundingBox()])
 			expect(sideBySide ? pane!.x >= hud!.x + hud!.width - 1 : pane!.y >= hud!.y + hud!.height - 1).toBe(true)
 			expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true)
+			const [selector, context] = await Promise.all([logRunTrigger(page).boundingBox(), contextUse(page).boundingBox()])
+			expect(Math.abs(selector!.y + selector!.height / 2 - context!.y - context!.height / 2)).toBeLessThanOrEqual(2)
 			const screenshot = testInfo.outputPath(`message-log-${theme}-${width}.png`)
 			await writeFile(screenshot, (await captureNative(app, page, width, height))!)
 			await testInfo.attach(`message-log-${theme}-${width}.png`, { path: screenshot, contentType: "image/png" })

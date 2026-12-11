@@ -131,9 +131,9 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
   --term-log-fade: linear-gradient(to bottom, transparent, black 2.5rem, black calc(100% - 2.5rem), transparent);
 }
 .message-log .term-log-footer {
-  --term-msg-color: var(--term-blue);
+  --term-msg-color: color-mix(in oklab, var(--term-blue) 50%, white);
   --term-msg-glow: var(--term-glow-blue);
-  --term-msg-accent: var(--term-blue);
+  --term-msg-accent: var(--term-msg-color);
   display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 0.75rem 1.5rem;
   padding: 0 var(--workspace-panel-inset) 3vh;
   font-family: var(--font-terminal); line-height: var(--term-line-height); letter-spacing: var(--term-letter-spacing);
@@ -143,21 +143,20 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
   grid-column: 2;
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0.75rem 1.5rem;
 }
-@container message-log (width < 40rem) {
-  .message-log .term-log-footer { grid-template-columns: minmax(0, 1fr); }
-  .message-log .term-log-pager { grid-column: 1; }
-}
 .message-log .term-log-footer .term-msg-badge { padding-inline: 0.65rem; border: 0; font: inherit; cursor: pointer; }
 .message-log .term-log-footer .term-msg-badge:disabled { opacity: 0.35; cursor: default; }
 .message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--term-msg-accent) 18%, transparent); }
 .message-log .term-log-pager__count { white-space: nowrap; }
 .message-log .term-log-context { grid-column: 3; justify-self: end; white-space: nowrap; }
 @container message-log (width < 60rem) {
-  .message-log .term-log-context { grid-column: 1 / -1; }
+  .message-log .term-log-footer { grid-template-columns: minmax(0, 1fr) auto; }
+  .message-log .term-log-pager { grid-column: 1 / -1; }
+  .message-log .term-log-context { grid-row: 1; grid-column: 2; }
 }
 :root[data-theme="light"] .message-log .term-log-footer {
   --term-msg-color: var(--stream-ink);
   --term-msg-glow: 0 0 var(--stream-ink-bleed) color-mix(in oklab, var(--stream-ink) 65%, transparent);
+  --term-msg-accent: var(--term-blue);
 }
 .message-log .term-log-selector { position: relative; grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; }
 .message-log .term-log-selector .term-msg-badge { max-width: 100%; text-transform: uppercase; }
