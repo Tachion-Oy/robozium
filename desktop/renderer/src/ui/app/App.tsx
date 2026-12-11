@@ -210,7 +210,8 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		<>
 			<AgentHud screen={screen} inactive={run !== null && !runLive}
 				layoutMode={layout} onLayoutModeChange={setLayout} messageLog={messageLog}
-				logPane={() => <MessageLog key={logRun?.runId} active={logLive} events={logRun?.events ?? noEvents} runSelector={logRunSelector} />}
+				logPane={() => <MessageLog key={logRun?.runId} active={logLive} events={logRun?.events ?? noEvents}
+					context={logRun?.context ?? null} runSelector={logRunSelector} />}
 				header={<HudHeader screen={screen} screenOptions={screenOptions(screen, navigation.launch !== null, limits)}
 					projectSlug={run?.project ?? null} onSelectScreen={selectScreen}
 					runSelector={<HudRunSelector variant="run" runId={run?.runId ?? null} project={run?.project ?? null} rows={projectQuery.rows}

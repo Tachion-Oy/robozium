@@ -18,6 +18,7 @@ import {
 type TerminalStreamProps = {
 	items: readonly StreamLogItem[]
 	footerStart: ReactNode
+	footerEnd: ReactNode
 }
 
 const REVEAL_CHARS_PER_SECOND = 240
@@ -50,7 +51,7 @@ const TerminalStreamRow = memo(function TerminalStreamRow({
 	})
 })
 
-export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
+export function TerminalStream({ items, footerStart, footerEnd }: TerminalStreamProps) {
 	const [reveal, setReveal] = useState({ index: -1, chars: 0, finished: false })
 	const [expandedRows, setExpandedRows] = useState<Set<number>>(() => new Set())
 	const [heldPage, setHeldPage] = useState<number | null>(null)
@@ -181,6 +182,7 @@ export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
 						</button>
 					</nav>
 				)}
+				{footerEnd}
 			</div>
 		</div>
 	)

@@ -214,6 +214,8 @@ TraceEntry = Annotated[
 class RunView(BaseModel):
     capabilities: dict[str, bool | SkillLoading]
     project: str
+    context_tokens: int
+    max_context_tokens: int
     status: RunStatus
     current_agent_name: str | None
     parent_agent_name: str | None

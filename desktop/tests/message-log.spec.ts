@@ -23,6 +23,7 @@ const records = (...frames: unknown[]) => frames.map(frame => parseRunEvent(fram
 const toggle = (page: Page, name: "Show message log" | "Hide message log") => page.getByRole("button", { name, exact: true })
 const log = (page: Page) => page.getByRole("region", { name: "Message log" })
 const logRunTrigger = (page: Page) => log(page).locator(".term-log-selector > button")
+const contextUse = (page: Page) => log(page).getByText(/^CONTEXT /)
 
 test("the log projects messages, grouped script output and lifecycle banners from run records", () => {
 	const items = selectLogItems(records(
@@ -334,6 +335,13 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	}))
 	const first = prepareRun(backend, "run-first", "first-project")
 	const second = prepareRun(backend, "run-second", "second-project")
+	let firstWindow = 1048576
+	backend.handlers.set("GET /run/run-first", response => json(response, snapshot({
+		project: "first-project", context_tokens: 245000, max_context_tokens: firstWindow,
+	})))
+	backend.handlers.set("GET /run/run-second", response => json(response, snapshot({
+		project: "second-project", context_tokens: 12000, max_context_tokens: 200000,
+	})))
 	await backend.open()
 	await page.getByRole("button", { name: "Open first-project", exact: true }).click()
 	await expect(runStatus(page)).toContainText("first-project")
@@ -342,6 +350,9 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	await toggle(page, "Show message log").click()
 	await expect(log(page)).toContainText("First says hello")
 	await expect(logRunTrigger(page)).toHaveText("first-project▴")
+	await expect(contextUse(page)).toHaveText("CONTEXT 245K / 1049K (23%)")
+	firstWindow = 500000
+	await expect(contextUse(page)).toHaveText("CONTEXT 245K / 500K (49%)")
 
 	await logRunTrigger(page).click()
 	const runs = log(page).getByRole("listbox", { name: "Log runs" })
@@ -357,6 +368,7 @@ test("the log shows the run chosen in its own selector until a run is opened", a
 	emit(second.streams[0], message(1, "Second reporting"))
 	await expect(log(page)).toContainText("Second reporting")
 	await expect(log(page)).not.toContainText("First says hello")
+	await expect(contextUse(page)).toHaveText("CONTEXT 12K / 200K (6%)")
 	await expect(runStatus(page)).toContainText("first-project")
 	await expect(page.locator(".agent-hud__run-trigger")).toHaveAttribute("title", "first-project")
 

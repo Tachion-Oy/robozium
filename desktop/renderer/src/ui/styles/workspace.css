@@ -151,6 +151,10 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
 .message-log .term-log-footer .term-msg-badge:disabled { opacity: 0.35; cursor: default; }
 .message-log .term-log-footer .term-msg-badge:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in oklab, var(--term-msg-accent) 18%, transparent); }
 .message-log .term-log-pager__count { white-space: nowrap; }
+.message-log .term-log-context { grid-column: 3; justify-self: end; white-space: nowrap; }
+@container message-log (width < 60rem) {
+  .message-log .term-log-context { grid-column: 1 / -1; }
+}
 :root[data-theme="light"] .message-log .term-log-footer {
   --term-msg-color: var(--stream-ink);
   --term-msg-glow: 0 0 var(--stream-ink-bleed) color-mix(in oklab, var(--stream-ink) 65%, transparent);

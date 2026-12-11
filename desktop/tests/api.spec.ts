@@ -335,7 +335,10 @@ test("run reads validate status against the contract and encode the known run ID
 	for (const status of ["queued", "running", "awaiting_user_input", "cancelling", "completed", "failed", "cancelled", "unknown", "toString"]) {
 		server.once("request", (request, response) => {
 			expect(request.url).toBe("/run/run%2Fone")
-			response.end(JSON.stringify({ project: "project", status, message_trace: [], current_prompt_id: null, current_prompt: null, error: null }))
+			response.end(JSON.stringify({
+				project: "project", status, context_tokens: 0, max_context_tokens: 128000, message_trace: [],
+				current_prompt_id: null, current_prompt: null, error: null,
+			}))
 		})
 		const pending = getRunSnapshot(client, "run/one", new AbortController().signal)
 		if (status === "unknown" || status === "toString") await expect(pending).rejects.toMatchObject({ kind: "malformed" })
