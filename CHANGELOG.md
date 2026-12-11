@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+## 0.6.27 - 2026-12-11
+
+- For developers: `uv run roboz inventory generate` works again from a
+  checkout. It refused to replace
+  `src/robozium/model_catalogue/providers.py` because the file had lost the
+  first line that marks it as generated. Nothing changes in the app.
+
 ## 0.6.26 - 2026-12-11
 
+- The agent can report and reduce its context use when asked. It tells the
+  tokens used out of the model's context window and the room left before the
+  automatic compaction at 60%, and it compacts the conversation at once on
+  request. This comes with RoboZ 0.27.0.
 - The message log shows how full the model's context is. Its bottom row ends
   with a line such as `CONTEXT 245K / 1049K (23%)`: the estimated tokens of
   the conversation, the context window of the run's model and the percentage
