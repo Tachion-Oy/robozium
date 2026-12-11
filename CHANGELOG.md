@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.6.26 - 2026-12-11
+
+- The message log shows how full the model's context is. Its bottom row ends
+  with a line such as `CONTEXT 245K / 1049K (23%)`: the estimated tokens of
+  the conversation, the context window of the run's model and the percentage
+  used. It follows the run chosen in the log's own selector, and a model
+  switch for that run changes the window.
+- In dark mode the message log's bottom row uses a lighter blue that is
+  easier to read.
+- The newest row of the message log types in only once. Expanding or
+  shrinking it restarted the typing from the first character; now its text
+  switches at once.
+
 ## 0.6.25 - 2026-12-10
 
 - An error toast stays until **Dismiss** is pressed, so a failure such as a
