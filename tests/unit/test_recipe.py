@@ -254,8 +254,8 @@ def test_recipe_owns_builtins_and_only_script_and_shell_tools_are_selectable(tmp
         "safe_scripts", "shell_commands"
     }
     assert set(capabilities) == {
-        "stop", "filesystem", "pdf", "robozium", "compactification", "sleep",
-        "safe_scripts", "shell_commands",
+        "stop", "filesystem", "pdf", "robozium", "compactification",
+        "context_maintenance", "sleep", "safe_scripts", "shell_commands",
     }
     definition.set_capability_selection({})
     fixed, (maintenance,) = definition.build()

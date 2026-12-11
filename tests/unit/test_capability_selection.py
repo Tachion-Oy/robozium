@@ -345,6 +345,7 @@ def test_effective_selection_controls_the_build(launch_api, selection, email, op
     definition.set_capability_selection(manager.get_run(run_id)["capabilities"])
     root, (maintenance,) = definition.build()
     assert any(skill.name == "filesystem" for skill in root.auto_loaded_skills)
+    assert any(skill.name == "context_maintenance" for skill in root.skills)
     assert ("optional_stop" in {tool.name for tool in root.tools}) is optional
     assert any(skill.name == "email_tools" for skill in root.auto_loaded_skills) is (
         email == "automatic"

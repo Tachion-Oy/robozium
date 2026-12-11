@@ -12,7 +12,13 @@ from roboz.deployment import (
 from roboz.llm import EndpointLike, LLMEndpoint, LLMEndpointRoute
 from roboz.runtime import EventPipe
 from roboz.shed.agents import librarian, orchestrator
-from roboz.shed.capabilities import Compactification, SafeScripts, ShellCommands, Sleep
+from roboz.shed.capabilities import (
+    Compactification,
+    ContextMaintenance,
+    SafeScripts,
+    ShellCommands,
+    Sleep,
+)
 from roboz.shed.sandbox import Sandbox
 from roboz.skill import Skill
 
@@ -64,6 +70,7 @@ def robozium(
     root.add_capabilities(
         Robozium(),
         Compactification(threshold_percent=60.0),
+        ContextMaintenance(threshold_percent=60.0, loading=SkillLoading.ON_DEMAND),
         Sleep(),
         SafeScripts(
             selectable=True,
