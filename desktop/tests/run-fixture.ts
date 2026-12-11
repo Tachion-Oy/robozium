@@ -5,7 +5,7 @@ import { chooseView } from "./native"
 export { test, json, catalogue, project } from "./selection-fixture"
 
 export const snapshot = (overrides: Record<string, unknown> = {}) => ({
-	project: "existing-project", status: "running", message_trace: [],
+	project: "existing-project", status: "running", context_tokens: 0, max_context_tokens: 128000, message_trace: [],
 	current_prompt_id: null, current_prompt: null, error: null, ...overrides,
 })
 export const message = (sequence: number, content: string, id = `m${sequence}`) => ({

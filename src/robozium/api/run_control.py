@@ -13,7 +13,7 @@ from types import MappingProxyType
 from uuid import UUID, uuid4
 
 from roboz.agent import Agent
-from roboz.llm import LLMEndpoint
+from roboz.llm import LLMEndpoint, estimate_conversation_tokens
 from roboz.models import Str, StrImage
 from roboz.runtime.events import EventSink, MessageEvent, PipeEvent, RunLifecycleEvent
 from roboz.runtime.pipe import EventPipe
@@ -65,6 +65,7 @@ class RunControl:
         self._cancel_background = False
         self._thread: threading.Thread | None = None
         self._pipe: EventPipe | None = None
+        self._agent: Agent | None = None
         self._agents_running = 0
         self._conversation_tokens: int | None = None
         self._background_pipes: tuple[EventPipe, ...] = ()
@@ -159,9 +160,16 @@ class RunControl:
 
     def snapshot(self) -> RunState:
         with self._lock:
+            context_tokens = 0
+            if self._agent is not None:
+                context_tokens = estimate_conversation_tokens(
+                    list(self._agent.messages)
+                )
             state: RunState = {
                 "project": self.project.slug,
                 "model_id": self._endpoint.dependency_id,
+                "context_tokens": context_tokens,
+                "max_context_tokens": self._endpoint.max_context_tokens,
                 "capabilities": dict(self.capabilities),
                 "status": self._status,
                 "created_at": self._created_at,
@@ -235,6 +243,7 @@ class RunControl:
     def attach(self, agents: tuple[Agent, tuple[Agent, ...]]) -> bool:
         agent, background_agents = agents
         with self._lock:
+            self._agent = agent
             self._pipe = agent.pipe
             self._background_pipes = tuple(
                 background.pipe for background in background_agents

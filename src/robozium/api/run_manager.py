@@ -226,6 +226,8 @@ class RunManager:
         return {
             "project": raw["project"],
             "capabilities": raw["capabilities"],
+            "context_tokens": raw["context_tokens"],
+            "max_context_tokens": raw["max_context_tokens"],
             "status": raw["status"],
             "current_agent_name": raw["current_agent_name"],
             "parent_agent_name": raw["parent_agent_name"],

@@ -112,6 +112,8 @@ class RunState(RunProjection):
     capabilities: dict[str, bool | SkillLoading]
     project: str
     model_id: str
+    context_tokens: int
+    max_context_tokens: int
     status: RunStatus
     created_at: float
     completed_at: float | None
@@ -126,6 +128,8 @@ class RunState(RunProjection):
 class RunView(TypedDict):
     capabilities: dict[str, bool | SkillLoading]
     project: str
+    context_tokens: int
+    max_context_tokens: int
     status: RunStatus
     current_agent_name: str | None
     parent_agent_name: str | None

@@ -157,4 +157,6 @@ computed only while the log pane is mounted:
 - `ui/log/MessageLog` memoizes the selector over the shown run's events and
   renders them with `TerminalStream`, or the placeholder log when that run is
   not live. Its bottom row carries the run selector (`HudRunSelector`'s log
-  variant) beside the pages.
+  variant) beside the pages, and at the right end the shown run's context use:
+  the estimated tokens of the main agent's conversation, the window of the
+  run's model and the percentage, as the last run snapshot reported them.

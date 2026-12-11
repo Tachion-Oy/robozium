@@ -55,7 +55,7 @@ function previewHandlers(): Map<string, Handler> {
 	let launched = false
 	const models = () => ({ models: mockModels, selected_model_id: model })
 	const run = {
-		project: "preview", status: "awaiting_user_input", error: null,
+		project: "preview", status: "awaiting_user_input", error: null, context_tokens: 0, max_context_tokens: 128000,
 		message_trace: previewMessages.slice(0, -1).map((content, index) => ({
 			type: "message", sequence: index + 1, message_id: `preview-${index + 1}`,
 			payload: { role: "assistant", content, truncation: { threshold: 0, severity: 1 }, message_kind: "user_notification" },

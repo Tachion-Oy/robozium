@@ -1,4 +1,6 @@
-import { isTerminal, RunFrameKind, RunStatus, type RunCall, type RunDelta, type RunProgress, type RunRecord, type RunView } from "../run/run-contracts"
+import {
+	isTerminal, RunFrameKind, RunStatus, type ContextUse, type RunCall, type RunDelta, type RunProgress, type RunRecord, type RunView,
+} from "../run/run-contracts"
 import type { RunUpdate } from "../run/run-updates"
 import { initialHistory, updateHudHistory, type HudHistory } from "../hud/hud-history"
 import { messageText } from "../hud/hud-messages"
@@ -13,6 +15,7 @@ export interface RunState {
 	runId: string
 	project: string
 	status: RunStatus
+	context: ContextUse | null
 	prompt: RunPrompt | null
 	events: readonly RunRecord[]
 	completedMessageIds: ReadonlySet<string>
@@ -59,7 +62,7 @@ interface SettledLiveText {
 function initialSession(runId: string, project: string): RunSessionState {
 	return {
 		run: {
-			runId, project, status: RunStatus.Queued, prompt: null, events: [],
+			runId, project, status: RunStatus.Queued, context: null, prompt: null, events: [],
 			completedMessageIds: new Set(), retrySequences: new Map(),
 			streamSequence: -1, streamMessage: null, liveText: null, error: "", unavailable: false,
 			synchronized: false, acknowledgedPrompts: new Set(),
@@ -209,7 +212,7 @@ function applySnapshot(state: RunSessionState, view: RunView): RunSessionState {
 	const merged = mergeEvents(previous, received)
 	const answered = view.promptId !== null && previous.acknowledgedPrompts.has(view.promptId)
 	const run: RunState = {
-		...merged, synchronized: true, error: view.error ?? previous.error,
+		...merged, synchronized: true, error: view.error ?? previous.error, context: view.context,
 		status: answered && view.status === RunStatus.AwaitingUserInput ? RunStatus.Running : view.status,
 		prompt: answered ? null : snapshotPrompt(previous.prompt, view),
 	}

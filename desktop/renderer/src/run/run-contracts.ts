@@ -89,9 +89,14 @@ export type RunDelta = Extract<RunFrame, { type: typeof RunFrameKind.MessageDelt
 export type RunProgress = Extract<RunFrame, { type: typeof RunFrameKind.LlmProgress }>
 export type RunCall = Extract<RunFrame, { type: typeof RunFrameKind.LlmCall }>
 export type RunRecord = Exclude<RunFrame, RunDelta | RunProgress | RunCall>
+export interface ContextUse {
+	tokens: number
+	window: number
+}
 export interface RunView {
 	project: string
 	status: RunStatus
+	context: ContextUse
 	frames: RunFrame[]
 	promptId: string | null
 	prompt: string | null

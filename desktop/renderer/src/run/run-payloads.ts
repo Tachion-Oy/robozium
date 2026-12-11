@@ -131,6 +131,8 @@ export function parseCreatedRunId(value: unknown): string {
 const RunSnapshot = z.object({
 	project: nonBlank,
 	status: z.enum(RunStatus),
+	context_tokens: z.number().int().min(0),
+	max_context_tokens: z.number().int().positive(),
 	message_trace: z.array(z.unknown()),
 	current_prompt_id: z.string().nullable(),
 	current_prompt: z.string().nullable(),
@@ -147,6 +149,7 @@ export function parseRunSnapshot(value: unknown): RunView {
 	return {
 		project: snapshot.project,
 		status: snapshot.status,
+		context: { tokens: snapshot.context_tokens, window: snapshot.max_context_tokens },
 		frames,
 		promptId: snapshot.current_prompt_id,
 		prompt: snapshot.current_prompt,

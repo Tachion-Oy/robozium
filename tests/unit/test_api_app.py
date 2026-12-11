@@ -330,6 +330,7 @@ def test_model_selection_is_snapshotted_and_scoped_per_run(tmp_path: Path) -> No
         client.get(f"/models?run_id={second_run_id}").json()["selected_model_id"]
         == "model:cerebras:gpt-oss-120b"
     )
+    assert client.get(f"/run/{second_run_id}").json()["max_context_tokens"] == 131_072
 
     changed = client.post(
         "/models",
@@ -342,6 +343,7 @@ def test_model_selection_is_snapshotted_and_scoped_per_run(tmp_path: Path) -> No
     assert changed.json()["selected_model_id"] == (
         "model:openrouter:z-ai/glm-5.3-flash"
     )
+    assert client.get(f"/run/{second_run_id}").json()["max_context_tokens"] == 1_048_576
     assert (
         client.get(f"/models?run_id={first_run_id}").json()["selected_model_id"]
         == "model:openrouter:z-ai/glm-5.3"
@@ -368,6 +370,7 @@ def test_model_switch_is_refused_when_the_conversation_does_not_fit(
         class LongRunAgent:
             def __init__(self) -> None:
                 self.pipe = EventPipe()
+                self.messages: list[Message] = []
 
             def invoke(self) -> None:
                 message = Message(role=Role.ASSISTANT, content="{}", token_input=125_000)
@@ -1279,7 +1282,7 @@ def test_api_run_view_preserves_streamed_message_identity(tmp_path: Path) -> Non
             for sink in event_sinks:
                 sink(event)
 
-        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), invoke=invoke))
+        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), messages=[], invoke=invoke))
 
     application = create_app(deployment=_test_deployment(factory, tmp_path))
     client = TestClient(application)
@@ -1304,7 +1307,7 @@ def test_api_run_view_serializes_script_output_trace_entry(tmp_path: Path) -> No
             for sink in event_sinks:
                 sink(event)
 
-        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), invoke=invoke))
+        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), messages=[], invoke=invoke))
 
     application = create_app(deployment=_test_deployment(factory, tmp_path))
     client = TestClient(application)
@@ -1341,7 +1344,7 @@ def test_api_run_view_serializes_runtime_event_trace_entry(tmp_path: Path) -> No
             for sink in event_sinks:
                 sink(event)
 
-        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), invoke=invoke))
+        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), messages=[], invoke=invoke))
 
     application = create_app(deployment=_test_deployment(factory, tmp_path))
     client = TestClient(application)

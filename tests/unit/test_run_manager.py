@@ -207,6 +207,7 @@ def test_manager_builds_a_route_that_closes_over_its_run_state() -> None:
         class ProbeAgent:
             def __init__(self) -> None:
                 self.pipe = EventPipe()
+                self.messages: list[Message] = []
 
             def invoke(self) -> None:
                 waiting_for_change.set()
@@ -239,6 +240,54 @@ def test_manager_builds_a_route_that_closes_over_its_run_state() -> None:
     assert resolved_models == ["first", "second"]
 
 
+def test_run_view_reports_the_conversation_size_and_the_models_window() -> None:
+    first = _manager_endpoint("first", max_context_tokens=1_000_000)
+    second = _manager_endpoint("second", max_context_tokens=200_000)
+    talking = Event()
+    continue_run = Event()
+
+    def run_factory(
+        sandbox: Sandbox,
+        project_slug: str,
+        /,
+        *,
+        endpoint_getter: Callable[[], LLMEndpoint],
+        event_sinks: Sequence[EventSink],
+    ) -> Any:
+        class TalkingAgent:
+            def __init__(self) -> None:
+                self.pipe = EventPipe()
+                self.messages = [Message(role=Role.USER, content="x" * 4_000)]
+
+            def invoke(self) -> None:
+                talking.set()
+                assert continue_run.wait(timeout=5.0)
+
+        del sandbox, project_slug, endpoint_getter, event_sinks
+        return BuiltAgents(agent=cast(Agent, TalkingAgent()), background_agents=())
+
+    manager = RunManager(
+        deferred_deployment(run_factory),
+        definition=DeployableAgent(name="test"),
+        hub_name="TestHub",
+        default_orchestrator_endpoint=lambda: first,
+    )
+    run_id = manager.create(_project())
+    queued = manager.run_view(run_id)
+    assert queued is not None
+    assert (queued["context_tokens"], queued["max_context_tokens"]) == (0, 1_000_000)
+
+    assert manager.start_run(run_id)
+    assert talking.wait(timeout=5.0)
+    manager.replace_orchestrator_endpoint(run_id, second)
+    view = manager.run_view(run_id)
+    assert view is not None
+    assert (view["context_tokens"], view["max_context_tokens"]) == (1_000, 200_000)
+
+    continue_run.set()
+    assert _wait_status(manager, run_id, {"completed"})["status"] == "completed"
+
+
 def test_manager_refuses_a_model_switch_that_cannot_work() -> None:
     first = _manager_endpoint("first", max_context_tokens=1_000_000)
     small = _manager_endpoint("small", max_context_tokens=100_000)
@@ -267,6 +316,7 @@ def test_manager_refuses_a_model_switch_that_cannot_work() -> None:
         class TalkativeAgent:
             def __init__(self) -> None:
                 self.pipe = EventPipe()
+                self.messages: list[Message] = []
 
             def invoke(self) -> None:
                 emit(RunLifecycleEvent(kind="started", agent_name="root", sequence=0))
@@ -352,6 +402,7 @@ def test_manager_names_the_run_attachment_folder_for_capabilities() -> None:
                 class DoneAgent:
                     def __init__(self) -> None:
                         self.pipe = EventPipe()
+                        self.messages: list[Message] = []
 
                     def invoke(self) -> None:
                         return None
@@ -486,7 +537,7 @@ def test_manager_sequences_and_replays_user_notifications() -> None:
             interact_with_user("first", with_reply=False)
             interact_with_user("second", with_reply=False)
 
-        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), invoke=invoke))
+        return BuiltAgents(SimpleNamespace(pipe=EventPipe(), messages=[], invoke=invoke))
 
     manager = _manager(factory, hub_name="TestHub")
     run_id = manager.create(_project())
@@ -1308,7 +1359,7 @@ def test_each_run_gets_a_fresh_sandbox_even_when_reusing_a_project(tmp_path):
 def _immediate_factory(sandbox, project_slug, *, endpoint_getter, event_sinks):
     del sandbox, project_slug, endpoint_getter
     return BuiltAgents(
-        SimpleNamespace(pipe=EventPipe(event_sinks=event_sinks), invoke=lambda: None)
+        SimpleNamespace(pipe=EventPipe(event_sinks=event_sinks), messages=[], invoke=lambda: None)
     )
 
 

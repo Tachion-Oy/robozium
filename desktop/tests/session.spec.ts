@@ -19,7 +19,8 @@ function message(sequence: number, id: string, content: string, kind: string | n
 }
 function snapshot(state: RunSessionState, overrides: Partial<RunView>): RunSessionState {
 	return reduceRunSession(state, { type: "snapshot", view: {
-		project: "project", status: RunStatus.Running, frames: [], promptId: null, prompt: null, error: null, ...overrides,
+		project: "project", status: RunStatus.Running, context: { tokens: 0, window: 128000 }, frames: [],
+		promptId: null, prompt: null, error: null, ...overrides,
 	} })!
 }
 function select(state: RunSessionState, index: number): RunSessionState {
