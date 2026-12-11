@@ -257,7 +257,23 @@ test("scrolled up, the row being read stays put while messages arrive", async ({
 	await expect.poll(async () => Math.abs((await row.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
 })
 
-test("the log shows one page of 50 rows, follows the newest page and holds an older one", async ({ desktop: { app, page }, backend }) => {
+test("the newest row types in once and opens and closes without typing again", async ({ desktop: { page }, backend }) => {
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	await toggle(page, "Show message log").click()
+	emit(run.streams[0], message(1, "Long row ".repeat(60)))
+	const row = log(page).locator(".term-msg").last()
+	await expect(row).toHaveAttribute("aria-expanded", "false")
+	for (const expanded of ["true", "false"]) {
+		await row.click()
+		await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+		expect(await row.getAttribute("aria-expanded")).toBe(expanded)
+		expect(await row.locator(".term-reveal-pending").count()).toBe(0)
+	}
+})
+
+test("the log shows one page of 50 rows, follows the newest page and holds an older one",async ({ desktop: { app, page }, backend }) => {
 	const run = prepareRun(backend)
 	await start(page, backend)
 	await expect.poll(() => run.streams.length).toBe(1)
