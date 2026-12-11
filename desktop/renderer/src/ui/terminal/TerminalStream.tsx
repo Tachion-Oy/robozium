@@ -51,7 +51,7 @@ const TerminalStreamRow = memo(function TerminalStreamRow({
 })
 
 export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
-	const [reveal, setReveal] = useState({ index: -1, chars: 0 })
+	const [reveal, setReveal] = useState({ index: -1, chars: 0, finished: false })
 	const [expandedRows, setExpandedRows] = useState<Set<number>>(() => new Set())
 	const [heldPage, setHeldPage] = useState<number | null>(null)
 	const [topOfPage, setTopOfPage] = useState<number | null>(null)
@@ -74,10 +74,13 @@ export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
 	const skipTypewriterReveal =
 		latestRevealItem?.kind === StreamLogItemKind.Message &&
 		isPromptUserAssistantMessage(latestRevealItem)
+	const revealFinished =
+		reveal.index === latestRevealIndex && reveal.finished
 
 	useEffect(() => {
 		if (
 			skipTypewriterReveal ||
+			revealFinished ||
 			latestRevealIndex < 0 ||
 			latestRevealChars <= 0
 		) {
@@ -90,18 +93,17 @@ export function TerminalStream({ items, footerStart }: TerminalStreamProps) {
 				latestRevealChars,
 				Math.floor(((now - t0) * REVEAL_CHARS_PER_SECOND) / 1000),
 			)
-			setReveal({ index: latestRevealIndex, chars })
-			if (chars < latestRevealChars) frameId = requestAnimationFrame(step)
+			const finished = chars >= latestRevealChars
+			setReveal({ index: latestRevealIndex, chars, finished })
+			if (!finished) frameId = requestAnimationFrame(step)
 		}
 		frameId = requestAnimationFrame(step)
 		return () => cancelAnimationFrame(frameId)
-	}, [latestRevealIndex, latestRevealChars, skipTypewriterReveal])
+	}, [latestRevealIndex, latestRevealChars, skipTypewriterReveal, revealFinished])
 
-	const revealChars = skipTypewriterReveal
-		? latestRevealChars
-		: reveal.index === latestRevealIndex
-			? reveal.chars
-			: 0
+	let revealChars = 0
+	if (skipTypewriterReveal || revealFinished) revealChars = latestRevealChars
+	else if (reveal.index === latestRevealIndex) revealChars = reveal.chars
 	const pageCount = Math.max(1, Math.ceil(items.length / LOG_PAGE_SIZE))
 	const lastPage = pageCount - 1
 	const shownPage = heldPage ?? lastPage
