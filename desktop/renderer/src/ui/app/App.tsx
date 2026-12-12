@@ -117,7 +117,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}, [modelRunId, modelLabel, tick])
 	const listing = screen === "projects" || screen === "run" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
-	const selectorOpen = screen === "projects" && navigation.selector !== null
+	const selectorOpen = (screen === "projects" || screen === "run") && navigation.selector !== null
 	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, selectorOpen)
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
 		onReplaced: next => environmentDraft.replaced(next),
@@ -152,7 +152,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const cancelling = run !== null && (projectMutations.pending.has(run.project) || run.status === RunStatus.Cancelling)
 	const runError = screen === "run" ? run?.error : ""
 	let copyControls: ReactNode = null
-	if (screen === "run" && run) {
+	if (screen === "run" && run && !selectorOpen) {
 		copyControls = <HudCopyControls key={run.runId} message={display} replyDraft={draft} hasAttachments={replyAttachments.items.length > 0}
 			queued={queued} onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
 	} else if (screen === "onboarding") {
@@ -166,8 +166,10 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 
 	function renderContent() {
 		if (selectorOpen && navigation.selector) {
+			let onOpen: (() => void) | null = null
+			if (screen === "projects") onOpen = openDetailsRun
 			return <CapabilitySelector draft={navigation.selector} capabilities={capabilities}
-				disabled={navigationPending} readOnly={navigation.selector.runId !== null} onOpen={openDetailsRun}
+				disabled={navigationPending} readOnly={navigation.selector.runId !== null} onOpen={onOpen}
 				onChange={change => navigate({ type: "selector_changed", change })}
 				onCancel={() => navigate({ type: "selector_closed" })}
 				onRename={async (from, name) => {
@@ -215,12 +217,13 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 
 	return (
 		<>
-			<AgentHud screen={screen} inactive={run !== null && !runLive}
+			<AgentHud screen={screen} selectorOpen={selectorOpen} inactive={run !== null && !runLive}
 				layoutMode={layout} onLayoutModeChange={setLayout} messageLog={messageLog}
 				logPane={() => <MessageLog key={logRun?.runId} active={logLive} events={logRun?.events ?? noEvents}
 					context={logRun?.context ?? null} runSelector={logRunSelector} />}
 				header={<HudHeader screen={screen} screenOptions={screenOptions(screen, limits)}
-					projectSlug={run?.project ?? null} onSelectScreen={selectScreen}
+					projectSlug={run?.project ?? null} onSelectScreen={selectScreen} detailsOpen={selectorOpen}
+					onOpenDetails={() => { if (run) navigate({ type: "selector_opened", project: run.project, archived: false, runId: run.runId }) }}
 					runSelector={<HudRunSelector variant="run" runId={run?.runId ?? null} project={run?.project ?? null} rows={projectQuery.rows}
 						disabled={navigationPending || locked} onOpenRun={openRun} />}
 					modelSelector={<ModelSelector models={models} disabled={locked || !connected || projectMutations.launching} />} />}

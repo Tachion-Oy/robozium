@@ -183,8 +183,8 @@ field. A dormant project's **Details** button opens the same selector with its
 last saved choices; **Rename** there gives the project, and its folder in the
 hub, a new name. Change the optional capabilities, then **Launch** saves the
 selection and starts the run. A row's **Launch** button reuses the saved
-choices directly. While a project runs, **Details** shows the selector
-locked, with what the run was launched with. Relaunching keeps the project's memory while allowing a
+choices directly. While a project runs, **Details**, on its row or in the
+run's header, shows the selector locked, with what the run was launched with. Relaunching keeps the project's memory while allowing a
 different set of capabilities.
 
 Filesystem, PDF reading, stop, compactification, and the Robozium skill are

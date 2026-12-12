@@ -209,7 +209,8 @@ leaving the overview.
   reads **Return to** its project. Clicking a dormant project, or **Details**,
   opens the capability selector for it. The selector is part of Runs Overview:
   choosing another view drops it. For a running project it is locked and
-  offers **Back** and **Open** in place of **Launch** and **Cancel**. Its name field is read-only until
+  offers **Back** and **Open** in place of **Launch** and **Cancel**; **Details**
+  in the run's header opens the same locked view with **Back** to the run. Its name field is read-only until
   **Rename**: Enter or a second click on **Rename** then renames the project at
   once, Escape or leaving the field restores the name.
 - **Archive** in the selector takes a project off the overview. The **Archive**
