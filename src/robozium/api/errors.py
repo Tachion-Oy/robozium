@@ -26,6 +26,10 @@ class ModelSwitchRefusedError(ValueError):
     """The run's model cannot be switched now; the message says why."""
 
 
+class CapabilityChangeRefusedError(ValueError):
+    """The run's tools and skills cannot be changed now; the message says why."""
+
+
 class EnvironmentConflictError(RuntimeError):
     """Saved settings changed or an imported package already occupies its destination."""
 
@@ -35,6 +39,7 @@ class EnvironmentImportNotFoundError(LookupError):
 
 
 __all__ = [
+    "CapabilityChangeRefusedError",
     "EnvironmentConflictError",
     "EnvironmentImportNotFoundError",
     "ModelSwitchRefusedError",

@@ -162,7 +162,7 @@ class RunManager:
     @staticmethod
     def _build_agents(
         control: RunControl, configure: Callable[..., DeployableAgent]
-    ) -> tuple[Agent, tuple[Agent, ...]]:
+    ) -> tuple[DeployableAgent, tuple[Agent, tuple[Agent, ...]]]:
         """Build the run's agents with its capabilities, model route, and event sinks."""
         definition = configure(
             control.project.sandbox,
@@ -171,7 +171,7 @@ class RunManager:
             downloads_dir=control.downloads_dir,
         )
         definition.set_capability_selection(control.capabilities)
-        return definition.build(
+        return definition, definition.build(
             event_sinks=(control.dispatch,),
             event_sink_factory=lambda name: default_event_sinks(
                 data_path=control.project.logs / name,
@@ -195,8 +195,8 @@ class RunManager:
             if control.cancel_requested:
                 control.finish(RunStatus.CANCELLED)
                 return
-            agents = RunManager._build_agents(control, configure)
-            if control.attach(agents):
+            deployable_agent, agents = RunManager._build_agents(control, configure)
+            if control.attach(deployable_agent, agents):
                 agents[0].invoke()
             control.finish(RunStatus.COMPLETED)
         except KeyboardInterrupt:
@@ -218,6 +218,9 @@ class RunManager:
 
     def replace_orchestrator_endpoint(self, run_id: str, endpoint: LLMEndpoint) -> None:
         self._control(run_id).replace_endpoint(endpoint)
+
+    def replace_capabilities(self, run_id: str, selection: CapabilitySelection) -> None:
+        self._control(run_id).replace_capabilities(selection)
 
     def run_view(self, run_id: str) -> RunView | None:
         raw = self.get_run(run_id)
