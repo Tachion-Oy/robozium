@@ -5,7 +5,7 @@ from pathlib import Path
 from config_support import write_config
 from deployment_support import configured_hub
 from roboz.llm import MockLLMEndpoint, MockProviderError
-from roboz.models import AgentMode, Str
+from roboz.models import AgentMode, MessageDelta, ScriptOutput, Str
 from roboz.shed.identifiers import (
     CONSOLIDATE_MEMORY_TOOL_NAME,
     LIBRARIAN_AGENT_NAME,
@@ -315,7 +315,7 @@ def test_host_receives_each_mock_event_once(tmp_path):
         endpoint_getter=_endpoint_getter,
         downloads_dir=project.attachments_dir,
     ).build(event_sinks=(events.append,))
-    root.pipe.emit_script_output("once")
+    root.pipe(ScriptOutput("once"))
     assert [event.content for event in events] == ["once"]
 
 
@@ -329,5 +329,5 @@ def test_mock_pacing_precedes_host_delivery(tmp_path, monkeypatch):
     root, _ = stream_mock_deployment(
         project.sandbox, project.slug, endpoint_getter=_endpoint_getter,
     ).build(event_sinks=(lambda event: observed.append("host"),))
-    root.pipe.emit_message_delta("first")
+    root.pipe(MessageDelta("first"))
     assert observed == ["pace", "host"]
