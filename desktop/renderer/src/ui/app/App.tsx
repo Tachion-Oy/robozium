@@ -117,9 +117,8 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}, [modelRunId, modelLabel, tick])
 	const listing = screen === "projects" || screen === "run" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
-	let content: HudScreen | "launch" = screen
-	if (screen === "projects" && navigation.selector) content = "launch"
-	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, content === "launch")
+	const selectorOpen = screen === "projects" && navigation.selector !== null
+	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, selectorOpen)
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
 		onReplaced: next => environmentDraft.replaced(next),
 		onImported: result => environmentDraft.imported(result),
@@ -161,7 +160,24 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}
 
 	function renderContent() {
-		switch (content) {
+		if (selectorOpen && navigation.selector) {
+			return <CapabilitySelector draft={navigation.selector} capabilities={capabilities}
+				disabled={navigationPending}
+				onChange={change => navigate({ type: "selector_changed", change })}
+				onCancel={() => navigate({ type: "selector_closed" })}
+				onRename={async (from, name) => {
+					const project = await projectMutations.rename(from, name)
+					if (project === null) return false
+					navigate({ type: "selector_renamed", from, project })
+					return true
+				}}
+				onArchive={async (project, archived) => {
+					const changed = await projectMutations.archive(project, archived)
+					if (changed) navigate({ type: "selector_closed" })
+				}}
+				onSubmit={selection => { if (navigation.selector) void projectMutations.launch({ ...navigation.selector, selection }) }} />
+		}
+		switch (screen) {
 			case "run":
 				return <div className="agent-hud__run-view">
 					{run && <p className="sr-only" role="status" aria-label="Run status">{run.project} · {statusLabel}</p>}
@@ -185,22 +201,6 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 				return <div className="agent-hud__run-view">
 					<OnboardingHud layoutMode={layout} onExit={() => selectScreen("projects")} />
 				</div>
-			case "launch":
-				return navigation.selector && <CapabilitySelector draft={navigation.selector} capabilities={capabilities}
-					disabled={navigationPending}
-					onChange={change => navigate({ type: "selector_changed", change })}
-					onCancel={() => navigate({ type: "selector_closed" })}
-					onRename={async (from, name) => {
-						const project = await projectMutations.rename(from, name)
-						if (project === null) return false
-						navigate({ type: "selector_renamed", from, project })
-						return true
-					}}
-					onArchive={async (project, archived) => {
-						const changed = await projectMutations.archive(project, archived)
-						if (changed) navigate({ type: "selector_closed" })
-					}}
-					onSubmit={selection => { if (navigation.selector) void projectMutations.launch({ ...navigation.selector, selection }) }} />
 			case "dependencies":
 				return <DependencyPanel dependencies={dependencies} />
 			case "environment":
