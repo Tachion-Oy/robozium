@@ -182,7 +182,17 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 					const changed = await projectMutations.archive(project, archived)
 					if (changed) navigate({ type: "selector_closed" })
 				}}
-				onSubmit={selection => { if (navigation.selector) void projectMutations.launch({ ...navigation.selector, selection }) }} />
+				onSubmit={async selection => {
+					const draft = navigation.selector
+					if (draft === null) return
+					if (draft.project === null || draft.runId === null) {
+						void projectMutations.launch({ ...draft, selection })
+						return
+					}
+					if (!await projectMutations.updateRun(draft.project, draft.runId, selection)) return
+					capabilities.saved(selection)
+					navigate({ type: "selector_changed", change: { selection: null } })
+				}} />
 		}
 		switch (screen) {
 			case "run":

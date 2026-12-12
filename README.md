@@ -184,7 +184,12 @@ last saved choices; **Rename** there gives the project, and its folder in the
 hub, a new name. Change the optional capabilities, then **Launch** saves the
 selection and starts the run. A row's **Launch** button reuses the saved
 choices directly. While a project runs, **Details**, on its row or in the
-run's header, shows the selector locked, with what the run was launched with. Relaunching keeps the project's memory while allowing a
+run's header, shows the selector with the run's tools and skills. The
+selectable ones can be switched off and on there; a skill switched on loads
+on demand. A change shows **Changed** on the Selectable box, **Update** sends
+it to the run and saves it for the next launch, and **Cancel** drops it. The
+agent takes the change at its next step and reads what changed with its
+self-inspection tool, so tell it when you have added something. Relaunching keeps the project's memory while allowing a
 different set of capabilities.
 
 Filesystem, PDF reading, stop, compactification, and the Robozium skill are

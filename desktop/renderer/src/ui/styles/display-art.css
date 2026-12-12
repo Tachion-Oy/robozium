@@ -54,6 +54,11 @@
   --display-art-ratio: 5.3;
 }
 
+.display-art--update {
+  --display-art-source: url("/branding/update.svg");
+  --display-art-ratio: 8.03;
+}
+
 .display-art--check-now {
   --display-art-source: url("/branding/check-now.svg");
   --display-art-ratio: 11.98;

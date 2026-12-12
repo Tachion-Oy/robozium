@@ -53,6 +53,13 @@ export function CapabilitySelector({
 }: CapabilitySelectorProps) {
 	const { catalog, initialSelection, error: loadError, retry } = capabilities
 	const currentSelection = draftSelection ?? initialSelection
+	let changed = false
+	if (readOnly && draftSelection !== null && initialSelection !== null) {
+		const names = Object.keys(draftSelection)
+		changed = names.length !== Object.keys(initialSelection).length
+			|| names.some((capabilityName) => draftSelection[capabilityName] !== initialSelection[capabilityName])
+	}
+	const discardChanges = () => onChange({ selection: null })
 	const title = useRef<HTMLHeadingElement>(null)
 	const [renaming, setRenaming] = useState(false)
 	const nameField = useRef<HTMLInputElement>(null)
@@ -73,13 +80,20 @@ export function CapabilitySelector({
 	const handleSubmit: NonNullable<ComponentProps<"form">["onSubmit"]> = (event) => {
 		event.preventDefault()
 		if (disabled || renaming || archived || catalog === null || currentSelection === null || loadError || !name.trim()) return
+		if (readOnly && !changed) return
 		onSubmit(resolveCapabilitySelection(catalog, currentSelection))
 	}
 
 	const handleCapabilityToggle = ({ name, loading }: CapabilityView) => {
 		const nextSelection = { ...currentSelection }
 		const choice = chosen(currentSelection, name)
-		if (choice === false) {
+		if (readOnly) {
+			const inRun = chosen(initialSelection, name)
+			if (choice !== false) delete nextSelection[name]
+			else if (inRun !== false) nextSelection[name] = inRun
+			else if (loading !== null) nextSelection[name] = "on_demand"
+			else nextSelection[name] = true
+		} else if (choice === false) {
 			nextSelection[name] = loading ?? true
 		} else if (loading !== null && choice === loading) {
 			nextSelection[name] = loading === "automatic" ? "on_demand" : "automatic"
@@ -99,13 +113,14 @@ export function CapabilitySelector({
 				if (event.key !== "Escape") return
 				event.preventDefault()
 				event.stopPropagation()
-				if (!disabled) onCancel()
+				if (changed) discardChanges()
+				else if (!disabled) onCancel()
 			}}>
 			{loadError && <Toast tone="error" title="Could not load capabilities" message={loadError} actions={[{ label: "Retry", onClick: retry }]} />}
 			<h2 ref={title} tabIndex={-1} className="text-center outline-none">
 				{project === null ? "New Project" : `Project: ${project}`}
 			</h2>
-			{readOnly && <p className="text-center">Run in progress: nothing here can be changed.</p>}
+			{readOnly && <p className="text-center">Run in progress: only the selectable tools and skills can be changed.</p>}
 			<ul aria-label="Chip colours" className="agent-hud__capability-legend flex flex-wrap justify-center gap-x-6 gap-y-1">
 				<li data-lamp={CapabilityState.Off}>Off</li>
 				<li data-lamp={CapabilityState.OnDemand}>On demand</li>
@@ -187,6 +202,7 @@ export function CapabilitySelector({
 							return (
 								<section key={group.label} aria-label={group.label} className="agent-hud__panel agent-hud__section">
 									<h3 className="agent-hud__section-heading"><HudBadge>{group.label}</HudBadge></h3>
+									{group.selectable && changed && <span className="agent-hud__panel-label agent-hud__panel-label--queued">Changed</span>}
 									<div className="flex flex-wrap gap-3">
 										{capabilities.map((capability) => (
 											<CapabilityItem
@@ -194,7 +210,7 @@ export function CapabilitySelector({
 												capability={capability}
 												selection={{
 													state: capabilityState(capability, currentSelection),
-													disabled: disabled || readOnly || !capability.selectable,
+													disabled: disabled || !capability.selectable,
 													onToggle: () => handleCapabilityToggle(capability),
 												}}
 											/>
@@ -206,7 +222,7 @@ export function CapabilitySelector({
 					)}
 				</div>
 			</div>
-			{readOnly ? <div className="agent-hud__capability-actions">
+			{readOnly && !changed ? <div className="agent-hud__capability-actions">
 				<button type="button" className="agent-hud__start agent-hud__start--back" onClick={onCancel}>
 					<DisplayArt name="back" />
 				</button>
@@ -218,13 +234,13 @@ export function CapabilitySelector({
 					type="submit"
 					className="agent-hud__start"
 						disabled={disabled || renaming || archived || catalog === null || currentSelection === null || Boolean(loadError) || !name.trim()}>
-					<DisplayArt name="launch" label={disabled ? "Launching…" : "Launch"} />
+					{readOnly ? <DisplayArt name="update" /> : <DisplayArt name="launch" label={disabled ? "Launching…" : "Launch"} />}
 				</button>
 				<button
 					type="button"
 					className="agent-hud__start"
 					disabled={disabled}
-					onClick={onCancel}>
+					onClick={readOnly ? discardChanges : onCancel}>
 					<DisplayArt name="cancel" />
 				</button>
 			</div>}
