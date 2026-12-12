@@ -208,9 +208,14 @@ leaving the overview.
 - Clicking a project with an active run opens that run; the current run's row
   reads **Return to** its project. Clicking a dormant project, or **Details**,
   opens the capability selector for it. The selector is part of Runs Overview:
-  choosing another view drops it. For a running project it is locked and
+  choosing another view drops it. For a running project its name, Rename,
+  Archive and the Defaults are locked, the selectable chips switch off and on
+  (a skill switched on is on demand), and it
   offers **Back** and **Open** in place of **Launch** and **Cancel**; **Details**
-  in the run's header opens the same locked view with **Back** to the run. Its name field is read-only until
+  in the run's header opens the same view with **Back** to the run. While the
+  chips differ from the run, the Selectable box is labelled **Changed** and
+  the buttons are **Update**, which sends the change to the run and saves it,
+  and **Cancel**, which drops it. Its name field is read-only until
   **Rename**: Enter or a second click on **Rename** then renames the project at
   once, Escape or leaving the field restores the name.
 - **Archive** in the selector takes a project off the overview. The **Archive**

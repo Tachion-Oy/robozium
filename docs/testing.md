@@ -210,7 +210,7 @@ They cover status rows and per-status actions, three-second polling only while
 the overview is visible and through failed reads, New Project's single creation
 followed by the capability save and run creation, a failed launch keeping the
 selector draft and reusing the created project, the selector dropped on leaving the overview,
-Details restoring saved choices and showing a running project's locked, a skill stepping
+Details restoring saved choices and showing a running project's with its Changed label, Cancel and Update, a skill stepping
 through off, always on and on demand and launching with the chosen loading, Rename saving on Enter and reporting a refusal,
 Escape and Cancel, inline capability load errors with Retry, rows that are not
 buttons, Open on active runs and the current one, cancel and delete settling through listings
@@ -459,7 +459,9 @@ ownership, and cancellation during a blocked build. A persistence scenario creat
 and launches a project through the capability selector, exercises the
 duplicate-name error, closes the native window, and verifies stopped containers
 and retained data. Reopening that same installation must reuse its image and
-list the project; named steps make
+list the project, and three Updates in a live run's Details while it waits
+must leave the run alive after the next reply and show the change when
+Details is reopened; named steps make
 these dependent phases explicit. Logs and a startup-error capture are attached
 to the report.
 Native lifecycle captures wait for the renderer to observe a window resize before

@@ -4,7 +4,7 @@ import { withDeadline } from "../api/request"
 import { useClientLifetime } from "../api/useClientLifetime"
 import type { SelectorDraft } from "../app/hud-navigation"
 import { resolveCapabilitySelection } from "../capabilities/capabilities"
-import { getProjectSelection, listCapabilities, saveProjectSelection } from "../capabilities/capabilities-api"
+import { getProjectSelection, listCapabilities, saveProjectSelection, type CapabilitySelection } from "../capabilities/capabilities-api"
 import { isSecretsLocked, promptAfterRefusal, showSecretsLocked, type SecretsGate } from "../credentials/locked"
 import { showErrorToast } from "../feedback/notices"
 import { createRun } from "../run/run-api"
@@ -27,6 +27,7 @@ export interface ProjectMutations {
 	archive: (slug: string, archived: boolean) => Promise<boolean>
 	settle: (rows: readonly ProjectRow[]) => void
 	launch: (draft: SelectorDraft) => Promise<boolean>
+	updateRun: (slug: string, runId: string, selection: CapabilitySelection) => Promise<boolean>
 	launching: boolean
 	opening: string | null
 }
@@ -174,6 +175,13 @@ export function useProjectMutations(
 			failed: "The project was not deleted. Try again.",
 		}),
 		rename: (slug, name) => write("Rename failed", `Could not rename "${slug}".`, signal => renameProject(client, slug, name, signal)),
+		updateRun: async (slug, runId, selection) => {
+			const result = await write("Update failed", `Could not change the tools and skills of "${slug}".`, async signal => {
+				await saveProjectSelection(client, slug, selection, signal, runId)
+				return true
+			})
+			return result !== null
+		},
 		archive: async (slug, archived) => {
 			const message = archived ? `Could not archive "${slug}".` : `Could not unarchive "${slug}".`
 			const result = await write("Archive failed", message, signal => archiveProject(client, slug, archived, signal))

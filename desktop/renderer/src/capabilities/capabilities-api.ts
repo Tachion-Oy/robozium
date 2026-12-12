@@ -36,7 +36,9 @@ export async function getProjectSelection(client: DesktopApiClient, project: str
 }
 
 export async function saveProjectSelection(
-	client: DesktopApiClient, project: string, selection: CapabilitySelection, signal: AbortSignal,
+	client: DesktopApiClient, project: string, selection: CapabilitySelection, signal: AbortSignal, runId: string | null = null,
 ): Promise<void> {
-	parse(CapabilitySelection, await client.request(selectionPath(project), { method: "POST", json: selection, signal }))
+	let path = selectionPath(project)
+	if (runId !== null) path = `${path}?run_id=${encodeURIComponent(runId)}`
+	parse(CapabilitySelection, await client.request(path, { method: "POST", json: selection, signal }))
 }

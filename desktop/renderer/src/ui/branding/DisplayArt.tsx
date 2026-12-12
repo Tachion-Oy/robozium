@@ -8,6 +8,7 @@ type DisplayArtName =
 	| "cancel"
 	| "back"
 	| "open"
+	| "update"
 	| "check-now"
 	| "checking"
 
@@ -21,6 +22,7 @@ const labels: Record<DisplayArtName, string> = {
 	cancel: "Cancel",
 	back: "Back",
 	open: "Open",
+	update: "Update",
 	"check-now": "Check Now",
 	checking: "Checking…",
 }

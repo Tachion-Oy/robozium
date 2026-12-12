@@ -9,6 +9,7 @@ export interface CapabilitiesState {
 	initialSelection: CapabilitySelection | null
 	error: string | null
 	retry: () => void
+	saved: (selection: CapabilitySelection) => void
 }
 
 export function useCapabilities(client: DesktopApiClient, project: string | null, active: boolean): CapabilitiesState {
@@ -53,5 +54,9 @@ export function useCapabilities(client: DesktopApiClient, project: string | null
 			setError(null)
 			setAttempt((value) => value + 1)
 		},
+		saved: (selection) => setLoaded((current) => {
+			if (current === null) return null
+			return { catalog: current.catalog, initialSelection: selection }
+		}),
 	}
 }

@@ -731,6 +731,9 @@ button.agent-hud__image-preview {
 
 .agent-hud__panel-label--queued {
   --panel-corner: var(--term-amber);
+}
+
+.agent-hud__replyBox--user > .agent-hud__panel-label--queued {
   right: calc(anchor(--user-label left) + 0.67rem);
 }
 
@@ -1300,8 +1303,10 @@ button.agent-hud__image-preview {
 :root[data-theme="light"] .agent-hud__panel-label::after {
   content: none;
 }
-:root[data-theme="light"] .agent-hud__panel-label--queued {
+:root[data-theme="light"] .agent-hud__replyBox--user > .agent-hud__panel-label--queued {
   right: calc(anchor(--user-label left) + 0.67rem);
+}
+:root[data-theme="light"] .agent-hud__panel-label--queued {
   border-color: color-mix(in oklab, var(--term-amber) 62%, var(--hud-control-ink));
   background: color-mix(in oklab, var(--term-amber) 48%, white);
   color: var(--hud-control-ink);

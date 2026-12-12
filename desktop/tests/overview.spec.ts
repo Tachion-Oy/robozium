@@ -158,21 +158,30 @@ test("the capability selector belongs to Runs Overview and is dropped on leaving
 	await expect(selector(page)).toHaveCount(0)
 })
 
-test("Details shows a running project's launch configuration locked, with Back and Open from its row and Back from the run header", async ({ desktop: { page }, backend }) => {
+test("Details shows a running project's tools and skills, with Back and Open from its row and Back from the run header, and Update sends a change to the run", async ({ desktop: { page }, backend }) => {
 	backend.handlers.set("GET /projects", response => json(response, [project("existing-project", { status: "running", run_id: "run-one" })]))
 	backend.handlers.set("GET /capabilities", response => json(response, catalog))
 	backend.handlers.set("GET /capabilities/existing-project", response => json(response, { web_search: true }))
+	backend.handlers.set("POST /capabilities/existing-project", (response, body) => json(response, body))
 	prepareRun(backend)
 	await backend.open()
 	const details = row(page, "existing-project").getByRole("button", { name: "Details", exact: true })
 	const actions = selector(page).locator(".agent-hud__capability-actions").getByRole("button")
+	const changed = selector(page).getByRole("region", { name: "Selectable" }).getByText("Changed", { exact: true })
 	await details.click()
-	await expect(selector(page)).toContainText("Run in progress: nothing here can be changed.")
+	await expect(selector(page)).toContainText("Run in progress: only the selectable tools and skills can be changed.")
 	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "true")
 	for (const control of [
-		capability(page, "web search"), capability(page, "notes"), page.getByRole("textbox", { name: "Project name" }),
+		capability(page, "base tool"), page.getByRole("textbox", { name: "Project name" }),
 		selector(page).getByRole("button", { name: "Rename", exact: true }), selector(page).getByRole("button", { name: "Archive", exact: true }),
 	]) await expect(control).toBeDisabled()
+	await expect(actions).toHaveText(["Back", "Open"])
+	await capability(page, "web search").click()
+	await expect(changed).toBeVisible()
+	await expect(actions).toHaveText(["Update", "Cancel"])
+	await actions.last().click()
+	await expect(capability(page, "web search")).toHaveAttribute("aria-checked", "true")
+	await expect(changed).toHaveCount(0)
 	await expect(actions).toHaveText(["Back", "Open"])
 	await actions.first().click()
 	await details.click()
@@ -183,14 +192,30 @@ test("Details shows a running project's launch configuration locked, with Back a
 	await header.click()
 	await expect(viewTrigger(page)).toHaveAccessibleName("Current Runs")
 	await expect(actions).toHaveText(["Back"])
-	for (const control of [capability(page, "web search"), header, page.getByRole("button", { name: "Move panel divider down" })]) await expect(control).toBeDisabled()
+	for (const control of [capability(page, "base tool"), header, page.getByRole("button", { name: "Move panel divider down" })]) await expect(control).toBeDisabled()
 	await actions.click()
 	await expect(replyBox(page)).toHaveValue("Kept draft")
 	await header.click()
+	await capability(page, "web search").click()
+	await capability(page, "web search").click()
+	await expect(changed).toHaveCount(0)
+	await capability(page, "notes").click()
+	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "mixed")
+	await page.keyboard.press("Escape")
+	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "false")
+	await expect(actions).toHaveText(["Back"])
+	await capability(page, "notes").click()
+	await expect(actions).toHaveText(["Update", "Cancel"])
+	await actions.first().click()
+	await expect(actions).toHaveText(["Back"])
+	await expect(changed).toHaveCount(0)
+	await expect(capability(page, "notes")).toHaveAttribute("aria-checked", "mixed")
 	await view(page, "Environment")
 	await view(page, "Current Runs")
 	await expect(replyBox(page)).toHaveValue("Kept draft")
-	expect(writes(backend)).toEqual([])
+	expect(writes(backend)).toEqual([
+		{ method: "POST", path: "/capabilities/existing-project?run_id=run-one", body: { web_search: true, notes: "on_demand" } },
+	])
 })
 
 test("a skill steps through off, always on and on demand, and launches with the chosen loading", async ({ desktop: { page }, backend }) => {
