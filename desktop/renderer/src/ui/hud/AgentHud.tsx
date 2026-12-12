@@ -5,8 +5,9 @@ import { HudCornerControls, moveLayoutMode, type LayoutMode } from "./HudCornerC
 import { HudEdgeButton } from "./HudEdgeButton"
 import { hasOverviewLayout, type HudScreen } from "../../app/hud-navigation"
 
-export function AgentHud({ screen, inactive, layoutMode, onLayoutModeChange, messageLog, logPane, header, copyControls, children }: {
+export function AgentHud({ screen, selectorOpen, inactive, layoutMode, onLayoutModeChange, messageLog, logPane, header, copyControls, children }: {
 	screen: HudScreen
+	selectorOpen: boolean
 	inactive: boolean
 	layoutMode: LayoutMode
 	onLayoutModeChange: (mode: LayoutMode) => void
@@ -19,7 +20,7 @@ export function AgentHud({ screen, inactive, layoutMode, onLayoutModeChange, mes
 	const hud = useRef<HTMLDivElement>(null)
 	const resizing = messageLog.resizingWidth
 	const hudBoxClassName = `agent-hud__box${
-		hasOverviewLayout(screen)
+		hasOverviewLayout(screen) || selectorOpen
 			? " agent-hud__box--overview"
 			: ""
 	}${inactive ? " agent-hud__box--inactive" : ""}`
@@ -37,7 +38,7 @@ export function AgentHud({ screen, inactive, layoutMode, onLayoutModeChange, mes
 					aria-live="polite">
 					<div className={hudBoxClassName}>
 						<HudCornerControls
-							disabled={screen !== "run"}
+							disabled={screen !== "run" || selectorOpen}
 							layout={{
 								mode: layoutMode,
 								onMove: (direction) =>

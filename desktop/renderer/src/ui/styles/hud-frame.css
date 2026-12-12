@@ -121,6 +121,14 @@
   margin-inline-start: auto;
 }
 
+.agent-hud__header .agent-hud__details {
+  --selector-accent: var(--term-blue);
+  flex: none;
+  align-self: stretch;
+  width: auto;
+  height: auto;
+}
+
 .agent-hud__header .agent-hud__project-folder {
   flex: none;
   align-self: stretch;

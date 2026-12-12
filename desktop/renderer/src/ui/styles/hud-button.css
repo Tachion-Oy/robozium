@@ -238,7 +238,7 @@
     --key-face-hover: color-mix(in oklab, var(--key-tone) 80%, white);
   }
 
-  &.agent-hud__model-trigger {
+  &.agent-hud__model-trigger:not(.agent-hud__details) {
     --key-lip: color-mix(in oklab, var(--selector-accent) 78%, var(--hud-control-ink));
     --key-face-hover: color-mix(in oklab, var(--selector-accent) 30%, var(--hud-key-cap));
     --key-bay: linear-gradient(

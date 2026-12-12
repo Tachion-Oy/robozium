@@ -46,10 +46,10 @@ async function expectSettledHeaderRow(page: Page) {
 
 async function headerRow(page: Page) {
 	return page.locator(".agent-hud__header").evaluate(header => {
-		const badge = header.querySelector(".agent-hud__event-edge, .agent-hud__run-trigger")
-		const selectors = [...header.querySelectorAll(".agent-hud__header-actions button.agent-hud__selector-trigger")]
 		const folder = header.querySelector(".agent-hud__project-folder")
-		const controls = [...badge ? [badge] : [], ...selectors, ...folder ? [folder] : []]
+		const subject = [...header.querySelectorAll(".agent-hud__details, .agent-hud__event-edge, .agent-hud__run-trigger")]
+		const selectors = [...header.querySelectorAll(".agent-hud__header-actions button.agent-hud__selector-trigger")]
+		const controls = [...folder ? [folder] : [], ...subject, ...selectors]
 			.map(control => control.getBoundingClientRect())
 		const labels = [...header.querySelectorAll<HTMLElement>(".agent-hud__model-trigger > span, .agent-hud__event-text")]
 			.filter(label => label.getClientRects().length > 0)
@@ -57,10 +57,10 @@ async function headerRow(page: Page) {
 		const row = header.getBoundingClientRect()
 		return {
 			ordered: selectors.length === 2 && folder !== null && controls.every((rect, index) => index === 0 || rect.x >= controls[index - 1].right)
-				&& Math.abs(controls.at(-1)!.right - row.right) < 1 && (!badge || Math.abs(controls[0].x - row.x) < 1),
+				&& Math.abs(controls.at(-1)!.right - row.right) < 1 && Math.abs(controls[0].x - row.x) < 1,
 			centred: controls.every(rect => Math.abs(middle(rect) - middle(controls[0])) < 1
-				&& Math.abs(rect.height - controls.at(-1)!.height) < 1)
-				&& (!folder || Math.abs(controls.at(-1)!.width - controls.at(-1)!.height) < 1),
+				&& Math.abs(rect.height - controls[0].height) < 1)
+				&& Math.abs(controls[0].width - controls[0].height) < 1,
 			contained: controls.every(rect => rect.x >= 0 && rect.right <= innerWidth && rect.y >= 0)
 				&& document.documentElement.scrollWidth === innerWidth,
 			readable: labels.every(label => {
@@ -290,7 +290,7 @@ test("switches themes with the keyboard and mouse while retaining focus", async 
 	const root = page.locator("html")
 	const toggle = page.getByRole("button", { name: "Toggle color theme" })
 	expect(await page.locator(".agent-hud__header button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
-		.toEqual(["Mock model", "Runs Overview", "Open hub folder"])
+		.toEqual(["Open hub folder", "Mock model", "Runs Overview"])
 	expect(await page.locator(".agent-hud__corner-controls button").evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
 		.toEqual(["Zoom in", "Zoom out", "Toggle color theme", "Move panel divider up", "Move panel divider down"])
 	await expect(toggle).toHaveText("")
@@ -308,7 +308,7 @@ test("switches themes with the keyboard and mouse while retaining focus", async 
 	await page.keyboard.press("Tab")
 	await expect(page.getByRole("button", { name: "Show message log", exact: true })).toBeFocused()
 	await page.keyboard.press("Tab")
-	await expect(modelTrigger(page)).toBeFocused()
+	await expect(page.getByRole("button", { name: "Open hub folder", exact: true })).toBeFocused()
 	for (let step = 0; step < 2; step++) await page.keyboard.press("Shift+Tab")
 	await expect(toggle).toBeFocused()
 	await page.keyboard.press("Enter")

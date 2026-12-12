@@ -158,7 +158,7 @@ test("the capability selector belongs to Runs Overview and is dropped on leaving
 	await expect(selector(page)).toHaveCount(0)
 })
 
-test("Details on a running project shows its launch configuration locked, with Back and Open", async ({ desktop: { page }, backend }) => {
+test("Details shows a running project's launch configuration locked, with Back and Open from its row and Back from the run header", async ({ desktop: { page }, backend }) => {
 	backend.handlers.set("GET /projects", response => json(response, [project("existing-project", { status: "running", run_id: "run-one" })]))
 	backend.handlers.set("GET /capabilities", response => json(response, catalog))
 	backend.handlers.set("GET /capabilities/existing-project", response => json(response, { web_search: true }))
@@ -178,6 +178,18 @@ test("Details on a running project shows its launch configuration locked, with B
 	await details.click()
 	await actions.last().click()
 	await expect(runStatus(page)).toContainText("existing-project")
+	const header = page.locator(".agent-hud__header").getByRole("button", { name: "Details", exact: true })
+	await replyBox(page).fill("Kept draft")
+	await header.click()
+	await expect(viewTrigger(page)).toHaveAccessibleName("Current Runs")
+	await expect(actions).toHaveText(["Back"])
+	for (const control of [capability(page, "web search"), header, page.getByRole("button", { name: "Move panel divider down" })]) await expect(control).toBeDisabled()
+	await actions.click()
+	await expect(replyBox(page)).toHaveValue("Kept draft")
+	await header.click()
+	await view(page, "Environment")
+	await view(page, "Current Runs")
+	await expect(replyBox(page)).toHaveValue("Kept draft")
 	expect(writes(backend)).toEqual([])
 })
 

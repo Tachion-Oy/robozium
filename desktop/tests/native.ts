@@ -216,7 +216,7 @@ export async function reopen(app: ElectronApplication, profile: string, backendU
 	})
 }
 
-export const modelTrigger = (page: Page) => page.locator(".agent-hud__model-trigger:not(.agent-hud__view-trigger, .agent-hud__run-trigger)")
+export const modelTrigger = (page: Page) => page.locator(".agent-hud__model-trigger:not(.agent-hud__view-trigger, .agent-hud__run-trigger, .agent-hud__details)")
 export const viewTrigger = (page: Page) => page.locator(".agent-hud__view-trigger")
 export const runTrigger = (page: Page) => page.locator(".agent-hud__run-trigger")
 
