@@ -1,6 +1,6 @@
 import type { CapabilitySelection } from "../capabilities/capabilities-api"
 
-export type HudScreen = "projects" | "run" | "dependencies" | "launch" | "environment" | "onboarding"
+export type HudScreen = "projects" | "run" | "dependencies" | "environment" | "onboarding"
 
 export type HudScreenOption = {
 	value: HudScreen
@@ -42,13 +42,10 @@ export function reduceHudNavigation(
 ): HudNavigation {
 	switch (event.type) {
 		case "screen_selected":
-			return event.screen === "launch" && !state.selector
-				? state
-				: { ...state, screen: event.screen }
+			return { screen: event.screen, selector: null }
 		case "selector_opened":
 			return {
 				...state,
-				screen: "launch",
 				selector: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
 			}
 		case "selector_changed":
@@ -62,7 +59,6 @@ export function reduceHudNavigation(
 		case "selector_closed":
 			return {
 				...state,
-				screen: state.screen === "launch" ? "projects" : state.screen,
 				selector: null,
 			}
 		case "selector_created":
@@ -82,7 +78,7 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 	return selected
 }
 
-export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: HudLimits): HudScreenOption[] {
+export function screenOptions(screen: HudScreen, limits: HudLimits): HudScreenOption[] {
 	const locked = limits.setupRequired || limits.restartRequired
 	const overviewClosed = limits.restartRequired || (limits.setupRequired && screen !== "environment")
 	return [
@@ -90,10 +86,9 @@ export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: Hu
 		{ value: "projects", label: "Runs Overview", disabled: overviewClosed },
 		{ value: "dependencies", label: "Dependencies", disabled: locked },
 		{ value: "environment", label: "Environment" },
-		{ value: "launch", label: "Launch", disabled: !launchOpen || locked },
 	]
 }
 
 export function hasOverviewLayout(screen: HudScreen): boolean {
-	return screen === "projects" || screen === "launch"
+	return screen === "projects"
 }

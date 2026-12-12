@@ -3,7 +3,7 @@ import type { ServerResponse } from "node:http"
 import { writeFile } from "node:fs/promises"
 import { test, json, project, prepareRun, launchButton, runStatus, view, snapshot, expectOverview, replyBox } from "./run-fixture"
 import type { Backend } from "./selection-fixture"
-import { captureNative, inlineAlerts, setNativeViewport, toast } from "./native"
+import { captureNative, inlineAlerts, setNativeViewport, toast, viewTrigger } from "./native"
 
 const catalog = [
 	{ name: "base_tool", kind: "tool", selectable: false, loading: null },
@@ -141,6 +141,20 @@ test("Edit restores saved choices, and Escape or Cancel returns to the overview"
 	await expect(row(page, "existing-project").getByText("existing-project")).toHaveCSS("cursor", "default")
 	await expect(page.getByRole("button", { name: "New Project", exact: true })).toBeVisible()
 	expect(writes(backend)).toEqual([])
+})
+
+test("the capability selector belongs to Runs Overview and is dropped on leaving it", async ({ desktop: { page }, backend }) => {
+	backend.handlers.set("GET /capabilities", response => json(response, catalog))
+	await backend.open()
+	await page.getByRole("button", { name: "New Project", exact: true }).click()
+	await page.getByRole("textbox", { name: "Project name" }).fill("Draft")
+	await viewTrigger(page).click()
+	const views = page.getByRole("listbox", { name: "HUD view" })
+	await expect(views.getByRole("option")).toHaveText(["Current Runs", "Runs Overview●", "Dependencies", "Environment"])
+	await views.getByRole("option", { name: "Environment", exact: true }).click()
+	await view(page, "Runs Overview")
+	await expect(row(page, "existing-project")).toBeVisible()
+	await expect(selector(page)).toHaveCount(0)
 })
 
 test("a skill steps through off, always on and on demand, and launches with the chosen loading", async ({ desktop: { page }, backend }) => {

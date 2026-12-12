@@ -117,7 +117,9 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}, [modelRunId, modelLabel, tick])
 	const listing = screen === "projects" || screen === "run" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
-	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, screen === "launch")
+	let content: HudScreen | "launch" = screen
+	if (screen === "projects" && navigation.selector) content = "launch"
+	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, content === "launch")
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
 		onReplaced: next => environmentDraft.replaced(next),
 		onImported: result => environmentDraft.imported(result),
@@ -159,7 +161,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}
 
 	function renderContent() {
-		switch (screen) {
+		switch (content) {
 			case "run":
 				return <div className="agent-hud__run-view">
 					{run && <p className="sr-only" role="status" aria-label="Run status">{run.project} · {statusLabel}</p>}
@@ -212,7 +214,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 				layoutMode={layout} onLayoutModeChange={setLayout} messageLog={messageLog}
 				logPane={() => <MessageLog key={logRun?.runId} active={logLive} events={logRun?.events ?? noEvents}
 					context={logRun?.context ?? null} runSelector={logRunSelector} />}
-				header={<HudHeader screen={screen} screenOptions={screenOptions(screen, navigation.selector !== null, limits)}
+				header={<HudHeader screen={screen} screenOptions={screenOptions(screen, limits)}
 					projectSlug={run?.project ?? null} onSelectScreen={selectScreen}
 					runSelector={<HudRunSelector variant="run" runId={run?.runId ?? null} project={run?.project ?? null} rows={projectQuery.rows}
 						disabled={navigationPending || locked} onOpenRun={openRun} />}
