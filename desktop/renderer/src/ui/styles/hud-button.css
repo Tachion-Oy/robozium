@@ -162,6 +162,14 @@
   --accent: var(--term-amber);
 }
 
+.agent-hud__capability-actions > .agent-hud__start--back {
+  --accent: var(--term-blue);
+}
+
+.agent-hud__capability-actions > .agent-hud__start--open {
+  --accent: var(--term-green);
+}
+
 :root[data-theme="light"] .agent-hud__status-view .agent-hud__panel-action {
   --accent: var(--term-green);
 }

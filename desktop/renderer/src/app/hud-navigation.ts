@@ -13,6 +13,7 @@ export type SelectorDraft = {
 	name: string
 	selection: CapabilitySelection | null
 	archived: boolean
+	runId: string | null
 }
 
 export type HudNavigation = {
@@ -22,7 +23,7 @@ export type HudNavigation = {
 
 export type HudNavigationEvent =
 	| { type: "screen_selected"; screen: HudScreen }
-	| { type: "selector_opened"; project: string | null; archived: boolean }
+	| { type: "selector_opened"; project: string | null; archived: boolean; runId: string | null }
 	| { type: "selector_changed"; change: Partial<Pick<SelectorDraft, "name" | "selection">> }
 	| { type: "selector_created"; name: string; project: string }
 	| { type: "selector_renamed"; from: string; project: string }
@@ -46,7 +47,7 @@ export function reduceHudNavigation(
 		case "selector_opened":
 			return {
 				...state,
-				selector: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
+				selector: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived, runId: event.runId },
 			}
 		case "selector_changed":
 			return state.selector

@@ -48,6 +48,11 @@
   border-color: color-mix(in oklab, var(--term-blue) clamp(0%, 80% * var(--tune-hover-edge, 1), 100%), transparent);
 }
 
+.agent-hud__capability-selector .agent-hud__project-input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .agent-hud__project-input::placeholder {
   color: var(--hud-input-placeholder);
 }

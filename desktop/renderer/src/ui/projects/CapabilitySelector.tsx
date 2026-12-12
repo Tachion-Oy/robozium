@@ -13,6 +13,8 @@ type CapabilitySelectorProps = {
 	draft: SelectorDraft
 	capabilities: CapabilitiesState
 	disabled: boolean
+	readOnly: boolean
+	onOpen: (() => void) | null
 	onChange: (change: Partial<Pick<SelectorDraft, "name" | "selection">>) => void
 	onCancel: () => void
 	onRename: (project: string, name: string) => Promise<boolean>
@@ -41,6 +43,8 @@ export function CapabilitySelector({
 	draft: { project, name, selection: draftSelection, archived },
 	capabilities,
 	disabled,
+	readOnly,
+	onOpen,
 	onChange,
 	onCancel,
 	onRename,
@@ -101,6 +105,7 @@ export function CapabilitySelector({
 			<h2 ref={title} tabIndex={-1} className="text-center outline-none">
 				{project === null ? "New Project" : `Project: ${project}`}
 			</h2>
+			{readOnly && <p className="text-center">Run in progress: nothing here can be changed.</p>}
 			<ul aria-label="Chip colours" className="agent-hud__capability-legend flex flex-wrap justify-center gap-x-6 gap-y-1">
 				<li data-lamp={CapabilityState.Off}>Off</li>
 				<li data-lamp={CapabilityState.OnDemand}>On demand</li>
@@ -128,7 +133,7 @@ export function CapabilitySelector({
 							) : (
 								<>
 									<HudButton
-										disabled={disabled}
+										disabled={disabled || readOnly}
 										onMouseDown={(event) => event.preventDefault()}
 										onClick={() => {
 											if (renaming) {
@@ -163,10 +168,10 @@ export function CapabilitySelector({
 											event.preventDefault()
 											void saveName(project)
 										}}
-										disabled={disabled}
+										disabled={disabled || readOnly}
 										className="agent-hud__project-input min-w-0 flex-[0_1_50%]"
 									/>
-									<HudButton className="ml-auto" disabled={disabled} onClick={() => void onArchive(project, !archived)}>
+									<HudButton className="ml-auto" disabled={disabled || readOnly} onClick={() => void onArchive(project, !archived)}>
 										{archived ? "Unarchive" : "Archive"}
 									</HudButton>
 								</>
@@ -189,7 +194,7 @@ export function CapabilitySelector({
 												capability={capability}
 												selection={{
 													state: capabilityState(capability, currentSelection),
-													disabled: disabled || !capability.selectable,
+													disabled: disabled || readOnly || !capability.selectable,
 													onToggle: () => handleCapabilityToggle(capability),
 												}}
 											/>
@@ -201,7 +206,14 @@ export function CapabilitySelector({
 					)}
 				</div>
 			</div>
-			<div className="agent-hud__capability-actions">
+			{readOnly ? <div className="agent-hud__capability-actions">
+				<button type="button" className="agent-hud__start agent-hud__start--back" onClick={onCancel}>
+					<DisplayArt name="back" />
+				</button>
+				{onOpen && <button type="button" className="agent-hud__start agent-hud__start--open" onClick={onOpen}>
+					<DisplayArt name="open" />
+				</button>}
+			</div> : <div className="agent-hud__capability-actions">
 				<button
 					type="submit"
 					className="agent-hud__start"
@@ -215,7 +227,7 @@ export function CapabilitySelector({
 					onClick={onCancel}>
 					<DisplayArt name="cancel" />
 				</button>
-			</div>
+			</div>}
 		</form>
 	)
 }

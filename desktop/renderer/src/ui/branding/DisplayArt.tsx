@@ -6,6 +6,8 @@ type DisplayArtName =
 	| "new-project"
 	| "create-project"
 	| "cancel"
+	| "back"
+	| "open"
 	| "check-now"
 	| "checking"
 
@@ -17,6 +19,8 @@ const labels: Record<DisplayArtName, string> = {
 	"new-project": "New Project",
 	"create-project": "Create Project",
 	cancel: "Cancel",
+	back: "Back",
+	open: "Open",
 	"check-now": "Check Now",
 	checking: "Checking…",
 }
