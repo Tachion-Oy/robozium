@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.6.28 - 2026-12-12
+
+- A running project's tools and skills can be changed. **Details**, on the
+  project's row or in the run's header, now lets you switch the selectable
+  chips off and on while the run lives; a skill switched on loads on demand.
+  While the chips differ from the run, the Selectable box is labelled
+  **Changed** and the buttons are **Update** and **Cancel**. **Update** sends
+  the change to the run and saves it for the next launch. The agent takes it
+  at its next step and reads what changed with its own inspection tool, so
+  tell it when you have added something. This comes with RoboZ 0.30.1.
+- A run no longer ends when a model call fails with five invalid replies in a
+  row, a provider outage, an unclassified provider error or a timeout. The
+  failure is shown, the run waits for your reply and then asks the model
+  again, so you can choose another model first.
+- Imported Robozify skills must be updated and imported again: parallel web
+  search in older copies uses a RoboZ call that 0.28 removed.
+
 ## 0.6.27 - 2026-12-11
 
 - For developers: `uv run roboz inventory generate` works again from a
