@@ -8,7 +8,7 @@ export type HudScreenOption = {
 	disabled?: boolean
 }
 
-export type LaunchDraft = {
+export type SelectorDraft = {
 	project: string | null
 	name: string
 	selection: CapabilitySelection | null
@@ -17,16 +17,16 @@ export type LaunchDraft = {
 
 export type HudNavigation = {
 	screen: HudScreen
-	launch: LaunchDraft | null
+	selector: SelectorDraft | null
 }
 
 export type HudNavigationEvent =
 	| { type: "screen_selected"; screen: HudScreen }
-	| { type: "launch_opened"; project: string | null; archived: boolean }
-	| { type: "launch_changed"; change: Partial<Pick<LaunchDraft, "name" | "selection">> }
-	| { type: "launch_created"; name: string; project: string }
-	| { type: "launch_renamed"; from: string; project: string }
-	| { type: "launch_closed" }
+	| { type: "selector_opened"; project: string | null; archived: boolean }
+	| { type: "selector_changed"; change: Partial<Pick<SelectorDraft, "name" | "selection">> }
+	| { type: "selector_created"; name: string; project: string }
+	| { type: "selector_renamed"; from: string; project: string }
+	| { type: "selector_closed" }
 
 export type HudLimits = {
 	runLive: boolean
@@ -34,7 +34,7 @@ export type HudLimits = {
 	restartRequired: boolean
 }
 
-export const initialHudNavigation: HudNavigation = { screen: "projects", launch: null }
+export const initialHudNavigation: HudNavigation = { screen: "projects", selector: null }
 
 export function reduceHudNavigation(
 	state: HudNavigation,
@@ -42,32 +42,32 @@ export function reduceHudNavigation(
 ): HudNavigation {
 	switch (event.type) {
 		case "screen_selected":
-			return event.screen === "launch" && !state.launch
+			return event.screen === "launch" && !state.selector
 				? state
 				: { ...state, screen: event.screen }
-		case "launch_opened":
+		case "selector_opened":
 			return {
 				...state,
 				screen: "launch",
-				launch: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
+				selector: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
 			}
-		case "launch_changed":
-			return state.launch
-				? { ...state, launch: { ...state.launch, ...event.change } }
+		case "selector_changed":
+			return state.selector
+				? { ...state, selector: { ...state.selector, ...event.change } }
 				: state
-		case "launch_renamed":
-			return state.launch?.project === event.from
-				? { ...state, launch: { ...state.launch, project: event.project, name: event.project } }
+		case "selector_renamed":
+			return state.selector?.project === event.from
+				? { ...state, selector: { ...state.selector, project: event.project, name: event.project } }
 				: state
-		case "launch_closed":
+		case "selector_closed":
 			return {
 				...state,
 				screen: state.screen === "launch" ? "projects" : state.screen,
-				launch: null,
+				selector: null,
 			}
-		case "launch_created":
-			return state.launch?.project === null && state.launch.name.trim() === event.name
-				? { ...state, launch: { ...state.launch, project: event.project } }
+		case "selector_created":
+			return state.selector?.project === null && state.selector.name.trim() === event.name
+				? { ...state, selector: { ...state.selector, project: event.project } }
 				: state
 	}
 }

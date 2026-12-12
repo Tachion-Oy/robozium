@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import type { DesktopApiClient } from "../api/client"
 import { withDeadline } from "../api/request"
 import { useClientLifetime } from "../api/useClientLifetime"
-import type { LaunchDraft } from "../app/hud-navigation"
+import type { SelectorDraft } from "../app/hud-navigation"
 import { resolveCapabilitySelection } from "../capabilities/capabilities"
 import { getProjectSelection, listCapabilities, saveProjectSelection } from "../capabilities/capabilities-api"
 import { isSecretsLocked, promptAfterRefusal, showSecretsLocked, type SecretsGate } from "../credentials/locked"
@@ -26,7 +26,7 @@ export interface ProjectMutations {
 	rename: (slug: string, name: string) => Promise<string | null>
 	archive: (slug: string, archived: boolean) => Promise<boolean>
 	settle: (rows: readonly ProjectRow[]) => void
-	launch: (draft: LaunchDraft) => Promise<boolean>
+	launch: (draft: SelectorDraft) => Promise<boolean>
 	launching: boolean
 	opening: string | null
 }
@@ -109,7 +109,7 @@ export function useProjectMutations(
 		}
 	}
 
-	const launch = async ({ project, name, selection: draftSelection }: LaunchDraft): Promise<boolean> => {
+	const launch = async ({ project, name, selection: draftSelection }: SelectorDraft): Promise<boolean> => {
 		if (activeLaunch.current) return false
 		const controller = new AbortController()
 		activeLaunch.current = controller
