@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
@@ -12,13 +13,43 @@ from config_support import write_config
 from deployment_support import Returning, configured_hub
 from fastapi.testclient import TestClient
 from roboz.deployment import (
+    Capability,
     SkillLoading,
 )
+from roboz.models import Empty, Message
 from roboz.skill import Skill
+from roboz.tooling.decorators import tool
 from roboz.tools import stop
 
 from robozium.api.app import create_app
 from robozium.hub.utils import load_hub
+
+
+class RebuiltTool(Capability):
+    """Selectable tool that is a fresh copy at every build, as RoboZ's own are."""
+
+    def __init__(self):
+        super().__init__(name="optional_tool", selectable=True)
+
+    def build(self, agent, pipe):
+        return (stop.copy(name="optional_stop"),)
+
+
+class SkillWithADefaultTool(Capability):
+    """Selectable skill that brings a default tool, rebuilt at every build."""
+
+    def __init__(self):
+        super().__init__(name="search_team", selectable=True, loading=SkillLoading.ON_DEMAND)
+        self.notes_read = 0
+
+    def build(self, agent, pipe):
+        @tool
+        def read_team_notes(input: Empty, messages: list[Message]) -> Empty:
+            self.notes_read += 1
+            return Empty()
+
+        skill = Skill(name="search_team_tools", description="Test skill", instructions="Test.")
+        return (skill, read_team_notes)
 
 
 @pytest.fixture
@@ -32,10 +63,8 @@ def launch_api(tmp_path):
                 name="email", selectable=True, loading=SkillLoading.AUTOMATIC,
                 value=Skill(name="email_tools", description="Test skill", instructions="Test."),
             ),
-            Returning(
-                name="optional_tool", selectable=True,
-                value=stop.copy(name="optional_stop"),
-            ),
+            RebuiltTool(),
+            SkillWithADefaultTool(),
         ),
     )
     app = create_app(deployment=hub)
@@ -470,3 +499,169 @@ def test_worker_builds_with_the_creation_selection(launch_api, enabled):
         assert ("optional_stop" in json.dumps(requests[0]["messages"])) is enabled
     finally:
         app.state.run_manager.shutdown()
+
+
+def scripted_api(hub, replies):
+    from types import SimpleNamespace
+
+    from roboz.llm import LLMEndpoint, LLMPricing, MockLLMEndpoint
+
+    requests = []
+
+    def complete(**request):
+        requests.append(json.dumps(request["messages"]))
+        return SimpleNamespace(
+            usage=None,
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content=json.dumps(replies.pop(0)))
+                )
+            ],
+        )
+
+    endpoint = LLMEndpoint(
+        client=SimpleNamespace(
+            models=object(),
+            close=lambda: None,
+            chat=SimpleNamespace(completions=SimpleNamespace(create=complete)),
+        ),
+        api_name="test",
+        model_name="selection",
+        prices=LLMPricing(
+            input_price_per_million_tokens=0.1, output_price_per_million_tokens=0.4
+        ),
+        stream=False,
+    )
+    hub = configured_hub(
+        hub,
+        models={"Test": endpoint},
+        default_model=endpoint,
+        memory_endpoint=MockLLMEndpoint([]),
+    )
+    app = create_app(deployment=hub)
+    return app.state.run_manager, TestClient(app), requests
+
+
+def launch(manager, client, selection):
+    run_id = client.post(
+        "/run/create", json={"project": "alpha", "capabilities": selection}
+    ).json()["run_id"]
+    assert manager.start_run(run_id)
+    return run_id
+
+
+def wait_for_status(client, run_id, status):
+    deadline = time.monotonic() + 15.0
+    while time.monotonic() < deadline:
+        state = client.get(f"/run/{run_id}").json()
+        if state["status"] == status:
+            return
+        assert state["status"] != "failed", state
+        time.sleep(0.02)
+    raise AssertionError(f"run did not reach {status}")
+
+
+WAIT = {"action": "prompt_user", "rationale": "", "value": "waiting"}
+CALL_OPTIONAL = {"action": "optional_stop", "rationale": "", "value": "finished"}
+INSPECT = {"action": "inspect_self", "rationale": "", "operation": "tools"}
+
+
+def test_tool_added_to_a_waiting_run_is_listed_callable_and_saved(launch_api):
+    hub, _, _ = launch_api
+    manager, client, requests = scripted_api(hub, [WAIT, INSPECT, CALL_OPTIONAL])
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        assert "optional_stop" not in requests[0]
+        choices = {"optional_tool": True}
+        response = client.post(
+            "/capabilities/alpha", params={"run_id": run_id}, json=choices
+        )
+        assert response.status_code == 200
+        assert response.json() == choices
+        assert client.get("/capabilities/alpha").json() == choices
+        assert client.get(f"/run/{run_id}").json()["capabilities"]["optional_tool"] is True
+        assert client.post(f"/run/{run_id}/reply", json={"content": "go"}).status_code == 200
+        wait_for_status(client, run_id, "completed")
+        assert "Added during this conversation" in requests[2]
+        assert "optional_stop" in requests[2]
+    finally:
+        manager.shutdown()
+
+
+def test_launch_tool_switched_off_answers_with_a_notice_and_on_again_runs(launch_api):
+    hub, _, _ = launch_api
+    manager, client, requests = scripted_api(
+        hub, [WAIT, CALL_OPTIONAL, WAIT, CALL_OPTIONAL]
+    )
+    try:
+        run_id = launch(manager, client, {"optional_tool": True})
+        for selection in ({}, {"optional_tool": True}):
+            wait_for_status(client, run_id, "awaiting_user_input")
+            response = client.post(
+                "/capabilities/alpha", params={"run_id": run_id}, json=selection
+            )
+            assert response.status_code == 200
+            assert client.post(f"/run/{run_id}/reply", json={"content": "go"}).status_code == 200
+            wait_for_status(client, run_id, "running")
+        wait_for_status(client, run_id, "completed")
+        assert "`optional_stop` is no longer available" in requests[2]
+    finally:
+        manager.shutdown()
+
+
+def test_three_changes_before_one_reply_leave_the_run_alive(launch_api):
+    hub, _, _ = launch_api
+    load_skill = {"action": "search_team_tools", "rationale": ""}
+    manager, client, _ = scripted_api(
+        hub, [WAIT, load_skill, {"action": "stop", "rationale": "", "value": "finished"}]
+    )
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        for selection in ({"search_team": "on_demand"}, {}, {"search_team": "on_demand"}):
+            response = client.post(
+                "/capabilities/alpha", params={"run_id": run_id}, json=selection
+            )
+            assert response.status_code == 200
+        assert client.post(f"/run/{run_id}/reply", json={"content": "go"}).status_code == 200
+        wait_for_status(client, run_id, "completed")
+        assert client.get(f"/run/{run_id}").json()["capabilities"]["search_team"] == "on_demand"
+        search_team = next(c for c in hub.additional_capabilities if c.name == "search_team")
+        assert search_team.notes_read == 2
+    finally:
+        manager.shutdown()
+
+
+def test_a_finished_or_unknown_run_is_not_changed_and_nothing_is_saved(launch_api):
+    hub, _, _ = launch_api
+    manager, client, _ = scripted_api(
+        hub, [{"action": "stop", "rationale": "", "value": "finished"}]
+    )
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "completed")
+        for run, status in ((run_id, 409), ("unknown", 404)):
+            response = client.post(
+                "/capabilities/alpha", params={"run_id": run}, json={"optional_tool": True}
+            )
+            assert response.status_code == status
+        assert not hub.project("alpha").capabilities_file.exists()
+    finally:
+        manager.shutdown()
+
+
+def test_invalid_selection_for_a_run_changes_and_saves_nothing(launch_api):
+    hub, _, _ = launch_api
+    manager, client, _ = scripted_api(hub, [WAIT])
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        response = client.post(
+            "/capabilities/alpha", params={"run_id": run_id}, json={"filesystem": False}
+        )
+        assert response.status_code == 422
+        assert client.get(f"/run/{run_id}").json()["capabilities"]["optional_tool"] is False
+        assert not hub.project("alpha").capabilities_file.exists()
+    finally:
+        manager.shutdown()

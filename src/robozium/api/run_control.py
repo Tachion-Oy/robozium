@@ -13,13 +13,18 @@ from types import MappingProxyType
 from uuid import UUID, uuid4
 
 from roboz.agent import Agent
+from roboz.deployment import DeployableAgent
 from roboz.llm import LLMEndpoint, estimate_conversation_tokens
 from roboz.models import Str, StrImage
 from roboz.runtime.events import EventSink, MessageEvent, PipeEvent, RunLifecycleEvent
 from roboz.runtime.pipe import EventPipe
 
 from robozium.api.attachments import AttachmentInfo, RunAttachments, UploadedFile
-from robozium.api.errors import ModelSwitchRefusedError
+from robozium.api.errors import (
+    CapabilityChangeRefusedError,
+    InvalidCapabilitySelection,
+    ModelSwitchRefusedError,
+)
 from robozium.api.projects import Project
 from robozium.api.run_events import RunEvents
 from robozium.api.state import CapabilitySelection, ProjectRunItem, RunState, RunStatus
@@ -66,6 +71,7 @@ class RunControl:
         self._thread: threading.Thread | None = None
         self._pipe: EventPipe | None = None
         self._agent: Agent | None = None
+        self._deployable_agent: DeployableAgent | None = None
         self._agents_running = 0
         self._conversation_tokens: int | None = None
         self._background_pipes: tuple[EventPipe, ...] = ()
@@ -131,6 +137,26 @@ class RunControl:
                     "model with a larger window, or start a new run."
                 )
             self._endpoint = endpoint
+
+    def replace_capabilities(self, selection: CapabilitySelection) -> None:
+        """Switch the root agent's selectable tools and skills on or off."""
+        with self._lock:
+            if (
+                self._agent is None
+                or self._deployable_agent is None
+                or self._status.is_terminal
+            ):
+                raise CapabilityChangeRefusedError(
+                    "This run is not running. Launch the project to change its "
+                    "tools and skills."
+                )
+            try:
+                self._deployable_agent.queue_capability_selection(self._agent, selection)
+            except (TypeError, ValueError) as exc:
+                raise InvalidCapabilitySelection(str(exc)) from exc
+            self._capabilities = MappingProxyType(
+                self._deployable_agent.resolve_capabilities()
+            )
 
     @property
     def status(self) -> RunStatus:
@@ -240,9 +266,12 @@ class RunControl:
             for thread in background:
                 thread.join()
 
-    def attach(self, agents: tuple[Agent, tuple[Agent, ...]]) -> bool:
+    def attach(
+        self, deployable_agent: DeployableAgent, agents: tuple[Agent, tuple[Agent, ...]]
+    ) -> bool:
         agent, background_agents = agents
         with self._lock:
+            self._deployable_agent = deployable_agent
             self._agent = agent
             self._pipe = agent.pipe
             self._background_pipes = tuple(
