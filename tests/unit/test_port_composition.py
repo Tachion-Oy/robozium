@@ -10,10 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 from deployment_support import configured_deployment, configured_hub, foreground_agent
-from roboz.exceptions import LLMCallTimeoutError
 from roboz.llm import LLMEndpoint, MockLLMEndpoint, estimate_conversation_tokens
-from roboz.models import MessageKind
-from roboz.runtime import default_event_sinks
+from roboz.models import MessageKind, Str
+from roboz.runtime import bind_api_user_io, default_event_sinks, reset_api_user_io
 from roboz.runtime.events import MessageEvent
 from roboz.shed.capabilities import Compactification
 from roboz.shed.tools.compactification import CompactifyStatus
@@ -144,12 +143,25 @@ def test_orchestrator_controls_reach_compaction_provider(tmp_path, control):
     )
     agent = foreground_agent(deployment)
     errors = []
+    asked = []
+
+    class UserWhoStopsWhenAsked:
+        def request_input(self, message, timeout=None, *, accepts_images=False):
+            asked.append(message)
+            agent.pipe.cancel()
+            return Str(value="")
+
+        def notify(self, message):
+            del message
 
     def invoke():
+        token = bind_api_user_io(UserWhoStopsWhenAsked())
         try:
             agent.invoke()
         except Exception as error:
             errors.append(error)
+        finally:
+            reset_api_user_io(token)
 
     caller = Thread(target=invoke)
     caller.start()
@@ -161,17 +173,18 @@ def test_orchestrator_controls_reach_compaction_provider(tmp_path, control):
         caller.join(timeout=2)
         assert not caller.is_alive()
         assert not finished.is_set()
-        assert agent.messages == original
         assert not any(
             m.message_kind == MessageKind.COMPACTED_CONTEXT for m in agent.messages
         )
         if control == "timeout":
-            assert len(errors) == 1 and isinstance(errors[0], LLMCallTimeoutError)
+            assert len(asked) == 1
         else:
-            assert errors == []
+            assert asked == []
+            assert agent.messages == original
+        assert errors == []
         logs = [json.loads(path.read_text()) for path in project.logs.rglob("*.json")]
         assert len(logs) == 1
-        assert logs[0]["status"] == ("cancelled" if control == "cancel" else "failed")
+        assert logs[0]["status"] == "cancelled"
     finally:
         release.set()
         caller.join(timeout=2)
