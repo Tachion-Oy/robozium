@@ -38,7 +38,7 @@ export function HudCornerControls({
 			<div className="agent-hud__layout-controls" role="group" aria-label="Zoom">
 				<HudEdgeButton
 					variant="arrow"
-					className="agent-hud__corner-control"
+					className="agent-hud__corner-control agent-hud__edge-toggle"
 					onClick={() => zoom.step(1)}
 					disabled={!zoom.canZoomIn}
 					aria-label="Zoom in"
@@ -49,7 +49,7 @@ export function HudCornerControls({
 				</HudEdgeButton>
 				<HudEdgeButton
 					variant="arrow"
-					className="agent-hud__corner-control"
+					className="agent-hud__corner-control agent-hud__edge-toggle"
 					onClick={() => zoom.step(-1)}
 					disabled={!zoom.canZoomOut}
 					aria-label="Zoom out"
