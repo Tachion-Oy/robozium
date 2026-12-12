@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react"
 import { DisplayArt } from "../branding/DisplayArt"
 import type { CapabilitiesState } from "../../capabilities/useCapabilities"
 import { CapabilityState, resolveCapabilitySelection } from "../../capabilities/capabilities"
-import type { LaunchDraft } from "../../app/hud-navigation"
+import type { SelectorDraft } from "../../app/hud-navigation"
 import type { CapabilitySelection, CapabilityView, SkillLoading } from "../../capabilities/capabilities-api"
 import { CapabilityItem } from "../hud/CapabilityItem"
 import { HudBadge } from "../hud/HudBadge"
@@ -10,10 +10,10 @@ import { HudButton } from "../hud/HudButton"
 import { Toast } from "../feedback/Toast"
 
 type CapabilitySelectorProps = {
-	draft: LaunchDraft
+	draft: SelectorDraft
 	capabilities: CapabilitiesState
 	disabled: boolean
-	onChange: (change: Partial<Pick<LaunchDraft, "name" | "selection">>) => void
+	onChange: (change: Partial<Pick<SelectorDraft, "name" | "selection">>) => void
 	onCancel: () => void
 	onRename: (project: string, name: string) => Promise<boolean>
 	onArchive: (project: string, archived: boolean) => Promise<void>
