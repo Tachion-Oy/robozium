@@ -1,6 +1,6 @@
 import type { CapabilitySelection } from "../capabilities/capabilities-api"
 
-export type HudScreen = "projects" | "run" | "dependencies" | "launch" | "environment" | "onboarding"
+export type HudScreen = "projects" | "run" | "dependencies" | "environment" | "onboarding"
 
 export type HudScreenOption = {
 	value: HudScreen
@@ -13,20 +13,23 @@ export type LaunchDraft = {
 	name: string
 	selection: CapabilitySelection | null
 	archived: boolean
+	runId: string | null
 }
 
 export type HudNavigation = {
 	screen: HudScreen
 	launch: LaunchDraft | null
+	runDetails: boolean
 }
 
 export type HudNavigationEvent =
 	| { type: "screen_selected"; screen: HudScreen }
-	| { type: "launch_opened"; project: string | null; archived: boolean }
+	| { type: "launch_opened"; project: string | null; archived: boolean; runId: string | null }
 	| { type: "launch_changed"; change: Partial<Pick<LaunchDraft, "name" | "selection">> }
 	| { type: "launch_created"; name: string; project: string }
 	| { type: "launch_renamed"; from: string; project: string }
-	| { type: "launch_closed" }
+	| { type: "run_details_opened" }
+	| { type: "details_closed" }
 
 export type HudLimits = {
 	runLive: boolean
@@ -34,7 +37,7 @@ export type HudLimits = {
 	restartRequired: boolean
 }
 
-export const initialHudNavigation: HudNavigation = { screen: "projects", launch: null }
+export const initialHudNavigation: HudNavigation = { screen: "projects", launch: null, runDetails: false }
 
 export function reduceHudNavigation(
 	state: HudNavigation,
@@ -42,14 +45,12 @@ export function reduceHudNavigation(
 ): HudNavigation {
 	switch (event.type) {
 		case "screen_selected":
-			return event.screen === "launch" && !state.launch
-				? state
-				: { ...state, screen: event.screen }
+			return { screen: event.screen, launch: null, runDetails: false }
 		case "launch_opened":
 			return {
-				...state,
-				screen: "launch",
-				launch: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived },
+				screen: "projects",
+				runDetails: false,
+				launch: { project: event.project, name: event.project ?? "", selection: null, archived: event.archived, runId: event.runId },
 			}
 		case "launch_changed":
 			return state.launch
@@ -59,12 +60,10 @@ export function reduceHudNavigation(
 			return state.launch?.project === event.from
 				? { ...state, launch: { ...state.launch, project: event.project, name: event.project } }
 				: state
-		case "launch_closed":
-			return {
-				...state,
-				screen: state.screen === "launch" ? "projects" : state.screen,
-				launch: null,
-			}
+		case "run_details_opened":
+			return { ...state, runDetails: true }
+		case "details_closed":
+			return { ...state, launch: null, runDetails: false }
 		case "launch_created":
 			return state.launch?.project === null && state.launch.name.trim() === event.name
 				? { ...state, launch: { ...state.launch, project: event.project } }
@@ -82,7 +81,7 @@ export function visibleScreen(selected: HudScreen, limits: HudLimits): HudScreen
 	return selected
 }
 
-export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: HudLimits): HudScreenOption[] {
+export function screenOptions(screen: HudScreen, limits: HudLimits): HudScreenOption[] {
 	const locked = limits.setupRequired || limits.restartRequired
 	const overviewClosed = limits.restartRequired || (limits.setupRequired && screen !== "environment")
 	return [
@@ -90,10 +89,5 @@ export function screenOptions(screen: HudScreen, launchOpen: boolean, limits: Hu
 		{ value: "projects", label: "Runs Overview", disabled: overviewClosed },
 		{ value: "dependencies", label: "Dependencies", disabled: locked },
 		{ value: "environment", label: "Environment" },
-		{ value: "launch", label: "Launch", disabled: !launchOpen || locked },
 	]
-}
-
-export function hasOverviewLayout(screen: HudScreen): boolean {
-	return screen === "projects" || screen === "launch"
 }

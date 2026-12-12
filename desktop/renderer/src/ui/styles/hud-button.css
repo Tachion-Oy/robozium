@@ -162,6 +162,14 @@
   --accent: var(--term-amber);
 }
 
+.agent-hud__capability-actions > .agent-hud__start--back {
+  --accent: var(--term-blue);
+}
+
+.agent-hud__capability-actions > .agent-hud__start--open {
+  --accent: var(--term-green);
+}
+
 :root[data-theme="light"] .agent-hud__status-view .agent-hud__panel-action {
   --accent: var(--term-green);
 }
@@ -230,9 +238,12 @@
     --key-face-hover: color-mix(in oklab, var(--key-tone) 80%, white);
   }
 
-  &.agent-hud__model-trigger {
+  &:is(.agent-hud__model-trigger, .agent-hud__project-folder) {
     --key-lip: color-mix(in oklab, var(--selector-accent) 78%, var(--hud-control-ink));
     --key-face-hover: color-mix(in oklab, var(--selector-accent) 30%, var(--hud-key-cap));
+  }
+
+  &.agent-hud__model-trigger:not(.agent-hud__details) {
     --key-bay: linear-gradient(
       90deg,
       transparent 0 calc(100% - 2.36rem),

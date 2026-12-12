@@ -206,8 +206,13 @@ cancellation is settling; a failed read keeps the last rows. Rows survive
 leaving the overview.
 
 - Clicking a project with an active run opens that run; the current run's row
-  reads **Return to** its project. Clicking a dormant project, or **Edit**,
-  opens the capability selector for it. Its name field is read-only until
+  reads **Return to** its project. Clicking a dormant project, or **Details**,
+  opens the capability selector for it. The selector is part of Runs Overview
+  and is dropped when another view is chosen. **Details** on a running
+  project, or in the run's header, shows the selector locked. **Back**
+  replaces **Launch** and **Cancel** and returns to the overview or to the
+  run, wherever Details was opened; from the overview, **Open** beside it
+  shows the run. Its name field is read-only until
   **Rename**: Enter or a second click on **Rename** then renames the project at
   once, Escape or leaving the field restores the name.
 - **Archive** in the selector takes a project off the overview. The **Archive**

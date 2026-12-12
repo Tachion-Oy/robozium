@@ -11,7 +11,7 @@ import type { LayoutMode } from "../hud/HudCornerControls"
 import { ProjectOverview } from "../projects/ProjectOverview"
 import { OnboardingHud } from "../onboarding/OnboardingHud"
 import { CapabilitySelector } from "../projects/CapabilitySelector"
-import { initialHudNavigation, reduceHudNavigation, screenOptions, visibleScreen, type HudLimits, type HudScreen } from "../../app/hud-navigation"
+import { initialHudNavigation, reduceHudNavigation, screenOptions, visibleScreen, type HudLimits, type HudScreen, type LaunchDraft } from "../../app/hud-navigation"
 import type { DesktopApiClient } from "../../api/client"
 import { useModels } from "../../models/useModels"
 import { useProjectQuery } from "../../projects/useProjectQuery"
@@ -62,7 +62,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const credentials = useCredentials(client, connected, !covered)
 	const showRun = () => { setFocusRunEditor(true); navigate({ type: "screen_selected", screen: "run" }) }
 	const projectMutations = useProjectMutations(client, {
-		onLaunched: (runId, project) => { runSession.open(runId, project); followInLog(); navigate({ type: "launch_closed" }); showRun() },
+		onLaunched: (runId, project) => { runSession.open(runId, project); followInLog(); showRun() },
 		onProjectCreated: (name, project) => navigate({ type: "launch_created", name, project }),
 		secrets: credentials,
 	})
@@ -117,7 +117,13 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}, [modelRunId, modelLabel, tick])
 	const listing = screen === "projects" || screen === "run" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
-	const capabilities = useCapabilities(client, navigation.launch?.project ?? null, screen === "launch")
+	let details: LaunchDraft | null = null
+	if (screen === "projects") details = navigation.launch
+	if (screen === "run" && navigation.runDetails && run) {
+		details = { project: run.project, name: run.project, selection: null, archived: false, runId: run.runId }
+	}
+	const capabilities = useCapabilities(client, details?.project ?? null, details !== null)
+	const overview = screen === "projects" || details !== null
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
 		onReplaced: next => environmentDraft.replaced(next),
 		onImported: result => environmentDraft.imported(result),
@@ -151,7 +157,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const cancelling = run !== null && (projectMutations.pending.has(run.project) || run.status === RunStatus.Cancelling)
 	const runError = screen === "run" ? run?.error : ""
 	let copyControls: ReactNode = null
-	if (screen === "run" && run) {
+	if (screen === "run" && run && details === null) {
 		copyControls = <HudCopyControls key={run.runId} message={display} replyDraft={draft} hasAttachments={replyAttachments.items.length > 0}
 			queued={queued} onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
 	} else if (screen === "onboarding") {
@@ -159,6 +165,29 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	}
 
 	function renderContent() {
+		if (details !== null) {
+			const draft = details
+			let onOpen: (() => void) | null = null
+			if (screen === "projects" && draft.project !== null && draft.runId !== null) {
+				const { project, runId } = draft
+				onOpen = () => openRun(runId, project)
+			}
+			return <CapabilitySelector draft={draft} capabilities={capabilities}
+				disabled={navigationPending} readOnly={draft.runId !== null} onOpen={onOpen}
+				onChange={change => navigate({ type: "launch_changed", change })}
+				onCancel={() => navigate({ type: "details_closed" })}
+				onRename={async (from, name) => {
+					const project = await projectMutations.rename(from, name)
+					if (project === null) return false
+					navigate({ type: "launch_renamed", from, project })
+					return true
+				}}
+				onArchive={async (project, archived) => {
+					const changed = await projectMutations.archive(project, archived)
+					if (changed) navigate({ type: "details_closed" })
+				}}
+				onSubmit={selection => void projectMutations.launch({ ...draft, selection })} />
+		}
 		switch (screen) {
 			case "run":
 				return <div className="agent-hud__run-view">
@@ -177,28 +206,12 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 			case "projects":
 				return <ProjectOverview projects={projectQuery} mutations={projectMutations} navigationPending={navigationPending}
 					locked={locked} onOpenRun={openRun}
-					onSelectCapabilities={(project, archived) => navigate({ type: "launch_opened", project, archived })}
+					onSelectCapabilities={(project, archived, runId) => navigate({ type: "launch_opened", project, archived, runId })}
 					onStartHere={() => selectScreen("onboarding")} />
 			case "onboarding":
 				return <div className="agent-hud__run-view">
 					<OnboardingHud layoutMode={layout} onExit={() => selectScreen("projects")} />
 				</div>
-			case "launch":
-				return navigation.launch && <CapabilitySelector draft={navigation.launch} capabilities={capabilities}
-					disabled={navigationPending}
-					onChange={change => navigate({ type: "launch_changed", change })}
-					onCancel={() => navigate({ type: "launch_closed" })}
-					onRename={async (from, name) => {
-						const project = await projectMutations.rename(from, name)
-						if (project === null) return false
-						navigate({ type: "launch_renamed", from, project })
-						return true
-					}}
-					onArchive={async (project, archived) => {
-						const changed = await projectMutations.archive(project, archived)
-						if (changed) navigate({ type: "launch_closed" })
-					}}
-					onSubmit={selection => { if (navigation.launch) void projectMutations.launch({ ...navigation.launch, selection }) }} />
 			case "dependencies":
 				return <DependencyPanel dependencies={dependencies} />
 			case "environment":
@@ -208,12 +221,13 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 
 	return (
 		<>
-			<AgentHud screen={screen} inactive={run !== null && !runLive}
+			<AgentHud overview={overview} panels={screen === "run" && details === null} inactive={run !== null && !runLive}
 				layoutMode={layout} onLayoutModeChange={setLayout} messageLog={messageLog}
 				logPane={() => <MessageLog key={logRun?.runId} active={logLive} events={logRun?.events ?? noEvents}
 					context={logRun?.context ?? null} runSelector={logRunSelector} />}
-				header={<HudHeader screen={screen} screenOptions={screenOptions(screen, navigation.launch !== null, limits)}
+				header={<HudHeader screen={screen} overview={overview} screenOptions={screenOptions(screen, limits)}
 					projectSlug={run?.project ?? null} onSelectScreen={selectScreen}
+					detailsOpen={details !== null} onOpenDetails={() => navigate({ type: "run_details_opened" })}
 					runSelector={<HudRunSelector variant="run" runId={run?.runId ?? null} project={run?.project ?? null} rows={projectQuery.rows}
 						disabled={navigationPending || locked} onOpenRun={openRun} />}
 					modelSelector={<ModelSelector models={models} disabled={locked || !connected || projectMutations.launching} />} />}

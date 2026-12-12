@@ -179,11 +179,14 @@ The hub is ordinary user data outside Git. Back it up yourself.
 ## Run capabilities
 
 In the HUD, **New Project** opens the capability selector with a project-name
-field. A dormant project's **Edit** button opens the same selector with its
+field. A dormant project's **Details** button opens the same selector with its
 last saved choices; **Rename** there gives the project, and its folder in the
 hub, a new name. Change the optional capabilities, then **Launch** saves the
 selection and starts the run. A row's **Launch** button reuses the saved
-choices directly. Relaunching keeps the project's memory while allowing a
+choices directly. While a project runs, **Details** on its row or in the
+run's header shows the selector locked, with what the run was launched with.
+**Back** returns to where it was opened; from a row, **Open** shows the run.
+Relaunching keeps the project's memory while allowing a
 different set of capabilities.
 
 Filesystem, PDF reading, stop, compactification, and the Robozium skill are
