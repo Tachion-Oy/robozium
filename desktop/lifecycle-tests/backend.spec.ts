@@ -364,7 +364,7 @@ test("closing and reopening preserves project data and reuses the backend image"
 		await expect(reopenedPage.locator(".agent-hud__project-row", { hasText: "native-lifecycle" }).getByRole("button", { name: "Launch", exact: true })).toBeVisible()
 		expect(execFileSync(podman, ["image", "inspect", "--format", "{{.Id}}", `localhost/${project}-api`], { encoding: "utf8" }).trim()).toBe(image)
 		expect((await readFile(commands, "utf8")).split("\n").filter(line => line.startsWith("build "))).toHaveLength(1)
-		await reopenedPage.locator(".agent-hud__project-row", { hasText: "native-lifecycle" }).getByRole("button", { name: "Edit", exact: true }).click()
+		await reopenedPage.locator(".agent-hud__project-row", { hasText: "native-lifecycle" }).getByRole("button", { name: "Details", exact: true }).click()
 		const selector = reopenedPage.getByRole("form", { name: "Capability selector" })
 		await selector.getByRole("button", { name: "Rename", exact: true }).click()
 		await reopenedPage.keyboard.type("Renamed lifecycle")

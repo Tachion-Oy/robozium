@@ -210,7 +210,7 @@ They cover status rows and per-status actions, three-second polling only while
 the overview is visible and through failed reads, New Project's single creation
 followed by the capability save and run creation, a failed launch keeping the
 selector draft and reusing the created project, the selector dropped on leaving the overview,
-Edit restoring saved choices, a skill stepping
+Details restoring saved choices and showing a running project's locked, a skill stepping
 through off, always on and on demand and launching with the chosen loading, Rename saving on Enter and reporting a refusal,
 Escape and Cancel, inline capability load errors with Retry, rows that are not
 buttons, Open on active runs and the current one, cancel and delete settling through listings

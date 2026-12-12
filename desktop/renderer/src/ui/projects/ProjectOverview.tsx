@@ -16,7 +16,7 @@ type ProjectOverviewProps = {
 	navigationPending: boolean
 	locked: boolean
 	onOpenRun: (runId: string, project: string) => void
-	onSelectCapabilities: (project: string | null, archived: boolean) => void
+	onSelectCapabilities: (project: string | null, archived: boolean, runId: string | null) => void
 	onStartHere: () => void
 }
 
@@ -95,6 +95,8 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 		project.status === ProjectStatus.Syncing
 	const canEdit = canDelete && project.runId === null
 	const canLaunch = canEdit && !archived
+	let liveRunId: string | null = null
+	if (canOpen) liveRunId = project.runId
 
 	return (
 		<li className="agent-hud__project-row flex flex-wrap items-center gap-2">
@@ -122,16 +124,16 @@ function ProjectRowItem({ project, locked, mutations, onOpenRun, onSelectCapabil
 				) : (
 					<HudButton
 						disabled={!canLaunch}
-						onClick={() => void mutations.launch({ project: project.slug, name: project.slug, selection: null, archived })}
+						onClick={() => void mutations.launch({ project: project.slug, name: project.slug, selection: null, archived, runId: null })}
 						variant="success">
 						Launch
 					</HudButton>
 				)}
 				<HudButton
-					disabled={!canEdit}
-					onClick={() => onSelectCapabilities(project.slug, archived)}
+					disabled={!canEdit && !canOpen}
+					onClick={() => onSelectCapabilities(project.slug, archived, liveRunId)}
 					variant="info">
-					Edit
+					Details
 				</HudButton>
 				<HudButton
 					disabled={!canCancel}
@@ -222,7 +224,7 @@ export function ProjectOverview({ projects, mutations, navigationPending, locked
 			<div className="grid grid-cols-[1fr_auto_1fr] items-end px-2">
 				<button
 					type="button"
-					onClick={locked ? onStartHere : () => onSelectCapabilities(null, false)}
+					onClick={locked ? onStartHere : () => onSelectCapabilities(null, false, null)}
 					disabled={navigationPending}
 					className="agent-hud__start col-start-2">
 					<DisplayArt name={locked ? "start-here" : "new-project"} />

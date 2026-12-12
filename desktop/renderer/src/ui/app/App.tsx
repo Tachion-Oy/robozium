@@ -159,10 +159,15 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		copyControls = <HudCopyControls message={null} replyDraft="" hasAttachments={false} disabled onClearReply={() => {}} />
 	}
 
+	const openDetailsRun = () => {
+		const draft = navigation.selector
+		if (draft?.project && draft.runId) openRun(draft.runId, draft.project)
+	}
+
 	function renderContent() {
 		if (selectorOpen && navigation.selector) {
 			return <CapabilitySelector draft={navigation.selector} capabilities={capabilities}
-				disabled={navigationPending}
+				disabled={navigationPending} readOnly={navigation.selector.runId !== null} onOpen={openDetailsRun}
 				onChange={change => navigate({ type: "selector_changed", change })}
 				onCancel={() => navigate({ type: "selector_closed" })}
 				onRename={async (from, name) => {
@@ -195,7 +200,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 			case "projects":
 				return <ProjectOverview projects={projectQuery} mutations={projectMutations} navigationPending={navigationPending}
 					locked={locked} onOpenRun={openRun}
-					onSelectCapabilities={(project, archived) => navigate({ type: "selector_opened", project, archived })}
+					onSelectCapabilities={(project, archived, runId) => navigate({ type: "selector_opened", project, archived, runId })}
 					onStartHere={() => selectScreen("onboarding")} />
 			case "onboarding":
 				return <div className="agent-hud__run-view">
