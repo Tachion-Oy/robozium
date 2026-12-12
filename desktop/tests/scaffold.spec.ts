@@ -164,7 +164,6 @@ for (const theme of ["dark", "light"]) {
 		await expect(down).toBeDisabled()
 		await view.click()
 		await expect(page.getByRole("option", { name: "Current Runs", exact: true })).toBeDisabled()
-		await expect(page.getByRole("option", { name: "Launch", exact: true })).toBeDisabled()
 		await page.keyboard.press("Escape")
 		await page.getByRole("button", { name: "Launch", exact: true }).press("Enter")
 		await expect(reply).toBeFocused()

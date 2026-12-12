@@ -207,7 +207,8 @@ leaving the overview.
 
 - Clicking a project with an active run opens that run; the current run's row
   reads **Return to** its project. Clicking a dormant project, or **Edit**,
-  opens the capability selector for it. Its name field is read-only until
+  opens the capability selector for it. The selector is part of Runs Overview:
+  choosing another view drops it. Its name field is read-only until
   **Rename**: Enter or a second click on **Rename** then renames the project at
   once, Escape or leaving the field restores the name.
 - **Archive** in the selector takes a project off the overview. The **Archive**
