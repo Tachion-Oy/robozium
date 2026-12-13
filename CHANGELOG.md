@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.6.30 - 2026-12-13
+
+- A chat that ended unexpectedly is no longer forgotten. The next chat in the
+  project also gets the summaries that had not reached memory yet. It is told
+  that the last chat crashed and how to look up what is only in that chat's log.
+  Opening a project takes no longer than before.
+- Memory no longer treats a chat that ended as finished work: what is still
+  left to do, also by you, stays open.
+- Memory leaves out notes on how to operate the agent's tools. Your own
+  instructions stay.
+- Subagents are no longer started without a task of their own, and read each
+  other's notes while they work instead of before they start.
+- This release comes with RoboZ 0.31.1. Imported Robozify skills keep working
+  and need no new import.
+
 ## 0.6.29 - 2026-12-13
 
 - In the light theme, the **Live runs** button under the message log and its
