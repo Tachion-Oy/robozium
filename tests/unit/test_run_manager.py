@@ -138,9 +138,8 @@ def _minimal_api_agent_for_manager_test(
         Agent(
             event_sinks=event_sinks,
             name="manager_api_test",
-            tools=[entry, stop],
+            tools=[entry, stop, start_only],
             system_prompt="Run manager API test agent.",
-            default_tools=[start_only],
             custom_prompt_user_tool=None,
             agent_endpoint=endpoint,
             initial_messages=None,

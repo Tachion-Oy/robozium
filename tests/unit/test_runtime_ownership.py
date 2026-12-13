@@ -7,7 +7,12 @@ from contextvars import ContextVar
 from types import SimpleNamespace
 
 import pytest
-from deployment_support import BuiltAgents, configured_hub, deferred_deployment
+from deployment_support import (
+    BuiltAgents,
+    configured_hub,
+    deferred_deployment,
+    stop_at_start,
+)
 from fastapi.testclient import TestClient
 from roboz import Agent
 from roboz.deployment import DeployableAgent
@@ -15,7 +20,6 @@ from roboz.models import AgentMode, Str
 from roboz.runtime.io import interact_with_user
 from roboz.runtime.persistence import RunStatus as AgentStatus
 from roboz.runtime.pipe import EventPipe
-from roboz.tools import stop
 
 from robozium.api.app import create_app
 from robozium.api.attachments import UploadedFile
@@ -184,7 +188,7 @@ def test_factory_failure_closes_http_stream_and_late_subscribers(config):
                 name="root",
                 mode=AgentMode.DETERMINISTIC,
                 agent_endpoint=None,
-                default_tools=[stop],
+                tools=[stop_at_start],
                 event_sinks=event_sinks,
             )
         )

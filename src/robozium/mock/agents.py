@@ -93,7 +93,7 @@ def _selection_examples() -> tuple[Capability, ...]:
     return (MockInformationExample(), MockGuidance())
 
 
-@factory
+@factory(default=True)
 def mock_user_notification(input: Empty, messages: list[Message], ctx: str) -> Empty:
     """Send a deterministic one-way notification in the mock scenario."""
     del input, messages
@@ -237,7 +237,7 @@ def _mock_recipe(
 
 class _MockSetup(Capability):
     def __init__(self, tools: Sequence[Tool]) -> None:
-        super().__init__(name="mock_setup", default=True)
+        super().__init__(name="mock_setup")
         self.tools = tuple(tools)
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
@@ -588,7 +588,7 @@ def _holdable_endpoint(
     return endpoint
 
 
-@factory
+@factory(default=True)
 def prepare_mock_artifact(input: Empty, messages: list[Message], ctx: Project) -> Empty:
     """Create the mock artifact before presenting its link to the user."""
     del input, messages

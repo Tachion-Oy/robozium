@@ -108,9 +108,8 @@ def _minimal_factory(
         Agent(
             event_sinks=event_sinks,
             name="api_http_test",
-            tools=[entry, stop],
+            tools=[entry, stop, start_only],
             system_prompt="API HTTP test agent.",
-            default_tools=[start_only],
             custom_prompt_user_tool=None,
             agent_endpoint=endpoint,
             initial_messages=None,

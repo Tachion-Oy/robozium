@@ -8,9 +8,13 @@ from roboz.agent import Agent
 from roboz.deployment import Capability, DeployableAgent
 from roboz.llm import LLMEndpoint, MockLLMEndpoint
 from roboz.runtime import default_event_sinks
+from roboz.tools import stop
 
 from robozium.hub.application import Hub
 from robozium.hub.utils import load_hub
+
+stop_at_start = stop.copy()
+stop_at_start.default = True
 
 
 class Returning(Capability):
@@ -111,10 +115,10 @@ def foreground_agent(agents, *, omit_skills=False):
     """Isolate foreground behavior after building the unchanged production recipe."""
     agent, _ = agents
     return agent.copy(
-        default_tools=tuple(
+        tools=[
             tool
-            for tool in agent.default_tools
+            for tool in agent.tools
             if not tool.name.startswith("start_background_agent_")
-        ),
-        auto_loaded_skills=() if omit_skills else agent.auto_loaded_skills,
+        ],
+        skills=[s for s in agent.skills if not (omit_skills and s.auto_load)],
     )

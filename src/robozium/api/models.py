@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, computed_field
 from roboz.deployment import SkillLoading
 from roboz.models import MessageKind
 
@@ -25,9 +25,13 @@ class CreateBody(BaseModel):
 
 class CapabilityView(BaseModel, from_attributes=True):
     name: str
-    kind: Literal["tool", "skill"]
     selectable: bool
     loading: SkillLoading | None = None
+
+    @computed_field
+    @property
+    def kind(self) -> Literal["tool", "skill"]:
+        return "tool" if self.loading is None else "skill"
 
 
 class ProjectCreateBody(BaseModel):

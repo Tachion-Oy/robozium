@@ -88,11 +88,11 @@ def image_run(tmp_path, *, vision=True, specialist=False, accepts_images=True, b
         api_name="test", model_name="images", stream=False, accepts_images=vision,
     )
 
-    @tool
+    @tool(default=True)
     def text_prompt(input: Empty, messages: list[Message]) -> Str:
         return interact_with_user("permission?", with_reply=True) or Str(value="")
 
-    @tool
+    @tool(default=True)
     def timed_prompt(input: Empty, messages: list[Message]) -> Str | StrImage:
         return interact_with_user("image?", with_reply=True, timeout=timeout,
                                   accepts_images=True) or Str(value="expired")
@@ -106,20 +106,20 @@ def image_run(tmp_path, *, vision=True, specialist=False, accepts_images=True, b
         if timeout is not None:
             prompt = timed_prompt
         receiver = DeployableAgent(name="receiver", system_prompt="Inspect user images.", capabilities=[
-            Returning(name="ask", default=True, value=prompt),
+            Returning(name="ask", value=prompt),
             Returning(name="stop", value=stop),
             Returning(name="fail", value=fail),
         ])
         receiver.set_agent_endpoint(LLMEndpointRoute(lambda: endpoint))
         if background is not None:
-            @tool
+            @tool(default=True)
             def hold(input: Empty, messages: list[Message]) -> Stop:
                 assert background.wait(5)
                 return Stop(value="done")
 
             receiver.add_background_agents(DeployableAgent(
                 name="background", mode=AgentMode.DETERMINISTIC, capabilities=[
-                    Returning(name="hold", default=True, value=hold),
+                    Returning(name="hold", value=hold),
                 ],
             ))
         if not specialist:
