@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.6.29 - 2026-12-13
+
+- In the light theme, the **Live runs** button under the message log and its
+  menu are now a bright royal blue, outline and text alike, instead of a faint
+  grey-blue with near-black text. The page buttons, page count and context
+  figure beside it match.
+
 ## 0.6.28 - 2026-12-12
 
 - A running project's tools and skills can be changed. **Details**, on the
