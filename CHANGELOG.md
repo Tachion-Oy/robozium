@@ -8,6 +8,14 @@
   menu are now a bright royal blue, outline and text alike, instead of a faint
   grey-blue with near-black text. The page buttons, page count and context
   figure beside it match.
+- This release comes with RoboZ 0.31.0. Choosing tools and skills, and how a
+  skill loads, work as before.
+- Imported Robozify skills must be updated and imported again: with older
+  copies, parallel web search no longer hands the searchers' notes to the
+  agent on its own.
+- A local tool created with `roboz tool init` before RoboZ 0.31 no longer
+  loads: remove the `default=...` line from its `__init__.py`, and write
+  `@tool(default=True)` in `tool.py` if it should run before the model.
 
 ## 0.6.28 - 2026-12-12
 
