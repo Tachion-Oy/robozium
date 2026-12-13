@@ -63,10 +63,9 @@ def test_cli_packages_are_selectable_and_execute_through_live_deployment(tmp_pat
     hub = load_hub(config_file=config)
     labels = {label.name: label for label in hub.capabilities()}
     assert labels["simpsons_quotes"].selectable
-    assert labels["simpsons_quotes"].kind == "tool"
+    assert labels["simpsons_quotes"].loading is None
     skill = labels["simpsons_quotes_skill"]
-    assert skill.selectable and skill.kind == "skill"
-    assert skill.loading == SkillLoading.ON_DEMAND
+    assert skill.selectable and skill.loading == SkillLoading.ON_DEMAND
     quotes = hub.project("quotes")
     for selected in ("simpsons_quotes", "simpsons_quotes_skill"):
         definition = hub.configure_deployment(
@@ -84,7 +83,7 @@ def test_cli_packages_are_selectable_and_execute_through_live_deployment(tmp_pat
         definition.set_capability_selection({})
         excluded, _ = definition.build()
         assert not any(tool.name.startswith("get_simpsons") for tool in excluded.tools)
-        assert [skill.name for skill in excluded.skills] == ["context_maintenance"]
+        assert [s.name for s in excluded.skills if not s.auto_load] == ["context_maintenance"]
 
 
 _DOWNLOADER = (

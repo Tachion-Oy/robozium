@@ -43,7 +43,7 @@ class SkillWithADefaultTool(Capability):
         self.notes_read = 0
 
     def build(self, agent, pipe):
-        @tool
+        @tool(default=True)
         def read_team_notes(input: Empty, messages: list[Message]) -> Empty:
             self.notes_read += 1
             return Empty()
@@ -373,15 +373,10 @@ def test_effective_selection_controls_the_build(launch_api, selection, email, op
     )
     definition.set_capability_selection(manager.get_run(run_id)["capabilities"])
     root, (maintenance,) = definition.build()
-    assert any(skill.name == "filesystem" for skill in root.auto_loaded_skills)
-    assert any(skill.name == "context_maintenance" for skill in root.skills)
+    loading = {skill.name: skill.auto_load for skill in root.skills}
+    assert loading["filesystem"] and not loading["context_maintenance"]
     assert ("optional_stop" in {tool.name for tool in root.tools}) is optional
-    assert any(skill.name == "email_tools" for skill in root.auto_loaded_skills) is (
-        email == "automatic"
-    )
-    assert any(skill.name == "email_tools" for skill in root.skills) is (
-        email == "on_demand"
-    )
+    assert loading.get("email_tools") == {"automatic": True, "on_demand": False}.get(email)
     assert maintenance.name == "librarian"
     assert maintenance.default_tools[0].name == "snapshot_conversations"
 

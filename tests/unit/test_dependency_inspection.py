@@ -45,12 +45,12 @@ def dependency_tool(
 
 def _factory_for(*resources):
     def build(sandbox, project_slug, /, *, endpoint_getter):
-        bound = dependency_tool(ResourceContext(tuple(resources)))
+        bound = dependency_tool(ResourceContext(tuple(resources)), default=True)
         return DeployableAgent(
             name="dependency_test",
             mode=AgentMode.DETERMINISTIC,
             capabilities=(
-                Returning(name="dependency", default=True, value=bound),
+                Returning(name="dependency", value=bound),
             ),
         )
 

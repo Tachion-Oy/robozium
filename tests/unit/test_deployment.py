@@ -112,9 +112,9 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
         assert str(location) in context
     assert agent.mode is AgentMode.STEERABLE
     assert specialist_background.name == "specialist_maintenance"
-    assert robozium_skill in agent.auto_loaded_skills
+    assert robozium_skill in agent.skills and robozium_skill.auto_load
     assert robozium_skill.name == "robozium"
-    assert any(skill.name == "filesystem" for skill in agent.auto_loaded_skills)
+    assert any(skill.name == "filesystem" and skill.auto_load for skill in agent.skills)
     assert '<file src="relative/path.ext">' in robozium_skill.instructions
     assert "runtime-supplied" in robozium_skill.instructions
     assert not project.sandbox.root.exists()

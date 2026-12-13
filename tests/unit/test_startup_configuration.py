@@ -9,13 +9,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from deployment_support import BuiltAgents, configured_hub, deferred_deployment
+from deployment_support import (
+    BuiltAgents,
+    configured_hub,
+    deferred_deployment,
+    stop_at_start,
+)
 from fastapi.testclient import TestClient
 from roboz import Agent
 from roboz.endpoints.adapters.openai_compatible import OpenAICompatibleAdapter
 from roboz.llm import LLMPricing
 from roboz.models import AgentMode
-from roboz.tools import stop
 
 from robozium.api.app import create_app
 from robozium.hub import environment as env
@@ -100,7 +104,7 @@ def test_logging_uses_each_explicit_app_config(config_file):
                 name="root",
                 mode=AgentMode.DETERMINISTIC,
                 agent_endpoint=None,
-                default_tools=[stop],
+                tools=[stop_at_start],
                 event_sinks=event_sinks,
             )
         )
@@ -270,7 +274,7 @@ def test_overlapping_app_lifespans_preserve_existing_logging(config_file, confli
                 name="root",
                 mode=AgentMode.DETERMINISTIC,
                 agent_endpoint=None,
-                default_tools=[stop],
+                tools=[stop_at_start],
                 event_sinks=event_sinks,
             )
         )

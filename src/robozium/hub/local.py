@@ -260,10 +260,11 @@ def _import_packages(
         entrypoint = root / package / "__init__.py"
         values = _import_capabilities(f"{namespace}.{'.'.join(package.parts)}", entrypoint)
         for capability in values:
-            if expected is not None and capability.kind != expected:
+            kind = "tool" if capability.loading is None else "skill"
+            if expected is not None and kind != expected:
                 raise ValueError(
                     f"{entrypoint}: listed under {expected}s in {CATALOG_FILE} but exports "
-                    f"{capability.kind} {capability.name!r}"
+                    f"{kind} {capability.name!r}"
                 )
             label = capability.name
             if label in labels:

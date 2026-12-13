@@ -200,7 +200,7 @@ def test_later_build_preserves_built_paths_permissions_and_sinks(tmp_path):
         target.parent.mkdir(parents=True)
         target.write_text("before")
     first.copy(
-        default_tools=(),
+        tools=[tool for tool in first.tools if not tool.default],
         agent_endpoint=MockLLMEndpoint(
             [
                 {
@@ -259,7 +259,7 @@ def test_recipe_owns_builtins_and_only_script_and_shell_tools_are_selectable(tmp
     }
     definition.set_capability_selection({})
     fixed, (maintenance,) = definition.build()
-    assert {skill.name for skill in fixed.auto_loaded_skills} == {
+    assert {skill.name for skill in fixed.skills if skill.auto_load} == {
         "filesystem", "pdf", "robozium"
     }
     assert not {"run_shell_script", "run_shell_command"} & {
