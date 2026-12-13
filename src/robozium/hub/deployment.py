@@ -11,7 +11,7 @@ from roboz.deployment import (
 )
 from roboz.llm import EndpointLike, LLMEndpoint, LLMEndpointRoute
 from roboz.runtime import EventPipe
-from roboz.shed.agents import librarian, orchestrator
+from roboz.shed.agents import librarian, orchestrator, startup_memory
 from roboz.shed.capabilities import (
     Compactification,
     ContextMaintenance,
@@ -98,7 +98,7 @@ def robozium(
         f"Snapshots: {sandbox.project_snapshots_dir()}\n"
         f"Memory: {sandbox.project_memory_dir()}"
     )
-    root.set_initial_messages((sandbox.project_memory_dir(), context))
+    root.set_initial_messages((*startup_memory(sandbox, root.name), context))
     return root
 
 

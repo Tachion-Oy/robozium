@@ -180,6 +180,19 @@ def test_librarian_watches_only_recursive_foreground_names(tmp_path):
     assert {path.parent.name for path in snapshots} == watched_ids
 
 
+def test_new_conversation_gets_the_snapshots_memory_lacks(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("project")
+    snapshot = sandbox.project_snapshots_dir() / "run" / "20260102T000000000000Z.md"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.write_text("# Snapshot\n", encoding="utf-8")
+
+    agent, _ = _build_recipe(sandbox)
+
+    memory, waiting, context = agent.initial_messages
+    assert (memory, waiting) == (sandbox.project_memory_dir(), snapshot)
+    assert "Project: project" in context
+
+
 def test_later_build_preserves_built_paths_permissions_and_sinks(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("one")
     first_events, second_events = [], []
