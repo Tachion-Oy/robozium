@@ -154,9 +154,9 @@ html[data-theme="light"] .workspace .workspace__panes[data-log-open]::after {
   .message-log .term-log-context { grid-row: 1; grid-column: 2; }
 }
 :root[data-theme="light"] .message-log .term-log-footer {
-  --term-msg-color: var(--stream-ink);
-  --term-msg-glow: 0 0 var(--stream-ink-bleed) color-mix(in oklab, var(--stream-ink) 65%, transparent);
-  --term-msg-accent: var(--term-blue);
+  --term-msg-color: #2346d8;
+  --term-msg-glow: 0 0 var(--stream-ink-bleed) color-mix(in oklab, var(--term-msg-color) 65%, transparent);
+  --term-msg-accent: var(--term-msg-color);
 }
 .message-log .term-log-selector { position: relative; grid-column: 1; justify-self: start; min-width: 0; max-width: 100%; }
 .message-log .term-log-selector .term-msg-badge { max-width: 100%; text-transform: uppercase; }
