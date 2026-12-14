@@ -112,28 +112,62 @@ function DependencyDiagnostic({ dependency }: { dependency: DependencyRecord }) 
 	)
 }
 
+function StatusCount({ count, total, label }: { count: number; total: number; label: string }): ReactElement {
+	return (
+		<p
+			className="text-xl uppercase tracking-widest"
+			aria-live="polite">
+			<span className="text-term-green text-shadow-(--term-glow-green)">
+				{count}
+			</span>
+			<span className="opacity-80">
+				{" "}
+				/ {total} {label}
+			</span>
+		</p>
+	)
+}
+
 const hostServiceStyles: Record<HostServiceStatus["state"], { label: string; className: string }> = {
-	running: statusStyles.available,
-	starting: statusStyles.pending,
-	failed: statusStyles.unavailable,
+	running: { label: "RUNNING", className: statusStyles.available.className },
+	starting: { label: "STARTING", className: statusStyles.pending.className },
+	failed: { label: "FAILED", className: statusStyles.unavailable.className },
 	unsupported: { label: "UNSUPPORTED", className: "opacity-80" },
 }
 
-function HostServices({ services }: { services: HostServiceStatus[] }): ReactElement | null {
-	if (services.length === 0) return null
+function HostServiceTable({ services }: { services: HostServiceStatus[] }): ReactElement {
 	return (
-		<ul className="shrink-0 space-y-1" aria-label="Host services">
-			{services.map(service => {
-				const style = hostServiceStyles[service.state]
-				return (
-					<li key={service.name} className="flex flex-wrap gap-x-3 wrap-anywhere">
-						<span className={`${style.className} whitespace-nowrap`}>{style.label}</span>
-						<code>host:{service.name}</code>
-						<span className="select-text opacity-80">{service.message}</span>
-					</li>
-				)
-			})}
-		</ul>
+		<div className="agent-hud__table-scroll max-h-1/2 shrink-0 overflow-auto">
+			<table className="agent-hud__markdown-table w-full text-base">
+				<colgroup>
+					<col className="w-[13%]" />
+					<col className="w-[25%]" />
+					<col className="w-[40%]" />
+					<col className="w-[22%]" />
+				</colgroup>
+				<thead className="agent-hud__table-header text-left uppercase tracking-widest">
+					<tr>
+						<th scope="col">Status</th>
+						<th scope="col">Host service</th>
+						<th scope="col">Metadata</th>
+						<th scope="col">Message</th>
+					</tr>
+				</thead>
+				<tbody>
+					{services.map(service => {
+						const style = hostServiceStyles[service.state]
+						return (
+							<tr key={service.name}>
+								<td className={`${style.className} whitespace-nowrap`}>{style.label}</td>
+								<td><code>{service.name}</code></td>
+								<td><Metadata metadata={{ endpoint: service.endpoint, log: service.log }} /></td>
+								<td className="select-text wrap-anywhere">{service.message}</td>
+							</tr>
+						)
+					})}
+				</tbody>
+			</table>
+		</div>
 	)
 }
 
@@ -251,7 +285,7 @@ function DependencyTable({
 export function DependencyPanel({ dependencies: state }: {
 	dependencies: DependenciesState
 }) {
-	const { records: dependencies, loading: isLoading, checking: isChecking, loadFailed } = state
+	const { records: dependencies, hostServices, loading: isLoading, checking: isChecking, loadFailed } = state
 	const [sort, setSort] = useState<DependencySort>({
 		field: "status",
 		direction: "ascending",
@@ -260,6 +294,8 @@ export function DependencyPanel({ dependencies: state }: {
 	const available = dependencies.filter(
 		(dependency) => dependency.status === "available",
 	).length
+	const dependencyCount = <StatusCount count={available} total={dependencies.length} label="external dependencies available" />
+	const running = hostServices.filter(service => service.state === "running").length
 	const sortedDependencies = useMemo(() => {
 		return [...dependencies].sort((left, right) => {
 			const primary = left[sort.field].localeCompare(right[sort.field])
@@ -289,17 +325,9 @@ export function DependencyPanel({ dependencies: state }: {
 			 [--hud-reply-pad-block-end:1.25rem] [--hud-reply-pad-inline:1.5rem]">
 				<div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
 					<div className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-						<p
-							className="text-xl uppercase tracking-widest"
-							aria-live="polite">
-							<span className="text-term-green text-shadow-(--term-glow-green)">
-								{available}
-							</span>
-							<span className="opacity-80">
-								{" "}
-								/ {dependencies.length} available
-							</span>
-						</p>
+						{hostServices.length > 0
+							? <StatusCount count={running} total={hostServices.length} label="host services running" />
+							: dependencyCount}
 						<button
 							type="button"
 							className="agent-hud__panel-action disabled:cursor-wait disabled:opacity-50"
@@ -308,7 +336,12 @@ export function DependencyPanel({ dependencies: state }: {
 							<DisplayArt name={isChecking ? "checking" : "check-now"} />
 						</button>
 					</div>
-					<HostServices services={state.hostServices} />
+					{hostServices.length > 0 && (
+						<>
+							<HostServiceTable services={hostServices} />
+							{dependencyCount}
+						</>
+					)}
 					{isLoading ? (
 						<div
 							className="flex min-h-0 flex-1 items-center justify-center text-center"

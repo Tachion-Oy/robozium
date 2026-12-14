@@ -86,9 +86,12 @@ export class HostServices {
 		const platform = this.options.platform ?? process.platform
 		const services = layout.hostServices.filter(service => service.modes.includes(mode))
 		const supported = services.filter(service => service.platforms.includes(platform))
-		this.statuses = services.map(service => supported.includes(service)
-			? { name: service.name, state: "starting", message: "Starting…" }
-			: { name: service.name, state: "unsupported", message: "Not available on this operating system." })
+		this.statuses = services.map(service => ({
+			name: service.name, endpoint: service.endpoint.address, log: service.log,
+			...supported.includes(service)
+				? { state: "starting", message: "Starting…" }
+				: { state: "unsupported", message: "Not available on this operating system." },
+		}))
 		if (supported.length === 0) return
 
 		const fail = (message: string): void => {
@@ -144,7 +147,7 @@ export class HostServices {
 	}
 
 	private update(name: string, state: HostServiceStatus["state"], message: string): void {
-		this.statuses = this.statuses.map(status => status.name === name ? { name, state, message } : status)
+		this.statuses = this.statuses.map(status => status.name === name ? { ...status, state, message } : status)
 	}
 
 	private async launch(entry: Supervised, signal: AbortSignal): Promise<void> {

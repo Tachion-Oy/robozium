@@ -409,8 +409,8 @@ Linux the app starts these programs before the backend and stops them after it.
 They need [`uv`](https://docs.astral.sh/uv/) on `PATH` or in `~/.local/bin`. The
 app installs their Python packages, pinned by the `host` group in `uv.lock`, into
 `<runtime>/.runtime/host-environment`. Each service logs to
-`<runtime>/.runtime/logs/<name>.log`. **Dependencies** lists each service with
-its state and, when one cannot run, the reason. A service that keeps exiting is
+`<runtime>/.runtime/logs/<name>.log`. **Dependencies** has a host service table with
+each service's state and, when one cannot run, the reason. A service that keeps exiting is
 restarted twice and then reported failed. After a crash, the next launch stops
 the service the crash left running.
 

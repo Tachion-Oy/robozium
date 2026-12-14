@@ -10,6 +10,8 @@ export interface HostServiceStatus {
 	name: string
 	state: "starting" | "running" | "failed" | "unsupported"
 	message: string
+	endpoint: string
+	log: string
 }
 
 export interface HubFolderStatus {

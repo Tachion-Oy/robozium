@@ -36,7 +36,7 @@ test("a failed load says so, and Check Now loads the records with their availabi
 	backend.handlers.set("POST /admin/dependencies/check", response => json(response, [dependency("executable:git"), failure]))
 	await toast(page, "Could not load dependencies").getByRole("button", { name: "Check now" }).click()
 	await expect(toast(page, "Could not load dependencies")).toHaveCount(0)
-	await expect(panel(page).locator("p[aria-live]")).toHaveText("1 / 2 available")
+	await expect(panel(page).locator("p[aria-live]")).toHaveText("1 / 2 external dependencies available")
 	await expect(panel(page).getByRole("cell", { name: "UNAVAILABLE", exact: true })).toBeVisible()
 	expect(checks(backend)).toHaveLength(1)
 })
@@ -44,7 +44,23 @@ test("a failed load says so, and Check Now loads the records with their availabi
 test("an empty monitor says no dependencies are registered", async ({ desktop: { page }, backend }) => {
 	await openDependencies(page, backend, [])
 	await expect(panel(page)).toContainText("No dependencies registered")
-	await expect(panel(page).locator("p[aria-live]")).toHaveText("0 / 0 available")
+	await expect(panel(page).locator("p[aria-live]")).toHaveText("0 / 0 external dependencies available")
+})
+
+test("host services have their own table and count beside the external dependencies", async ({ desktop: { app, page }, backend }) => {
+	await app.evaluate(({ ipcMain }) => {
+		ipcMain.removeHandler("desktop:host-services")
+		ipcMain.handle("desktop:host-services", () => [
+			{ name: "safe-scripts", state: "running", message: "Running.", endpoint: "/runtime/scripts.sock", log: "/runtime/safe-scripts.log" },
+			{ name: "other", state: "failed", message: "Install uv, then retry.", endpoint: "/runtime/other.sock", log: "/runtime/other.log" },
+		])
+	})
+	await openDependencies(page, backend, [dependency("executable:git"), failure, dependency("executable:awk")])
+	await expect(panel(page).locator("p[aria-live]")).toHaveText(["1 / 2 host services running", "2 / 3 external dependencies available"])
+	const services = panel(page).getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Host service" }) })
+	await expect(services.getByRole("row", { name: /safe-scripts/ })).toContainText("RUNNING")
+	await expect(services.getByRole("row", { name: /other/ })).toContainText("Install uv, then retry.")
+	await expect(services.getByText("executable:git")).toHaveCount(0)
 })
 
 test("status and dependency ID sort in both directions", async ({ desktop: { page }, backend }) => {
