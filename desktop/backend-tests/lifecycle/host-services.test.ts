@@ -70,9 +70,9 @@ test("an endpoint type the desktop does not know is refused by name", () => {
 })
 
 test("a declared service starts, answers, and stops with its socket removed", async t => {
-	const { layout, address, services, syncs } = fixture(t)
+	const { layout, service, address, services, syncs } = fixture(t)
 	await services.start(layout, "live", "/source", signal)
-	assert.deepEqual(services.status(), [{ name: "stand-in", state: "running", message: "Running." }])
+	assert.deepEqual(services.status(), [{ name: "stand-in", state: "running", message: "Running.", endpoint: address, log: service.log }])
 	assert.deepEqual(syncs, [["sync", "--project", "/source", "--locked", "--only-group", "host", "--no-install-project"]])
 	await services.stop()
 	assert.equal(existsSync(address), false)
