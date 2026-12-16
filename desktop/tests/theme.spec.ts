@@ -103,7 +103,7 @@ test("light tuning knobs scale the accent mixed into the run indicator", async (
 		}
 	}
 	const initial = await settled()
-	await page.evaluate(() => document.documentElement.style.setProperty("--tune-fill", "2"))
+	await page.evaluate(() => document.documentElement.style.setProperty("--tune-fill", "0.5"))
 	const filled = await settled()
 	expect(filled).not.toBe(initial)
 	await page.evaluate(() => document.documentElement.style.setProperty("--tune-fill", "1"))
