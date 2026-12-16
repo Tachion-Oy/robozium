@@ -26,6 +26,8 @@ from roboz.shed.capabilities import (
     Stop,
 )
 from roboz.shed.sandbox import Sandbox
+from roboz.shed.tools.consolidate_memory_prompts import MemorySection
+from roboz.shed.tools.snapshot_conversation_prompts import SnapshotSection
 from roboz.skill import Skill
 from roboz.tooling import Tool
 from roboz.tooling.decorators import factory, tool
@@ -204,12 +206,16 @@ def _mock_recipe(
     )
     if with_librarian:
         names = root.agent_names(include_background=False)
-        snapshot_endpoint = MockLLMEndpoint(
-            [{"value": "## E2E snapshot\n- Librarian generated this memory."}] * 12
+        snapshot = "\n".join(
+            f"{heading}\n- Librarian generated this memory."
+            for heading in SnapshotSection
         )
-        memory_endpoint = MockLLMEndpoint(
-            [{"value": "## E2E memory\n- Librarian generated this memory."}] * 12
+        memory = "\n".join(
+            f"{heading}\n- Librarian generated this memory."
+            for heading in MemorySection
         )
+        snapshot_endpoint = MockLLMEndpoint([{"value": snapshot}] * 12)
+        memory_endpoint = MockLLMEndpoint([{"value": memory}] * 12)
         preset = librarian(project.sandbox, names, agent_endpoint=snapshot_endpoint)
         background = DeployableAgent(
             name=preset.name,

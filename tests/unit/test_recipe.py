@@ -13,6 +13,7 @@ from roboz.runtime import default_event_sinks
 from roboz.shed.capabilities import Stop
 from roboz.shed.sandbox import Sandbox
 from roboz.shed.tools.safe_scripts import RunShellScriptInput
+from roboz.shed.tools.snapshot_conversation_prompts import SnapshotSection
 
 from robozium.hub.deployment import robozium
 
@@ -150,7 +151,9 @@ def test_librarian_watches_only_recursive_foreground_names(tmp_path):
     _, (_, maintenance) = _build_recipe(
         sandbox,
         specialists=specialists,
-        memory_endpoint=MockLLMEndpoint([{"value": "Remember this."}] * 3),
+        memory_endpoint=MockLLMEndpoint(
+            [{"value": "\n".join(f"{h}\n- None." for h in SnapshotSection)}] * 3
+        ),
     )
     for name in ("orchestrator", "specialist", "nested", "hidden", "unrelated"):
         recorder = _specialist(name)
