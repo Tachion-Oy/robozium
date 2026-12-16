@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.6.32 - 2026-12-17
+
+- The message log shows the text of every `startup_context` row at the start
+  of a chat. Before, only the memory row had text; the rows with the note on
+  the previous chat and the project context showed only their name.
+- This release comes with RoboZ 0.31.3. Imported Robozify skills keep working
+  and need no new import.
+
 ## 0.6.31 - 2026-12-16
 
 - A chat summary or memory file that lacks one of its sections is no longer
