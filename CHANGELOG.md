@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.6.31 - 2026-12-16
+
+- A chat summary or memory file that lacks one of its sections is no longer
+  saved. The model is asked again, up to three times. Before, a summary that
+  held only `...` was saved, and memory kept an outdated state of the work.
+- Every new chat is told where the previous chat's log is and how to search
+  it, not only after a crash. Asked what was said earlier, the agent finds
+  it with one search.
+- When the agent finishes, the round indicator in the footer becomes a solid
+  disc in its own colour, green in dark and violet in light, and one ring
+  expands from it.
+- On the Dependencies screen, programs the app starts on your computer have
+  their own table with status, name, socket and log path, and message. Each
+  table has its own count.
+- This release comes with RoboZ 0.31.2. Imported Robozify skills keep working
+  and need no new import.
+
 ## 0.6.30 - 2026-12-13
 
 - A chat that ended unexpectedly is no longer forgotten. The next chat in the
