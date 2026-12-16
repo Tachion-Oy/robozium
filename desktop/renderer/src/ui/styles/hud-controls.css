@@ -141,17 +141,25 @@
 }
 
 .agent-hud__logo[data-agent-state="awaiting-input"] {
-  color: color-mix(in oklab, white clamp(0%, 84% * var(--tune-sheen, 1), 100%), var(--term-blue));
+  --hud-logo-ready: color-mix(in oklab, var(--term-green) 70%, var(--term-bg));
+  background: transparent;
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--term-blue) clamp(0%, 35% * var(--tune-edge, 1), 100%), transparent),
-    0 0 12px color-mix(in oklab, var(--term-blue) clamp(0%, 55% * var(--tune-glow, 1), 100%), transparent);
+    0 0 0 1px color-mix(in oklab, var(--hud-logo-ready) 70%, white),
+    0 0 10px var(--hud-logo-ready),
+    0 0 22px color-mix(in oklab, var(--hud-logo-ready) 60%, transparent);
 }
 
-.agent-hud__logo[data-agent-state="awaiting-input"] > .robozium-mark {
-  filter:
-    drop-shadow(0 0 2px color-mix(in oklab, white clamp(0%, 80% * var(--tune-sheen, 1), 100%), transparent))
-    drop-shadow(0 0 6px color-mix(in oklab, white clamp(0%, 60% * var(--tune-sheen, 1), 100%), transparent))
-    drop-shadow(0 0 14px color-mix(in oklab, var(--term-blue) clamp(0%, 100% * var(--tune-glow, 1), 100%), transparent));
+:where(:root[data-theme="dark"]) .agent-hud__logo[data-agent-state="awaiting-input"] > .robozium-mark {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+:where(:root[data-theme="dark"]) .agent-hud__logo[data-agent-state="awaiting-input"] > .robozium-mark::before {
+  border-radius: 50%;
+  background: var(--hud-logo-ready);
+  mask: url("/branding/robozium-mark.svg") center / 81% no-repeat, linear-gradient(#000, #000);
+  mask-composite: exclude;
 }
 
 .agent-hud__logo[data-agent-state="working"] {
@@ -188,6 +196,20 @@
   @keyframes hud-agent-working-fade-out {
     from { opacity: 1; }
     to { opacity: 0; }
+  }
+
+  @keyframes hud-agent-ready-ping {
+    from { outline-offset: 0; outline-width: 2px; opacity: 0.95; }
+    to { outline-offset: 29px; outline-width: 5px; opacity: 0; }
+  }
+
+  .agent-hud__logo[data-agent-state="awaiting-input"]::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    outline: 2px solid var(--hud-logo-ready);
+    animation: hud-agent-ready-ping 0.7s ease-out both;
   }
 
   .agent-hud__logo[data-agent-state="working"] {
@@ -857,17 +879,17 @@
 }
 :root[data-theme="light"]
   .agent-hud__logo[data-agent-state="awaiting-input"] {
-  background: color-mix(in oklab, var(--term-green) clamp(0%, 22% * var(--tune-fill, 1), 100%), var(--hud-input-bg));
+  --hud-logo-ready: var(--hud-plate-bg);
+  background: color-mix(in oklab, var(--hud-plate-bg) clamp(0%, 100% * var(--tune-fill, 1), 100%), var(--hud-input-bg));
   border: 1px solid
-    color-mix(in oklab, var(--term-green) clamp(0%, 78% * var(--tune-edge, 1), 100%), var(--hud-control-ink));
+    color-mix(in oklab, var(--hud-plate-bg) clamp(0%, 80% * var(--tune-edge, 1), 100%), var(--hud-control-ink));
   filter: none;
   clip-path: none;
-  color: color-mix(in oklab, var(--term-green) clamp(0%, 88% * var(--tune-text, 1), 100%), var(--hud-control-ink));
-  box-shadow: inset 0 1px 0 color-mix(in oklab, white clamp(0%, 52% * var(--tune-sheen, 1), 100%), transparent),
-    0 0 0 0.16rem color-mix(in oklab, var(--term-green) clamp(0%, 30% * var(--tune-glow, 1), 100%), transparent),
+  color: color-mix(in oklab, var(--hud-plate-ink) clamp(0%, 100% * var(--tune-text, 1), 100%), var(--hud-plate-bg));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white clamp(0%, 30% * var(--tune-sheen, 1), 100%), transparent),
+    0 0 0 0.16rem color-mix(in oklab, var(--hud-plate-bg) clamp(0%, 30% * var(--tune-glow, 1), 100%), transparent),
     0 0.24rem 0.82rem
-      color-mix(in oklab, var(--term-green) clamp(0%, 30% * var(--tune-glow, 1), 100%), transparent),
-    0 0 1.35rem color-mix(in oklab, var(--term-green) clamp(0%, 22% * var(--tune-glow, 1), 100%), transparent);
+      color-mix(in oklab, var(--hud-plate-bg) clamp(0%, 38% * var(--tune-glow, 1), 100%), transparent);
   animation: none;
 }
 :root[data-theme="light"] .agent-hud__copy-text::before,
