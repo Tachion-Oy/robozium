@@ -49,7 +49,7 @@ def test_configured_models_apply_per_use_request_policy(monkeypatch):
             "reasoning": {"effort": effort},
         }
     assert memory.extra_body["reasoning"] == {"effort": "high"}
-    assert memory.client is models["GLM-5.4 · Deep reasoning · OpenRouter"].client
+    assert memory.client is models["DeepSeek V4.1 Flash · Fast · OpenRouter"].client
     for endpoint in (*endpoints, memory):
         endpoint.client.close()
 
