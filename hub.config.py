@@ -38,7 +38,7 @@ DEEPSEEK_FLASH: Final = with_openrouter_policy(
 )
 GPT_OSS: Final = cerebras.configured().gpt_oss_120b
 MEMORY_ENDPOINT: Final = with_openrouter_policy(
-    OPENROUTER.z_ai__glm_5_4, reasoning_effort="high"
+    OPENROUTER.deepseek__deepseek_v4_1_flash_1214, reasoning_effort="high"
 )
 FAST_MODELS: Final = {
     "Qwen3.8 Flash": OPENROUTER.qwen__qwen3_8_flash,
