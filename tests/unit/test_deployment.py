@@ -49,7 +49,7 @@ def test_configured_models_apply_per_use_request_policy(monkeypatch):
             "reasoning": {"effort": effort},
         }
     assert memory.extra_body["reasoning"] == {"effort": "high"}
-    assert memory.client is endpoints[0].client
+    assert memory.client is models["GLM-5.4 · Deep reasoning · OpenRouter"].client
     for endpoint in (*endpoints, memory):
         endpoint.client.close()
 
@@ -84,7 +84,7 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
         scope="demo",
     )
     project = Project(sandbox, "demo")
-    root_endpoint = openrouter.z_ai__glm_5_3
+    root_endpoint = openrouter.deepseek__deepseek_v4_1_flash_1214
     memory_endpoint = cerebras.gpt_oss_120b
     nested = _specialist(
         "nested", background_agents=(_specialist("specialist_maintenance"),)
@@ -178,7 +178,7 @@ def test_nested_specialists_have_separate_persistence_and_seed_memory(tmp_path):
 
 
 def test_route_discovery_and_compaction_follow_model_switch_without_rebuild(tmp_path):
-    first, second = openrouter.z_ai__glm_5_3, openrouter.z_ai__glm_5_3_flash
+    first, second = openrouter.deepseek__deepseek_v4_1_flash_1214, openrouter.qwen__qwen3_8_flash
     memory = cerebras.gpt_oss_120b
     selected = first
     project = Project(Sandbox(tmp_path).for_project("demo"), "demo")

@@ -364,8 +364,8 @@ def test_constants_control_the_complete_deployment(config_file, monkeypatch):
 from roboz.deployment import DeployableAgent
 from roboz.shed.capabilities import Stop
 
-MODELS = {"Alternate": FLASH}
-DEFAULT_MODEL = FLASH
+MODELS = {"Alternate": DEEPSEEK_FLASH}
+DEFAULT_MODEL = DEEPSEEK_FLASH
 DEPENDENCY_HEALTH = DependencyHealthSettings(interval_s=17, timeout_s=3)
 MEMORY_ENDPOINT = GPT_OSS
 REVIEWER = DeployableAgent(

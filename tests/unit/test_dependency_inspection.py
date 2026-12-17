@@ -25,7 +25,7 @@ from robozium.api.app import create_app, mock_app
 from robozium.hub.utils import load_hub
 from robozium.model_catalogue.providers import openrouter
 
-_TEST_ORCHESTRATOR_ENDPOINT = openrouter.z_ai__glm_5_3
+_TEST_ORCHESTRATOR_ENDPOINT = openrouter.deepseek__deepseek_v4_1_flash_1214
 
 
 @dataclass(frozen=True)

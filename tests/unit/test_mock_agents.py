@@ -29,7 +29,7 @@ from robozium.model_catalogue.providers import openrouter
 
 
 def _endpoint_getter():
-    return openrouter.z_ai__glm_5_3
+    return openrouter.deepseek__deepseek_v4_1_flash_1214
 
 
 def test_mock_librarian_is_non_agentic_workflow(tmp_path: Path) -> None:
