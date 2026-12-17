@@ -149,8 +149,12 @@ test("a late snapshot cannot revive an answered prompt, and the next prompt can 
 	await expect(send(page)).toHaveText("Edit")
 	expect(replies(backend)).toHaveLength(1)
 	current = waiting("p2")
+	let held: ServerResponse | undefined
+	backend.handlers.set("POST /run/run-one/reply", response => { held = response })
 	await page.clock.fastForward(2001)
 	await expect(output(page)).toHaveText("Question p2")
+	await expect.poll(() => held).toBeDefined()
+	json(held!, { ok: true })
 	await expect(editor).toHaveValue("")
 	expect(replies(backend)).toHaveLength(2)
 })
