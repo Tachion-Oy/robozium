@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.34 - 2026-12-17
+
+- Memory is written by DeepSeek V4.1 Flash at high reasoning effort instead
+  of GLM-5.4.
+
 ## 0.6.33 - 2026-12-17
 
 - The model list is up to date with OpenRouter. DeepSeek V4.1 Flash, now its
