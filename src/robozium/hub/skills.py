@@ -124,14 +124,15 @@ and unwanted changes need to be guarded against.
 | Search the web, read a web page, download a file | Web skill, when it is listed; load it first |
 | Read a PDF | PDF reader |
 
-Propose a shell command only for an operation none of your current tools
+Propose a shell command for an operation none of your current tools
 performs, for example unpacking an archive, converting a document, or
-running a script. Convenience is not a reason: a task that takes thirty
-file-tool commands is done with thirty file-tool commands.
+running a script. When the file tools do the job in a few commands, use them.
+When a script is clearly simpler, such as a calculation or many repeated
+steps, you may propose it.
 
 Reading, searching, moving, and rewriting text in files is work the file
-tools do. Before you propose Python or a script for it, check them, and name
-the operation they lack when you make the proposal.
+tools do. Before you propose Python or a script for it, check them, and say
+in the proposal why the script is the better way.
 
 Never delete, move, or overwrite files with the shell. Never use the shell to
 get around a denied operation, a declined command, or a site that refuses a
@@ -202,7 +203,7 @@ Do not print or send environment variables, for example with `env`,
 Being installed is not a reason to use a program.
 
 - Archives: `zip`, `unzip`, `tar`, `gzip`, `bzip2`, `xz`.
-- Encoding and checks: `base64`, `sha256sum`, `file`.
+- Checks: `sha256sum`, `file`.
 - Data: `jq`.
 - Python: `python3` and `uv`.
 - Documents: LibreOffice as `soffice`, for example
