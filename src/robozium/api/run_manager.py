@@ -7,14 +7,23 @@ import threading
 import time
 from collections.abc import Callable, Collection
 from functools import partial
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from roboz.agent import Agent
 from roboz.deployment import DeployableAgent
 from roboz.llm import LLMEndpoint
 from roboz.models import Str, StrImage
-from roboz.runtime import bind_api_user_io, default_event_sinks, reset_api_user_io
+from roboz.runtime import (
+    MessageEvent,
+    RuntimeEvent,
+    RuntimeEventCategory,
+    bind_api_user_io,
+    default_event_sinks,
+    reset_api_user_io,
+)
 from roboz.runtime.events import EventSink
+from roboz.runtime.observability import LifecycleKind
 
 from robozium.api.attachments import AttachmentInfo, UploadedFile
 from robozium.api.errors import (
@@ -37,6 +46,28 @@ from robozium.hub.application import AttachmentSettings
 logger = logging.getLogger(__name__)
 MESSAGE_HISTORY_LIMIT = 5_000
 COMPLETED_TTL_S = 300.0
+
+
+def _kept_in_chat_log(detail: MessageEvent | RuntimeEvent) -> bool:
+    """Keep messages and the events that say something the messages do not."""
+    if isinstance(detail, MessageEvent):
+        return True
+    if detail.kind == LifecycleKind.STARTED:
+        return False
+    tool_succeeded = (
+        detail.category == RuntimeEventCategory.TOOL
+        and detail.kind == LifecycleKind.SUCCEEDED
+    )
+    return not tool_succeeded
+
+
+def chat_log_sinks(logs: Path, agent_name: str) -> tuple[EventSink, ...]:
+    """Return the sink that writes one agent's chat log under the project's logs."""
+    return default_event_sinks(
+        data_path=logs / agent_name,
+        include_cli=False,
+        persistence_detail_predicate=_kept_in_chat_log,
+    )
 
 
 class RunManager:
@@ -173,10 +204,7 @@ class RunManager:
         definition.set_capability_selection(control.capabilities)
         return definition, definition.build(
             event_sinks=(control.dispatch,),
-            event_sink_factory=lambda name: default_event_sinks(
-                data_path=control.project.logs / name,
-                include_cli=False,
-            ),
+            event_sink_factory=partial(chat_log_sinks, control.project.logs),
         )
 
     @staticmethod
