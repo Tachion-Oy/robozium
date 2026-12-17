@@ -284,7 +284,7 @@ def test_models_get_and_post_update_process_selection(tmp_path: Path) -> None:
             }
             for label, endpoint in hub.settings.models.items()
         ],
-        "selected_model_id": "model:openrouter:z-ai/glm-5.3",
+        "selected_model_id": "model:openrouter:deepseek/deepseek-v4.1-flash-1214",
     }
 
     selected = client.post("/models", json={"model_id": "model:cerebras:gpt-oss-120b"})
@@ -306,7 +306,7 @@ def test_models_post_rejects_unknown_id_without_changing_selection(
     assert response.status_code == 400
     assert response.json() == {"detail": "unknown model_id"}
     assert client.get("/models").json()["selected_model_id"] == (
-        "model:openrouter:z-ai/glm-5.3"
+        "model:openrouter:deepseek/deepseek-v4.1-flash-1214"
     )
 
 
@@ -323,7 +323,7 @@ def test_model_selection_is_snapshotted_and_scoped_per_run(tmp_path: Path) -> No
 
     assert (
         client.get(f"/models?run_id={first_run_id}").json()["selected_model_id"]
-        == "model:openrouter:z-ai/glm-5.3"
+        == "model:openrouter:deepseek/deepseek-v4.1-flash-1214"
     )
     assert (
         client.get(f"/models?run_id={second_run_id}").json()["selected_model_id"]
@@ -334,18 +334,18 @@ def test_model_selection_is_snapshotted_and_scoped_per_run(tmp_path: Path) -> No
     changed = client.post(
         "/models",
         json={
-            "model_id": "model:openrouter:z-ai/glm-5.3-flash",
+            "model_id": "model:openrouter:qwen/qwen4-35b-a3b",
             "run_id": second_run_id,
         },
     )
     assert changed.status_code == 200
     assert changed.json()["selected_model_id"] == (
-        "model:openrouter:z-ai/glm-5.3-flash"
+        "model:openrouter:qwen/qwen4-35b-a3b"
     )
     assert client.get(f"/run/{second_run_id}").json()["max_context_tokens"] == 1_048_576
     assert (
         client.get(f"/models?run_id={first_run_id}").json()["selected_model_id"]
-        == "model:openrouter:z-ai/glm-5.3"
+        == "model:openrouter:deepseek/deepseek-v4.1-flash-1214"
     )
     assert client.get("/models").json()["selected_model_id"] == (
         "model:cerebras:gpt-oss-120b"
@@ -393,7 +393,7 @@ def test_model_switch_is_refused_when_the_conversation_does_not_fit(
     )
     fits = client.post(
         "/models",
-        json={"model_id": "model:openrouter:z-ai/glm-5.3-flash", "run_id": run_id},
+        json={"model_id": "model:openrouter:qwen/qwen4-35b-a3b", "run_id": run_id},
     )
     release.set()
 
@@ -406,7 +406,7 @@ def test_model_switch_is_refused_when_the_conversation_does_not_fit(
         )
     }
     assert fits.status_code == 200
-    assert fits.json()["selected_model_id"] == "model:openrouter:z-ai/glm-5.3-flash"
+    assert fits.json()["selected_model_id"] == "model:openrouter:qwen/qwen4-35b-a3b"
 
 
 def test_models_returns_not_found_for_unknown_run(tmp_path: Path) -> None:
