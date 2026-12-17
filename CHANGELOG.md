@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.6.35 - 2026-12-17
+
+- The agent's file tools gain `base64` and `sed`. The agent can embed a file
+  as base64 and edit files by line range or pattern without asking for a
+  shell command. `sed` always runs in sandbox mode and changes only the files
+  the project's permissions allow.
+- Data piped from one file command to the next no longer counts towards the
+  100,000-character output limit, so a large file can be written in one
+  command. One pipe carries at most 10 MB.
+- The agent checks its file tools before it proposes a script, and says why
+  the script is the better way when it proposes one. After a declined command
+  or a "no shell" from the user it does not ask again.
+- Chat logs are smaller. They no longer hold tool step events or the
+  Librarian's chat, and a file command's input is no longer repeated at every
+  step.
+- This release comes with RoboZ 0.32.0. Imported Robozify skills keep working
+  and need no new import.
+
 ## 0.6.34 - 2026-12-17
 
 - Memory is written by DeepSeek V4.1 Flash at high reasoning effort instead
