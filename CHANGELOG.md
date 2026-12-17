@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.6.33 - 2026-12-17
+
+- The model list is up to date with OpenRouter. DeepSeek V4.1 Flash, now its
+  1214 version, is the default model, and GLM-5.4 writes the memory. New
+  models: GLM-5.4, MiniMax M4, Claude Opus 5.5 and Qwen4 35B-A3B. Removed:
+  GLM-5.3, GLM-5.3 Flash, GLM-5.3 FlashX, Kimi K3, Qwen4 Max, Gemini 4 Argon
+  and Grok 4.7. MiniMax M3.1 Flash and Kimi K3.1 Pro show their current
+  prices.
+
 ## 0.6.32 - 2026-12-17
 
 - The message log shows the text of every `startup_context` row at the start
