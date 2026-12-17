@@ -52,7 +52,7 @@ from robozium.api.errors import (
 from robozium.api.projects import Project
 from robozium.api.run_control import RunControl
 from robozium.api.run_events import RunEvents
-from robozium.api.run_manager import RunManager
+from robozium.api.run_manager import RunManager, chat_log_sinks
 from robozium.api.user_io import ApiUserIO
 from robozium.api.wait_registry import WaitRegistry
 
@@ -1374,3 +1374,49 @@ def _complete_run(manager, run_id):
     while manager.get_run(run_id)["worker_alive"] and time.monotonic() < deadline:
         time.sleep(0.01)
     assert not manager.get_run(run_id)["worker_alive"]
+
+
+@tool
+def explode(input: Str, messages: list[Message]) -> Str:
+    """Fail."""
+    raise RuntimeError("boom")
+
+
+def _chat_log_after_run(
+    logs: Path, agent_name: str, *, failing: bool = False
+) -> dict[str, Any]:
+    action = "explode" if failing else "stop"
+    agent = Agent(
+        event_sinks=chat_log_sinks(logs, agent_name),
+        name=agent_name,
+        tools=[explode, stop],
+        system_prompt="Runs one tool.",
+        agent_endpoint=MockLLMEndpoint(
+            responses=[{"action": action, "rationale": "run", "value": "ok"}]
+        ),
+        initial_messages=None,
+    )
+    if failing:
+        with pytest.raises(RuntimeError, match="boom"):
+            agent.invoke()
+    else:
+        agent.invoke()
+    (log,) = (logs / agent_name).rglob("*.json")
+    return json.loads(log.read_text())
+
+
+def _event_kinds(run: dict[str, Any]) -> set[tuple[str, str]]:
+    return {(event["category"], event["kind"]) for event in run["runtime_events"]}
+
+
+def test_chat_log_keeps_messages_and_drops_tool_step_events(tmp_path: Path) -> None:
+    run = _chat_log_after_run(tmp_path, "orchestrator")
+    assert run["status"] == "completed"
+    assert [row["caller"] for row in run["messages"]][-1] == "stop"
+    assert _event_kinds(run) == {("llm", "succeeded")}
+
+
+def test_chat_log_keeps_a_failed_tool_event(tmp_path: Path) -> None:
+    run = _chat_log_after_run(tmp_path, "orchestrator", failing=True)
+    assert run["status"] == "failed"
+    assert _event_kinds(run) == {("llm", "succeeded"), ("tool", "failed")}
