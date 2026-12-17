@@ -394,7 +394,8 @@ memory model, is sent with its configured request options, including reasoning
 effort. Each selectable model receives the orchestrator's full system prompt,
 built from the application's own deployment, with the greeting `hi`, and must
 answer with a tool call the application can parse. A provider refusal of that
-prompt fails the check. The memory model must reply to a one-word text prompt.
+prompt fails the check. The memory model must reply to a short prompt that
+asks for one word as JSON.
 Models that accept images must also name the colour of a small red square. OpenRouter models must also match
 OpenRouter's published image support, context limit and tool support. Output
 is capped at 1024 tokens per request. Replies vary between requests, so each
