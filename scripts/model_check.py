@@ -46,7 +46,7 @@ MAX_OUTPUT_TOKENS = 1024
 TIMEOUT_S = 45.0
 PROBE_ATTEMPTS = 5
 PARALLEL_MODELS = 8
-TEXT_PROMPT = "Reply with exactly one word: hello"
+TEXT_PROMPT = 'Reply as JSON: {"word": "hello"}'
 AGENT_GREETING = "hi"
 IMAGE_PROMPT = 'What colour is this square? Reply as JSON: {"colour": "<one word>"}'
 CHECK_PROJECT = "model-check"
@@ -226,7 +226,7 @@ def check_model(
     """Probe one model with its configured request options and a small output limit.
 
     ``build_agent`` supplies the agent whose system prompt the model receives;
-    without it, the model gets a plain one-word prompt.
+    without it, the model gets a short prompt that asks for one word as JSON.
     """
     endpoint = with_request_options(
         configured,
