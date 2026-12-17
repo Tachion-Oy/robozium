@@ -1420,3 +1420,18 @@ def test_chat_log_keeps_a_failed_tool_event(tmp_path: Path) -> None:
     run = _chat_log_after_run(tmp_path, "orchestrator", failing=True)
     assert run["status"] == "failed"
     assert _event_kinds(run) == {("llm", "succeeded"), ("tool", "failed")}
+
+
+def test_librarian_chat_log_keeps_the_run_status_without_its_chat(
+    tmp_path: Path,
+) -> None:
+    run = _chat_log_after_run(tmp_path, LIBRARIAN_AGENT_NAME)
+    assert run["agent_name"] == LIBRARIAN_AGENT_NAME and run["status"] == "completed"
+    assert run["ended_at"] is not None
+    assert run["messages"] == [] and run["runtime_events"] == []
+
+
+def test_librarian_chat_log_keeps_a_failed_tool_event(tmp_path: Path) -> None:
+    run = _chat_log_after_run(tmp_path, LIBRARIAN_AGENT_NAME, failing=True)
+    assert run["status"] == "failed" and run["messages"] == []
+    assert _event_kinds(run) == {("tool", "failed")}

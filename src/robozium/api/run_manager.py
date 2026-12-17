@@ -23,7 +23,8 @@ from roboz.runtime import (
     reset_api_user_io,
 )
 from roboz.runtime.events import EventSink
-from roboz.runtime.observability import LifecycleKind
+from roboz.runtime.observability import FailureKind, LifecycleKind
+from roboz.shed.identifiers import LIBRARIAN_AGENT_NAME
 
 from robozium.api.attachments import AttachmentInfo, UploadedFile
 from robozium.api.errors import (
@@ -48,8 +49,13 @@ MESSAGE_HISTORY_LIMIT = 5_000
 COMPLETED_TTL_S = 300.0
 
 
-def _kept_in_chat_log(detail: MessageEvent | RuntimeEvent) -> bool:
-    """Keep messages and the events that say something the messages do not."""
+def _kept_in_chat_log(agent_name: str, detail: MessageEvent | RuntimeEvent) -> bool:
+    """Keep messages and the events that say something the messages do not.
+
+    The Librarian's result is its snapshot and memory files; its log keeps failures.
+    """
+    if agent_name == LIBRARIAN_AGENT_NAME:
+        return isinstance(detail, RuntimeEvent) and isinstance(detail.kind, FailureKind)
     if isinstance(detail, MessageEvent):
         return True
     if detail.kind == LifecycleKind.STARTED:
@@ -66,7 +72,7 @@ def chat_log_sinks(logs: Path, agent_name: str) -> tuple[EventSink, ...]:
     return default_event_sinks(
         data_path=logs / agent_name,
         include_cli=False,
-        persistence_detail_predicate=_kept_in_chat_log,
+        persistence_detail_predicate=partial(_kept_in_chat_log, agent_name),
     )
 
 
