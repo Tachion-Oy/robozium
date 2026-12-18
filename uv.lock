@@ -1116,7 +1116,7 @@ wheels = [
 
 [[package]]
 name = "robozium"
-version = "0.6.35"
+version = "0.6.36"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
