@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { AppVersion } from "../branding/AppVersion"
 import { AgentActivityState, AgentIndicator } from "../branding/RoboziumMark"
 import { TerminalBackdrop } from "../terminal/TerminalBackdrop"
 import { IntroStream, PlaceholderLog } from "../terminal/demo/DemoLog"
@@ -84,6 +85,7 @@ export function StartupScreen({ mode, ready, status, label, progress, onFaded }:
 									<polygon points={octagonPoints} />
 								</svg>
 							</div>
+							{label === "updating" && <AppVersion />}
 						</div>
 					</div>
 				</div>

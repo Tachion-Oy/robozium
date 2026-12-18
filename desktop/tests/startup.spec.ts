@@ -79,6 +79,8 @@ test("a rebuild reads Updating with a progress bar, then fades to Loading withou
 	const bar = page.getByRole("progressbar")
 	await expect(label).toHaveAttribute("data-label", "updating")
 	await expect(bar).toHaveAccessibleName("Updating")
+	const version = page.locator(`${screen} .app-version`)
+	await expect(version).toHaveText(`V${await app.evaluate(({ app }) => app.getVersion())}`)
 	await expect(bar).toHaveAttribute("aria-valuenow", "45")
 	await expect(bar.locator(".startup__progress-segment[data-active]")).toHaveCount(9)
 	const place = () => label.evaluate(element => JSON.stringify(element.getBoundingClientRect()))
@@ -88,6 +90,7 @@ test("a rebuild reads Updating with a progress bar, then fades to Loading withou
 	await expect(label).toHaveAttribute("data-label", "loading")
 	await expect(bar).toHaveAttribute("aria-valuenow", "96")
 	await expect(bar).toHaveAccessibleName("Loading")
+	await expect(version).toHaveCount(0)
 	expect(await place()).toBe(updatingPlace)
 
 	await app.evaluate(() => Reflect.set(globalThis, "status", { state: "ready", message: "Backend ready" }))

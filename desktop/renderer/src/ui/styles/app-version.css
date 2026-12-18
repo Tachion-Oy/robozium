@@ -1,0 +1,34 @@
+.app-version {
+  display: block;
+  height: 1em;
+  font-size: 10px;
+}
+
+.app-version > svg {
+  display: block;
+  height: 100%;
+  margin-inline: auto;
+  overflow: visible;
+  fill: currentColor;
+}
+
+.term-title__brand > .app-version {
+  position: absolute;
+  inset: calc(100% + 10px) 0 auto;
+  filter: var(--title-brand-filter);
+}
+
+.startup__loading > .app-version {
+  position: absolute;
+  top: calc(100% + 18px);
+  color: var(--startup-ink);
+}
+
+.agent-hud__environment .app-version {
+  margin-top: 0.5rem;
+}
+
+:root[data-theme="dark"] .agent-hud__environment .app-version {
+  color: var(--term-blue);
+  filter: drop-shadow(0 0 0.35em color-mix(in oklab, var(--term-blue) 60%, transparent));
+}
