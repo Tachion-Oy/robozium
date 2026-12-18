@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.36 - 2026-12-18
+
+- The app shows its version: under the "Environment" heading, under the
+  ROBOZIUM title in the message log when nothing is running, and on the splash
+  while Robozium updates.
+
 ## 0.6.35 - 2026-12-17
 
 - The agent's file tools gain `base64` and `sed`. The agent can embed a file
