@@ -32,11 +32,12 @@ async function openEnvironment(page: Page, backend: Backend) {
 	await expect(panel(page)).toBeVisible()
 }
 
-test("a failed load offers Retry in a toast, then the variables show with secrets masked", async ({ desktop: { page }, backend }) => {
+test("a failed load offers Retry in a toast, then the variables show with secrets masked", async ({ desktop: { app, page }, backend }) => {
 	backend.handlers.set("GET /credentials/environment", response => json(response, { detail: "Storage unavailable" }, 503))
 	await openEnvironment(page, backend)
 	const failure = toast(page, "Could not load settings")
 	await expect(failure).toContainText("Storage unavailable")
+	await expect(panel(page).locator(".app-version")).toHaveText(`V${await app.evaluate(({ app }) => app.getVersion())}`)
 	await expect(panel(page).getByRole("button", { name: "Retry" })).toHaveCount(0)
 	backend.handlers.set("GET /credentials/environment", response => json(response, environment({
 		entries: [entry("PLAIN_SETTING", "visible"), entry("API_KEY", null, true)], overrides: ["API_KEY"],

@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react"
+import { AppVersion } from "../branding/AppVersion"
 import { Toast } from "../feedback/Toast"
 import type { EnvironmentDraft } from "../../environment/useEnvironmentDraft"
 import type { EnvironmentMutations } from "../../environment/useEnvironmentMutations"
@@ -47,7 +48,10 @@ export function EnvironmentPanel({ draft, mutations, hub, restartRequired, onRes
 				{loading && slowLoad && <Toast tone="info" title="Environment" message="Loading settings…" />}
 				{loadError !== null && <Toast tone="error" title="Could not load settings" message={loadError} actions={[{ label: "Retry", onClick: draft.retry }]} />}
 				{draft.runsActive && <Toast tone="info" title="Runs are active" message="Cancel all runs and background work to change the hub folder, key file, tools and skills, or to reset." />}
-				<h2 className="text-center">Environment</h2>
+				<div>
+					<h2 className="text-center">Environment</h2>
+					<AppVersion />
+				</div>
 				<div className="agent-hud__table-scroll min-h-0 flex-1 overflow-auto px-3 [scrollbar-gutter:stable]">
 					<div className="agent-hud__sections pb-4">
 						<section aria-label="Hub folder" className="agent-hud__panel agent-hud__section">

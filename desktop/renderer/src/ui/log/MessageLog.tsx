@@ -32,7 +32,7 @@ export function MessageLog({ active, events, context, runSelector }: MessageLogP
 	}
 	return (
 		<section id="message-log" aria-label="Message log" className="message-log" data-live={active || undefined}>
-			<TerminalBackdrop title={!active}>{content}</TerminalBackdrop>
+			<TerminalBackdrop title={!active} version>{content}</TerminalBackdrop>
 		</section>
 	)
 }
