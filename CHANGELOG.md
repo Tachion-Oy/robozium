@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.6.37 - 2026-12-19
+
+- Update to RoboZ 0.33.0. The agent can sort, deduplicate and select
+  fields in file pipelines, filter files by modification date, and
+  limit ripgrep output. File pipelines now carry up to 100 MB, and
+  commands accept combined short flags such as `sort -nr`.
+
 ## 0.6.36 - 2026-12-18
 
 - The app shows its version: under the "Environment" heading, under the
