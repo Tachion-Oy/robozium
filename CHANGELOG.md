@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.38 - 2026-12-19
+
+- Update to RoboZ 0.33.1. The file tool instructions show how to combine
+  short flags and when an option value needs its own token.
+
 ## 0.6.37 - 2026-12-19
 
 - Update to RoboZ 0.33.0. The agent can sort, deduplicate and select
