@@ -5,7 +5,6 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.api.projects import Project, ProjectStatus, compose_project_list
 from robozium.api.state import ProjectRunItem, RunStatus
-from robozium.project_identity import ensure_project_id
 
 
 def _project(tmp_path: Path, slug: str = "alpha") -> Project:
@@ -278,14 +277,14 @@ def test_compose_project_list_does_not_inspect_conversation_history(
 def test_existing_project_gets_one_identity_and_invalid_metadata_is_preserved(tmp_path):
     project = _project(tmp_path)
     project.root.mkdir(parents=True)
-    identity = ensure_project_id(project.root)
-    assert ensure_project_id(project.root) == identity
+    identity = project.ensure_id()
+    assert project.ensure_id() == identity
     path = project.root / ".robozium/project.json"
     path.write_text("{}")
     with pytest.raises(ValueError):
-        ensure_project_id(project.root)
+        project.ensure_id()
     assert path.read_text() == "{}"
     path.rename(path.with_suffix(".backup"))
     path.symlink_to(path.with_suffix(".backup"))
     with pytest.raises(OSError):
-        ensure_project_id(project.root)
+        project.ensure_id()

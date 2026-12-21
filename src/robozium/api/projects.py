@@ -11,6 +11,7 @@ from typing import TypedDict
 from roboz.shed.sandbox import Sandbox
 
 from robozium.api.state import ProjectRunItem, RunStatus
+from robozium.project_identity import ensure_project_id
 
 ATTACHMENTS_DIRECTORY = ".robozium-attachments"
 
@@ -30,6 +31,10 @@ class Project:
     @property
     def root(self) -> Path:
         return self.sandbox.project_dir()
+
+    def ensure_id(self) -> str:
+        """Read or assign the project's persistent UUID."""
+        return ensure_project_id(self.root)
 
     @property
     def attachments_dir(self) -> Path:

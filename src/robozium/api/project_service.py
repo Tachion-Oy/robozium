@@ -14,7 +14,6 @@ from robozium.api.projects import Project, ProjectListItem, compose_project_list
 from robozium.api.run_manager import RunManager
 from robozium.api.state import CapabilitySelection
 from robozium.hub.application import Hub
-from robozium.project_identity import ensure_project_id
 
 
 class ProjectService:
@@ -96,7 +95,7 @@ class ProjectService:
         with self._lock:
             project = self._hub.project(name)
             project.root.mkdir(parents=True, exist_ok=False)
-            ensure_project_id(project.root)
+            project.ensure_id()
             return project.slug
 
     @contextmanager
@@ -183,7 +182,7 @@ class ProjectService:
             def move() -> None:
                 if self._active(project):
                     raise ProjectBusyError("project has an active run; cancel it first")
-                ensure_project_id(project.root)
+                project.ensure_id()
                 project.root.rename(renamed.root)
 
             self._manager.retire_project(project.slug, move)
