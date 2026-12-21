@@ -326,7 +326,7 @@ export function renderRevealItem(
 	mode: "live" | "demo",
 	opts: RevealOpts = {},
 ): ReactNode {
-	const revealed = Math.min(revealedChars, revealText.length)
+	const revealed = Math.max(0, Math.min(revealedChars, revealText.length))
 	const settled = revealed >= revealText.length
 	if (item.kind === StreamLogItemKind.Lifecycle) {
 		return settled
