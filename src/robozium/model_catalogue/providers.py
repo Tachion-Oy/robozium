@@ -20,6 +20,14 @@ _ROBOZ_ENDPOINTS_INVENTORY = {'schema_version': 1,
                                                                                 'output_price_per_million_tokens': 0.46,
                                                                                 'output_format': 'json',
                                                                                 'endpoint_type': 'llm'},
+                                         'mistralai__mistral_5_flash': {'model_id': 'mistralai/mistral-5-flash',
+                                                                        'max_context_tokens': 1048576,
+                                                                        'accepts_images': True,
+                                                                        'accepts_temperature': False,
+                                                                        'input_price_per_million_tokens': 0.084,
+                                                                        'output_price_per_million_tokens': 0.24,
+                                                                        'output_format': 'json',
+                                                                        'endpoint_type': 'llm'},
                                          'qwen__qwen3_8_flash': {'model_id': 'qwen/qwen3.8-flash',
                                                                  'max_context_tokens': 1000000,
                                                                  'accepts_images': True,
@@ -134,6 +142,7 @@ if _TYPE_CHECKING:
 
     class _openrouter_Catalog(_Catalog[_ChatModelSpec]):
         deepseek__deepseek_v4_1_flash_1214: _LLMEndpoint
+        mistralai__mistral_5_flash: _LLMEndpoint
         qwen__qwen3_8_flash: _LLMEndpoint
         qwen__qwen4_35b_a3b: _LLMEndpoint
         minimax__minimax_m3_1_flash: _LLMEndpoint

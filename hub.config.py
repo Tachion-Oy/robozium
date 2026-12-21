@@ -41,6 +41,7 @@ MEMORY_ENDPOINT: Final = with_openrouter_policy(
     OPENROUTER.deepseek__deepseek_v4_1_flash_1214, reasoning_effort="high"
 )
 FAST_MODELS: Final = {
+    "Mistral 5 Flash": OPENROUTER.mistralai__mistral_5_flash,
     "Qwen3.8 Flash": OPENROUTER.qwen__qwen3_8_flash,
     "Qwen4 35B-A3B": OPENROUTER.qwen__qwen4_35b_a3b,
     "MiniMax M3.1 Flash": OPENROUTER.minimax__minimax_m3_1_flash,
