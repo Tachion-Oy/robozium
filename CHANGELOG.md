@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.39 - 2026-12-21
+
+- Mistral 5 Flash is available in the desktop model selector through OpenRouter.
+
 ## 0.6.38 - 2026-12-19
 
 - Update to RoboZ 0.33.1. The file tool instructions show how to combine
