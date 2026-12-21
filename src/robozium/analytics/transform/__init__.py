@@ -20,12 +20,12 @@ def rebuild(
     with db:
         db.executescript(schema("dimensions.sql"))
         db.executescript(schema("facts.sql"))
-        rows = db.execute(
-            """SELECT source_path, content FROM raw_conversations
-               JOIN conversation_metadata USING (raw_id) ORDER BY raw_id"""
-        )
-        for source, content in rows:
+        rows = db.execute("SELECT raw_id FROM conversation_metadata ORDER BY raw_id").fetchall()
+        for (raw_id,) in rows:
             check_stop()
+            source, content = db.execute(
+                "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
+            ).fetchone()
             try:
                 run = Conversation.model_validate_json(content)
             except ValidationError:
