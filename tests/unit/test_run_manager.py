@@ -1387,7 +1387,7 @@ def _chat_log_after_run(
 ) -> dict[str, Any]:
     action = "explode" if failing else "stop"
     agent = Agent(
-        event_sinks=chat_log_sinks(logs, agent_name),
+        event_sinks=chat_log_sinks(logs, agent_name, project_labels={"project_name": "demo"}),
         name=agent_name,
         tools=[explode, stop],
         system_prompt="Runs one tool.",
@@ -1412,6 +1412,7 @@ def test_chat_log_keeps_tool_and_model_lifecycles(
 ) -> None:
     run = _chat_log_after_run(tmp_path, agent_name, failing=failing)
     assert run["agent_name"] == agent_name
+    assert run["metadata"]["custom"]["project_name"] == "demo"
     assert run["status"] == ("failed" if failing else "completed")
     assert run["ended_at"] is not None
     events = run["runtime_events"]
