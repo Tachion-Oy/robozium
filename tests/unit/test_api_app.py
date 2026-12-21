@@ -287,12 +287,18 @@ def test_models_get_and_post_update_process_selection(tmp_path: Path) -> None:
         "selected_model_id": "model:openrouter:deepseek/deepseek-v4.1-flash-1214",
     }
 
-    selected = client.post("/models", json={"model_id": "model:cerebras:gpt-oss-120b"})
-    assert selected.status_code == 200
-    assert selected.json()["selected_model_id"] == "model:cerebras:gpt-oss-120b"
-    assert client.get("/models").json()["selected_model_id"] == (
-        "model:cerebras:gpt-oss-120b"
+    mistral_id = "model:openrouter:mistralai/mistral-5-flash"
+    assert any(
+        model["model_id"] == mistral_id
+        and model["label"] == "Mistral 5 Flash · Fast · OpenRouter"
+        and model["accepts_images"] is True
+        for model in initial.json()["models"]
     )
+
+    selected = client.post("/models", json={"model_id": mistral_id})
+    assert selected.status_code == 200
+    assert selected.json()["selected_model_id"] == mistral_id
+    assert client.get("/models").json()["selected_model_id"] == mistral_id
 
 
 def test_models_post_rejects_unknown_id_without_changing_selection(
