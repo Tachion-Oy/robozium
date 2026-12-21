@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.6.42 - 2026-12-21
+
+- Update to RoboZ 0.34.0. Conversation logs use v6 to link each tool
+  invocation to its model calls and resulting messages. Existing v5 logs
+  remain readable by startup memory and Librarian snapshots.
+- Keep tool and model lifecycle events for every agent. The Librarian
+  continues to omit its chat messages from conversation logs.
+
 ## 0.6.41 - 2026-12-21
 
 - Update to RoboZ 0.33.2. Hidden operations no longer age validation errors
