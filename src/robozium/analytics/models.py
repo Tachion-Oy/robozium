@@ -2,12 +2,25 @@
 
 from dataclasses import dataclass, field
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 from roboz.runtime.persistence import RunStatus
 
 
+class RunLabels(BaseModel):
+    project_id: UUID | None = None
+    project_name: str | None = None
+    agent_type: str | None = None
+    agent_family: str | None = None
+
+
+class RunMetadata(BaseModel):
+    custom: RunLabels = Field(default_factory=RunLabels)
+
+
 class Header(BaseModel):
+    metadata: RunMetadata = Field(default_factory=RunMetadata)
     schema_version: Literal[5, 6]
     conversation_id: str = Field(min_length=1)
     agent_name: str = Field(min_length=1)
@@ -57,17 +70,7 @@ class Event(BaseModel):
         return self.kind
 
 
-class RunLabels(BaseModel):
-    agent_type: str | None = None
-    agent_family: str | None = None
-
-
-class RunMetadata(BaseModel):
-    custom: RunLabels = Field(default_factory=RunLabels)
-
-
 class Conversation(Header):
-    metadata: RunMetadata = Field(default_factory=RunMetadata)
     messages: list[MessageRow] = Field(default_factory=list)
     runtime_events: list[Event] = Field(default_factory=list)
 
@@ -81,8 +84,15 @@ class Totals:
 
 
 @dataclass(frozen=True)
+class ProjectSource:
+    project_id: str
+    name: str
+    archived: bool
+
+
+@dataclass(frozen=True)
 class Document:
-    project: str
+    project: ProjectSource
     source_path: str
     content: bytes
     sha256: str

@@ -17,7 +17,7 @@ CREATE TABLE dim_agent (
 CREATE TABLE dim_conversation (
     conversation_id TEXT PRIMARY KEY REFERENCES conversation_metadata,
     agent_id INTEGER NOT NULL REFERENCES dim_agent,
-    project TEXT NOT NULL,
+    project_id TEXT NOT NULL REFERENCES dim_project,
     started_at TEXT NOT NULL,
     ended_at TEXT,
     status TEXT NOT NULL,

@@ -46,6 +46,17 @@ def rebuild(
         check_stop()
         db.executescript(schema("indexes.sql"))
         db.execute(
+            """DELETE FROM dim_project WHERE project_id GLOB 'legacy:*'
+               AND NOT EXISTS (SELECT 1 FROM conversation_metadata m
+                               WHERE m.project_id = dim_project.project_id)"""
+        )
+        db.execute(
+            """UPDATE dim_project SET first_conversation_at = (
+                   SELECT min(started_at) FROM conversation_metadata m
+                   WHERE m.project_id = dim_project.project_id
+               )"""
+        )
+        db.execute(
             """UPDATE dim_tool SET observed_llm_calls = (
                    SELECT count(*) FROM fact_tool_calls AS tool
                    JOIN fact_llm_calls USING (conversation_id, tool_call_id)
