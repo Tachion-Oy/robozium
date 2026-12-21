@@ -2,6 +2,8 @@ import { LifecyclePhase, MessageRole, RunFrameKind, RuntimeLevel, UserMessageKin
 import { isAssistantContent, parseContentObject, type ParsedMessageContent } from "./normalize"
 import { StreamLogItemKind, StreamLogRole, type LifecycleLogItem, type MessageLogItem, type StreamLogItem } from "./view-model"
 
+export type RunLogItem = StreamLogItem & { sequence: number }
+
 type MessageEvent = Extract<RunRecord, { type: typeof RunFrameKind.Message }>
 type LifecycleEvent = Extract<RunRecord, { type: typeof RunFrameKind.Lifecycle }>
 
@@ -70,9 +72,9 @@ function lifecycleItem(event: LifecycleEvent): LifecycleLogItem {
 		: { ...base, phase: LifecyclePhase.Stopped, status: event.status }
 }
 
-export function selectLogItems(events: readonly RunRecord[]): StreamLogItem[] {
-	const items: StreamLogItem[] = []
-	let script: MessageLogItem | null = null
+export function selectLogItems(events: readonly RunRecord[]): RunLogItem[] {
+	const items: RunLogItem[] = []
+	let script: (MessageLogItem & { sequence: number }) | null = null
 	for (const event of events) {
 		switch (event.type) {
 			case RunFrameKind.ScriptOutput:
@@ -80,22 +82,23 @@ export function selectLogItems(events: readonly RunRecord[]): StreamLogItem[] {
 					script.content += event.content
 					break
 				}
-				script = { kind: StreamLogItemKind.Message, role: StreamLogRole.Script, content: event.content, caller: event.caller }
+				script = { sequence: event.sequence, kind: StreamLogItemKind.Message, role: StreamLogRole.Script, content: event.content, caller: event.caller }
 				items.push(script)
 				break
 			case RunFrameKind.Message:
 				if (event.hiddenFromAgent) break
 				if (event.kind === UserMessageKind.Prompt) break
 				script = null
-				items.push(messageItem(event))
+				items.push({ ...messageItem(event), sequence: event.sequence })
 				break
 			case RunFrameKind.Lifecycle:
 				script = null
-				items.push(lifecycleItem(event))
+				items.push({ ...lifecycleItem(event), sequence: event.sequence })
 				break
 			case RunFrameKind.RuntimeNotice:
 				script = null
 				items.push({
+					sequence: event.sequence,
 					kind: StreamLogItemKind.Message,
 					role: event.level === RuntimeLevel.Error ? StreamLogRole.Error : StreamLogRole.System,
 					content: event.message,

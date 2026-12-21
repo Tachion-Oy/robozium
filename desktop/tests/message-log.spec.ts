@@ -42,25 +42,25 @@ test("the log projects messages, grouped script output and lifecycle banners fro
 		lifecycle(12, "stopped", { status: "completed" }),
 	))
 	expect(items).toEqual([
-		{ kind: "lifecycle", role: "lifecycle", phase: "started", agentName: "orchestrator", details: { model_name: "mock" } },
-		{ kind: "message", role: "agent", content: JSON.stringify({ action: "run_script", rationale: "Inspect", path: "a.py" }),
+		{ sequence: 0, kind: "lifecycle", role: "lifecycle", phase: "started", agentName: "orchestrator", details: { model_name: "mock" } },
+		{ sequence: 1, kind: "message", role: "agent", content: JSON.stringify({ action: "run_script", rationale: "Inspect", path: "a.py" }),
 			parsed: { kind: "assistant", action: "run_script", rationale: "Inspect", extra: { path: "a.py" } } },
-		{ kind: "message", role: "script", content: "line one\nline two\nafter retry", caller: "run_shell_script" },
-		{ kind: "message", role: "tool", content: "plain output", parsed: { kind: "user", caller: "script_result", extra: {} } },
-		{ kind: "message", role: "tool", content: "unlabelled" },
-		{ kind: "message", role: "tool", content: JSON.stringify({ status: "ok", agent: "librarian" }),
+		{ sequence: 2, kind: "message", role: "script", content: "line one\nline two\nafter retry", caller: "run_shell_script" },
+		{ sequence: 6, kind: "message", role: "tool", content: "plain output", parsed: { kind: "user", caller: "script_result", extra: {} } },
+		{ sequence: 7, kind: "message", role: "tool", content: "unlabelled" },
+		{ sequence: 8, kind: "message", role: "tool", content: JSON.stringify({ status: "ok", agent: "librarian" }),
 			parsed: { kind: "user", caller: "run_file_command", extra: { status: "ok", agent: "librarian" } } },
-		{ kind: "message", role: "error", content: "Boom", parsed: { kind: "error", value: "Boom" } },
-		{ kind: "message", role: "system", content: "Images are omitted for text-model because it cannot read them." },
-		{ kind: "message", role: "error", content: "Tool broke" },
-		{ kind: "lifecycle", role: "lifecycle", phase: "stopped", agentName: "orchestrator", status: "completed",
+		{ sequence: 9, kind: "message", role: "error", content: "Boom", parsed: { kind: "error", value: "Boom" } },
+		{ sequence: 10, kind: "message", role: "system", content: "Images are omitted for text-model because it cannot read them." },
+		{ sequence: 11, kind: "message", role: "error", content: "Tool broke" },
+		{ sequence: 12, kind: "lifecycle", role: "lifecycle", phase: "stopped", agentName: "orchestrator", status: "completed",
 			details: { parent_agent_name: "null", status: "completed", model_name: "mock" } },
 	])
 	const events = records(script(1, "a"), script(2, "b"), wire("assistant", "{}", 3))
 	expect(selectLogItems(events)).toEqual(selectLogItems([...events]))
 	expect(selectLogItems(records(script(1, "a"), script(2, "b"), script(3, "c", "execute_shell_command")))).toEqual([
-		{ kind: "message", role: "script", content: "ab", caller: "run_shell_script" },
-		{ kind: "message", role: "script", content: "c", caller: "execute_shell_command" },
+		{ sequence: 1, kind: "message", role: "script", content: "ab", caller: "run_shell_script" },
+		{ sequence: 3, kind: "message", role: "script", content: "c", caller: "execute_shell_command" },
 	])
 })
 
@@ -74,9 +74,9 @@ test("the log leaves out messages the agent never sees and keeps ones removed la
 		wire("user", "old output", 6, null, null, { threshold: 5, severity: 3 }),
 	))
 	expect(items).toEqual([
-		{ kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
-		{ kind: "message", role: "error", content: "Retrying", parsed: { kind: "error", value: "Retrying" } },
-		{ kind: "message", role: "tool", content: "old output" },
+		{ sequence: 1, kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
+		{ sequence: 5, kind: "message", role: "error", content: "Retrying", parsed: { kind: "error", value: "Retrying" } },
+		{ sequence: 6, kind: "message", role: "tool", content: "old output" },
 	])
 })
 
@@ -91,10 +91,10 @@ test("the log gives a question's record no row", () => {
 		wire("assistant", "Done", 6, "user_notification"),
 	))
 	expect(items).toEqual([
-		{ kind: "message", role: "agent", content: call,
+		{ sequence: 1, kind: "message", role: "agent", content: call,
 			parsed: { kind: "assistant", action: "prompt_user", rationale: "Ask", extra: { value: "Continue?" } } },
-		{ kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
-		{ kind: "message", role: "agent", content: "Done" },
+		{ sequence: 3, kind: "message", role: "script", content: "before after", caller: "run_shell_script" },
+		{ sequence: 6, kind: "message", role: "agent", content: "Done" },
 	])
 })
 
@@ -260,6 +260,66 @@ test("scrolled up, the row being read stays put while messages arrive", async ({
 		await expect(log(page)).toContainText(`Row ${i}`)
 	}
 	await expect.poll(async () => Math.abs((await row.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
+})
+
+test("the log reveals text in order across early frames and growing script output", async ({ desktop: { page }, backend }) => {
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	await toggle(page, "Show message log").click()
+
+	await page.evaluate(() => {
+		const browserFrame = window.requestAnimationFrame.bind(window)
+		let time = 1000
+		let frameId = 0
+		const frames = new Map<number, FrameRequestCallback>()
+		performance.now = () => time
+		window.requestAnimationFrame = callback => {
+			frames.set(++frameId, callback)
+			return frameId
+		}
+		window.cancelAnimationFrame = id => { frames.delete(id) }
+		const waitForPaint = () => new Promise<void>(resolve => browserFrame(() => browserFrame(() => resolve())))
+		Reflect.set(window, "advanceLogFrame", async (timestamp: number) => {
+			await waitForPaint()
+			time = timestamp
+			const pending = [...frames.values()]
+			frames.clear()
+			for (const callback of pending) callback(timestamp)
+			await waitForPaint()
+		})
+	})
+
+	const advance = (time: number) => page.evaluate(time => Reflect.get(window, "advanceLogFrame")(time), time)
+	const rows = log(page).locator(".term-msg")
+	const tail = rows.last().locator(".term-msg-content")
+	const prefix = () => tail.evaluate(element => {
+		const first = element.firstChild
+		return first instanceof Text ? first.data : ""
+	})
+	const response = "A completed message should appear one character at a time."
+	emit(run.streams[0], message(1, response))
+	await expect(tail).toHaveText(response)
+	await advance(999.5)
+	expect(await prefix()).toBe("")
+	await advance(1050)
+	expect(await prefix()).toBe(response.slice(0, 12))
+
+	const output = "script output arriving in multiple chunks"
+	emit(run.streams[0], script(2, output, "run"))
+	await expect(rows.first()).toContainText(response)
+	await expect(tail).toHaveText(`run ${output}`)
+	expect(await prefix()).toBe("")
+	await advance(1100)
+	expect(await prefix()).toBe(`run\n${output}`.slice(0, 12))
+	emit(run.streams[0], script(3, " and still growing", "run"))
+	await expect(tail).toContainText("and still growing")
+	await advance(1150)
+	expect(await prefix()).toBe(`run\n${output}`.slice(0, 24))
+	await advance(1500)
+	await expect(tail.locator(".intro-emph__rich")).toHaveText(`run ${output} and still growing`)
+	emit(run.streams[0], script(4, " after settling", "run"))
+	await expect(tail.locator(".intro-emph__rich")).toContainText("after settling")
 })
 
 test("the newest row types in once and opens and closes without typing again", async ({ desktop: { page }, backend }) => {
