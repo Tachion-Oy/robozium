@@ -8,10 +8,11 @@
 !LICENSE
 !CHANGELOG.md
 # Podman reads files only inside re-included folders, so re-include the source
-# folders, drop every file with an extension, then take back the Python sources.
+# folders, drop every file with an extension, then take back the backend sources.
 !src/**/
 src/**/*.*
 !src/robozium/**/*.py
+!src/robozium/analytics/database/sql/*.sql
 **/.env*
 **/__pycache__
 **/*.pyc

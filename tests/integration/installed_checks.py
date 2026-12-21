@@ -13,6 +13,12 @@ import pytest
 from tests.support.processes import free_port, ready, stop
 
 
+def test_installed_analytics_schema():
+    from robozium.analytics.database.connection import schema
+
+    assert "raw_conversations" in schema("raw.sql")
+
+
 @pytest.fixture
 def api():
     base = f"http://127.0.0.1:{free_port()}"

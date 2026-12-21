@@ -78,6 +78,8 @@ test("desktop mock image starts rootless and retains projects in a new container
 			"assert os.getuid() == 10001",
 			"assert not any('SYNTHETIC_PRIVATE_SENTINEL' in value for value in os.environ.values())",
 			"package = pathlib.Path(robozium.__file__).parent",
+			"from robozium.analytics.database.connection import schema",
+			"assert 'raw_conversations' in schema('raw.sql')",
 			"private = [pathlib.Path('/app') / name for name in ('.env', '.env.encrypt', 'local')]",
 			"private += [package / name for name in ('.env', 'private.txt')]",
 			"present = [str(p) for p in private if p.exists()]",

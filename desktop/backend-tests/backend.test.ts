@@ -47,6 +47,22 @@ test("staging copies only public inputs, and replaces stale output", t => {
 	assert.equal(fs.existsSync(path.join(target, "stale-secret")), false)
 })
 
+test("analytics schemas enter the backend build identifier and other SQL stays out", t => {
+	const root = fixture(t)
+	const schemas = "src/robozium/analytics/database/sql"
+	fs.mkdirSync(path.join(root, schemas), { recursive: true })
+	const schema = path.join(schemas, "raw.sql")
+	fs.writeFileSync(path.join(root, schema), "SELECT 1;")
+	fs.writeFileSync(path.join(root, "src/robozium/private.sql"), "SYNTHETIC_PRIVATE_SENTINEL")
+	const target = stageBackend(root)
+	const build = fs.readFileSync(path.join(target, "build-id.json"), "utf8")
+	assert.equal(fs.readFileSync(path.join(target, schema), "utf8"), "SELECT 1;")
+	assert.equal(fs.existsSync(path.join(target, "src/robozium/private.sql")), false)
+	fs.writeFileSync(path.join(root, schema), "SELECT 2;")
+	stageBackend(root)
+	assert.notEqual(fs.readFileSync(path.join(target, "build-id.json"), "utf8"), build)
+})
+
 for (const source of ["README.md", "src", "src/robozium/nested", "src/robozium/nested/module.py", "desktop", "desktop/.stage", "desktop/.stage/backend"]) {
 	test(`staging rejects a symlink at ${source} without touching its target`, t => {
 		const root = fixture(t)
