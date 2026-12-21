@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from roboz.models import Image, Message, MessageKind, Role
 from roboz.runtime.events import (
@@ -13,6 +14,7 @@ from roboz.runtime.events import (
     ScriptOutputEvent,
 )
 
+from robozium.api.run_events import RunEvents
 from robozium.api.sse import event_to_sse_frame
 
 
@@ -82,6 +84,19 @@ def test_image_message_sends_text_and_links_without_image_payloads() -> None:
     assert payload["payload"]["content"] == content
     assert "images" not in payload["payload"]
     assert message.images == [image]
+
+
+def test_lifecycle_log_metadata_stays_out_of_live_and_replayed_hud_events():
+    @dataclass(frozen=True)
+    class LabelledRun(RunLifecycleEvent):
+        log_label: str = "for persistence"
+
+    events = RunEvents(message_history_limit=1)
+    event = events.dispatch(LabelledRun(kind="started", agent_name="root", sequence=1))
+    live = json.loads(event_to_sse_frame(event)[6:])["payload"]
+    replay = events.snapshot()["message_trace"][0]["payload"]
+    assert "log_label" not in replay
+    assert live == {key: value for key, value in replay.items() if value is not None}
 
 
 def test_event_to_sse_frame_serializes_lifecycle_event() -> None:
