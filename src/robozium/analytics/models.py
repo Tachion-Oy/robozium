@@ -28,6 +28,7 @@ class MessageRow(BaseModel):
 
 
 class RuntimeEventData(BaseModel):
+    input_outcome: str | None = None
     tool: str | None = None
     tool_call_id: str | None = None
     call_id: str | None = None
@@ -56,7 +57,17 @@ class Event(BaseModel):
         return self.kind
 
 
+class RunLabels(BaseModel):
+    agent_type: str | None = None
+    agent_family: str | None = None
+
+
+class RunMetadata(BaseModel):
+    custom: RunLabels = Field(default_factory=RunLabels)
+
+
 class Conversation(Header):
+    metadata: RunMetadata = Field(default_factory=RunMetadata)
     messages: list[MessageRow] = Field(default_factory=list)
     runtime_events: list[Event] = Field(default_factory=list)
 

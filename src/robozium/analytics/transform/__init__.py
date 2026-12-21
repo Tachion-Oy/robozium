@@ -34,7 +34,7 @@ def rebuild(
             run.runtime_events.sort(key=lambda event: event.sequence)
             db.execute("SAVEPOINT conversation")
             try:
-                dimensions.conversation(db, run.conversation_id, run.agent_name)
+                dimensions.conversation(db, run)
                 linked = insert_tools(db, run)
                 insert_messages(db, run, linked)
                 insert_calls(db, run, linked)

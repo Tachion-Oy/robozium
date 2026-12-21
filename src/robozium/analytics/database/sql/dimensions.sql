@@ -8,7 +8,10 @@ DROP TABLE IF EXISTS dim_tool;
 
 CREATE TABLE dim_agent (
     agent_id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
+    name TEXT NOT NULL,
+    agent_type TEXT NOT NULL,
+    agent_family TEXT NOT NULL,
+    UNIQUE (name, agent_type, agent_family)
 ) STRICT;
 
 CREATE TABLE dim_conversation (

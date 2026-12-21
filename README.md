@@ -227,6 +227,14 @@ queryable. Tool invocation links are
 available for v6 logs that recorded them. Run updates often enough to collect
 logs before the Librarian's retention limit takes effect.
 
+In SQLite, `dim_agent` groups runs by name, launch type and family. Historical
+orchestrator, Librarian and numbered web-searcher names have known defaults.
+Other legacy agent types are `unknown`. `fact_messages.message_kind` preserves
+explicit kinds and otherwise classifies the message using its role, caller and
+recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
+`prompt_result` rows may include timeouts. Assistant `action` and `operation`
+record requests. Check `fact_tool_calls` for actual execution.
+
 ## Private capabilities
 
 In **Environment**, drop a folder of tools and skills on the import row, or
