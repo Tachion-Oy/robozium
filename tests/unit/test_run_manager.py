@@ -1405,33 +1405,33 @@ def _chat_log_after_run(
     return json.loads(log.read_text())
 
 
-def _event_kinds(run: dict[str, Any]) -> set[tuple[str, str]]:
-    return {(event["category"], event["kind"]) for event in run["runtime_events"]}
-
-
-def test_chat_log_keeps_messages_and_drops_tool_step_events(tmp_path: Path) -> None:
-    run = _chat_log_after_run(tmp_path, "orchestrator")
-    assert run["status"] == "completed"
-    assert [row["caller"] for row in run["messages"]][-1] == "stop"
-    assert _event_kinds(run) == {("llm", "succeeded")}
-
-
-def test_chat_log_keeps_a_failed_tool_event(tmp_path: Path) -> None:
-    run = _chat_log_after_run(tmp_path, "orchestrator", failing=True)
-    assert run["status"] == "failed"
-    assert _event_kinds(run) == {("llm", "succeeded"), ("tool", "failed")}
-
-
-def test_librarian_chat_log_keeps_the_run_status_without_its_chat(
-    tmp_path: Path,
+@pytest.mark.parametrize("agent_name", ["orchestrator", LIBRARIAN_AGENT_NAME])
+@pytest.mark.parametrize("failing", [False, True])
+def test_chat_log_keeps_tool_and_model_lifecycles(
+    tmp_path: Path, agent_name: str, failing: bool,
 ) -> None:
-    run = _chat_log_after_run(tmp_path, LIBRARIAN_AGENT_NAME)
-    assert run["agent_name"] == LIBRARIAN_AGENT_NAME and run["status"] == "completed"
+    run = _chat_log_after_run(tmp_path, agent_name, failing=failing)
+    assert run["agent_name"] == agent_name
+    assert run["status"] == ("failed" if failing else "completed")
     assert run["ended_at"] is not None
-    assert run["messages"] == [] and run["runtime_events"] == []
-
-
-def test_librarian_chat_log_keeps_a_failed_tool_event(tmp_path: Path) -> None:
-    run = _chat_log_after_run(tmp_path, LIBRARIAN_AGENT_NAME, failing=True)
-    assert run["status"] == "failed" and run["messages"] == []
-    assert _event_kinds(run) == {("tool", "failed")}
+    events = run["runtime_events"]
+    assert [(event["category"], event["kind"]) for event in events] == [
+        ("tool", "started"),
+        ("llm", "started"),
+        ("llm", "succeeded"),
+        ("tool", "succeeded"),
+        ("tool", "started"),
+        ("tool", "failed" if failing else "succeeded"),
+    ]
+    assert events[1]["data"]["call_id"] == events[2]["data"]["call_id"]
+    assert events[-1]["data"]["tool"] == ("explode" if failing else "stop")
+    if failing:
+        assert events[-1]["data"]["error_type"] == "RuntimeError"
+    if agent_name == LIBRARIAN_AGENT_NAME:
+        assert run["messages"] == []
+        assert "Runs one tool." not in json.dumps(run)
+    else:
+        assert run["messages"][0]["role"] == "system"
+        assert run["messages"][1]["role"] == "assistant"
+        if not failing:
+            assert run["messages"][-1]["caller"] == "stop"

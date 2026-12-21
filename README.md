@@ -330,6 +330,11 @@ share with a coding agent. Backend logs are in
 `~/.config/Robozium/<mode>/.runtime/logs/`; see the
 [desktop README](desktop/README.md) for container diagnostics.
 
+Each project's `conversation_logs/` stores tool and model lifecycle events,
+including successful calls, retries, and failures. The Librarian's log omits
+its chat messages. Other agents' logs contain conversation text, so treat
+them as private project data.
+
 Report bugs with the version, mode, operating system, and sanitized logs in an
 [issue](https://github.com/Tachion-Oy/robozium/issues). Report vulnerabilities
 privately through [Security](SECURITY.md).

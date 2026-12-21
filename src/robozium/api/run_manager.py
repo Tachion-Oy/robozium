@@ -17,13 +17,11 @@ from roboz.models import Str, StrImage
 from roboz.runtime import (
     MessageEvent,
     RuntimeEvent,
-    RuntimeEventCategory,
     bind_api_user_io,
     default_event_sinks,
     reset_api_user_io,
 )
 from roboz.runtime.events import EventSink
-from roboz.runtime.observability import FailureKind, LifecycleKind
 from roboz.shed.identifiers import LIBRARIAN_AGENT_NAME
 
 from robozium.api.attachments import AttachmentInfo, UploadedFile
@@ -50,21 +48,8 @@ COMPLETED_TTL_S = 300.0
 
 
 def _kept_in_chat_log(agent_name: str, detail: MessageEvent | RuntimeEvent) -> bool:
-    """Keep messages and the events that say something the messages do not.
-
-    The Librarian's result is its snapshot and memory files; its log keeps failures.
-    """
-    if agent_name == LIBRARIAN_AGENT_NAME:
-        return isinstance(detail, RuntimeEvent) and isinstance(detail.kind, FailureKind)
-    if isinstance(detail, MessageEvent):
-        return True
-    if detail.kind == LifecycleKind.STARTED:
-        return False
-    tool_succeeded = (
-        detail.category == RuntimeEventCategory.TOOL
-        and detail.kind == LifecycleKind.SUCCEEDED
-    )
-    return not tool_succeeded
+    """Keep every runtime event and omit the Librarian's chat content."""
+    return isinstance(detail, RuntimeEvent) or agent_name != LIBRARIAN_AGENT_NAME
 
 
 def chat_log_sinks(logs: Path, agent_name: str) -> tuple[EventSink, ...]:
