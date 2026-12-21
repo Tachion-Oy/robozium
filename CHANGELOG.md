@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.40 - 2026-12-21
+
+- New messages in the desktop log type in without flashing the full text first.
+  Script output keeps typing as more output arrives, and each animation frame
+  updates only the newest row.
+
 ## 0.6.39 - 2026-12-21
 
 - Mistral 5 Flash is available in the desktop model selector through OpenRouter.
