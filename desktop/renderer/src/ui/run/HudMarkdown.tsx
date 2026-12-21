@@ -25,6 +25,7 @@ type HudHastNode = {
 	type?: string
 	tagName?: string
 	value?: string
+	position?: { start: { offset?: number }; end: { offset?: number } }
 	children?: HudHastNode[]
 }
 
@@ -96,27 +97,33 @@ function decodeLiteralJsonUnicodeEscapes(value: string): string {
 		index += 6
 	}
 
-	return decoded
+	return decoded.replace(/\p{Cc}/gu, character =>
+		"\t\n\r".includes(character)
+			? character
+			: `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	)
 }
 
-function decodeHudProseText(node: HudHastNode, preserveLiteral = false): void {
-	const preserveChildren =
-		preserveLiteral || node.tagName === "code" || node.tagName === "pre"
+function decodeHudProseText(node: HudHastNode, source: string): void {
+	if (node.tagName === "code" || node.tagName === "pre") return
 
 	if (node.type === "text" && typeof node.value === "string") {
-		if (!preserveLiteral) {
-			node.value = decodeLiteralJsonUnicodeEscapes(node.value)
+		let text = node.value
+		if (text.includes("\ufffd") && node.position) {
+			const original = source.slice(node.position.start.offset, node.position.end.offset)
+			if (original.replaceAll("\0", "\ufffd") === text) text = original
 		}
+		node.value = decodeLiteralJsonUnicodeEscapes(text)
 		return
 	}
 
 	for (const child of node.children ?? []) {
-		decodeHudProseText(child, preserveChildren)
+		decodeHudProseText(child, source)
 	}
 }
 
 function rehypeDecodeHudUnicodeEscapes() {
-	return (tree: HudHastNode) => decodeHudProseText(tree)
+	return (tree: HudHastNode, file: { toString(): string }) => decodeHudProseText(tree, file.toString())
 }
 
 const HUD_ALLOWED_ELEMENTS = [
