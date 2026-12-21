@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-21
+
+- Enable `conversation_analytics` in a live project's Details and ask the
+  agent to update the conversation database. The tool archives finished
+  conversations across the hub in SQLite and builds tables for messages,
+  tool invocations and model calls. Repeat updates skip unchanged logs.
+- Update to RoboZ 0.34.1. On startup, the agent skips pending snapshots
+  from the previous conversation if it was cancelled and resumes that work
+  only on request. The conversation log remains searchable.
+
 ## 0.6.42 - 2026-12-21
 
 - Update to RoboZ 0.34.0. Conversation logs use v6 to link each tool

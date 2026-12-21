@@ -21,6 +21,7 @@ from roboz.llm import (
 )
 from roboz.shed.sandbox import Sandbox
 
+from robozium.analytics.capability import ConversationAnalytics
 from robozium.api.projects import Project
 from robozium.hub import environment as env
 from robozium.hub.deployment import robozium
@@ -199,13 +200,15 @@ class Hub:
         if self.deployment is not None:
             return self.deployment(sandbox, project_slug, endpoint_getter=endpoint_getter)
         script_socket = os.environ.get(env.HOST_SCRIPT_SOCKET)
-        return robozium(
+        root = robozium(
             sandbox,
             endpoint_getter=endpoint_getter,
             memory_endpoint=self.settings.memory_endpoint,
             specialists=self.settings.subagents,
             script_socket=Path(script_socket) if script_socket else None,
         )
+        root.add_capabilities(ConversationAnalytics())
+        return root
 
     def _skip_builtin_clashes(self, loaded: LocalPackages) -> LocalPackages:
         """Report an imported folder whose capability names a built-in, and leave it out.

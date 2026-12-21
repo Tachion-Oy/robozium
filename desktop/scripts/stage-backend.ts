@@ -5,6 +5,7 @@ import process from "node:process"
 
 export function stageBackend(root = path.resolve(import.meta.dirname, "../..")) {
 	const inputs: [source: string, destination: string][] = []
+	const schemas = path.join("src", "robozium", "analytics", "database", "sql")
 	function inspect(relative: string) {
 		const stat = fs.lstatSync(path.join(root, relative))
 		if (stat.isSymbolicLink()) throw new Error(`Staging rejects symlinks: ${relative}`)
@@ -14,21 +15,21 @@ export function stageBackend(root = path.resolve(import.meta.dirname, "../..")) 
 		if (!inspect(source).isFile()) throw new Error(`Expected a regular file: ${source}`)
 		inputs.push([source, destination])
 	}
-	function pythonSources(directory: string) {
+	function backendSources(directory: string) {
 		if (!inspect(directory).isDirectory()) throw new Error(`Expected a directory: ${directory}`)
 		for (const name of fs.readdirSync(path.join(root, directory)).sort()) {
 			const relative = path.join(directory, name)
 			const stat = inspect(relative)
 			if (name.startsWith(".") || name === "__pycache__") continue
-			if (stat.isDirectory()) pythonSources(relative)
-			else if (name.endsWith(".py")) file(relative)
+			if (stat.isDirectory()) backendSources(relative)
+			else if (name.endsWith(".py") || (directory === schemas && name.endsWith(".sql"))) file(relative)
 		}
 	}
 	inspect("desktop")
 	inspect("src")
 	for (const name of ["Dockerfile", ".dockerignore"]) file(`desktop/${name}`, name)
 	for (const name of ["hub.config.py", "pyproject.toml", "uv.lock", "README.md", "LICENSE", "CHANGELOG.md"]) file(name)
-	pythonSources("src/robozium")
+	backendSources("src/robozium")
 
 	const stage = path.join(root, "desktop/.stage")
 	fs.mkdirSync(stage, { recursive: true })
