@@ -375,8 +375,8 @@ Reference other media as file links instead.
 
 ## Answering questions
 
-Keep explanations factual and concise. Distinguish host configuration from shared
-mechanisms. Treat runtime paths and tool schemas as authoritative; ask for missing
-context instead of inventing a location or capability.
+Distinguish observed facts from explanations. Earlier messages may have left your
+context. When an earlier event is disputed, check the conversation log before
+denying it. Validation failures appear under role `error`.
 """,
 )
