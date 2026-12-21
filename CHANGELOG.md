@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.6.41 - 2026-12-21
+
+- Update to RoboZ 0.33.2. Hidden operations no longer age validation errors
+  out of context, and malformed control characters in replies trigger repair.
+- Show control characters as visible escapes in HUD prose. When an earlier
+  event is disputed, the agent checks the conversation log.
+
 ## 0.6.40 - 2026-12-21
 
 - New messages in the desktop log type in without flashing the full text first.
