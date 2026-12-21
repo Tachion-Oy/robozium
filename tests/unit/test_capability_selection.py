@@ -268,7 +268,8 @@ def test_metadata_symlinks_are_rejected_without_overwriting_targets(
     launch_api, redirect
 ):
     hub, _, client = launch_api
-    project = hub.project("alpha")
+    project = hub.project("legacy")
+    project.root.mkdir()
     target = project.root / "user-data"
     target.mkdir()
     report = target / "capabilities.json"
@@ -279,8 +280,8 @@ def test_metadata_symlinks_are_rejected_without_overwriting_targets(
         path.symlink_to(report)
     else:
         path.parent.symlink_to(target, target_is_directory=True)
-    assert client.get("/capabilities/alpha").status_code == 500
-    assert client.post("/capabilities/alpha", json={}).status_code == 500
+    assert client.get("/capabilities/legacy").status_code == 500
+    assert client.post("/capabilities/legacy", json={}).status_code == 500
     assert report.read_text() == '{"email": true}'
 
 

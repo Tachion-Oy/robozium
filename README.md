@@ -206,6 +206,12 @@ with a line saying what it does. New optional capabilities
 start unchecked, and newly selected skills follow their declared loading mode.
 Mock mode offers harmless **mock information** and **mock guidance** examples.
 
+### Project identity
+
+Each project keeps a UUID in `.robozium/project.json` inside its folder.
+The ID survives renaming. Creating another project under the old name
+assigns a new ID. Existing projects get an ID on launch or rename.
+
 ### Conversation analytics
 
 In a live project such as **Evals Maintenance**, open **Details**, enable

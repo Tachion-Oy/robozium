@@ -1479,6 +1479,7 @@ def test_api_rename_moves_the_project_folder_to_the_new_slug(tmp_path: Path) -> 
     assert client.post("/projects", json={"name": TEST_PROJECT_SLUG}).status_code == 200
     hub = load_hub(start=tmp_path)
     old = hub.project(TEST_PROJECT_SLUG)
+    identity = (old.root / ".robozium/project.json").read_bytes()
     (old.root / "notes.txt").write_text("kept")
     assert client.post(f"/capabilities/{TEST_PROJECT_SLUG}", json={}).status_code == 200
 
@@ -1493,6 +1494,9 @@ def test_api_rename_moves_the_project_folder_to_the_new_slug(tmp_path: Path) -> 
     assert (renamed.root / "notes.txt").read_text() == "kept"
     assert renamed.capabilities_file.is_file()
     assert [row["slug"] for row in client.get("/projects").json()] == ["new-name"]
+    assert (renamed.root / ".robozium/project.json").read_bytes() == identity
+    assert client.post("/projects", json={"name": TEST_PROJECT_SLUG}).status_code == 200
+    assert (old.root / ".robozium/project.json").read_bytes() != identity
 
 
 def test_api_archive_survives_a_rename_and_ends_on_unarchive(
