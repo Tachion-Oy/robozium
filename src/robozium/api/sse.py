@@ -12,6 +12,8 @@ from roboz.runtime.events import (
     ScriptOutputEvent,
 )
 
+from robozium.api.run_events import lifecycle_payload
+
 
 def _drop_none_values(payload: dict[str, object]) -> dict[str, object]:
     return {key: value for key, value in payload.items() if value is not None}
@@ -32,7 +34,7 @@ def event_to_sse_frame(event: PipeEvent) -> str:
         case RunLifecycleEvent():
             payload = {
                 "type": "run_lifecycle",
-                "payload": _drop_none_values(asdict(event)),
+                "payload": _drop_none_values(lifecycle_payload(event)),
             }
         case ScriptOutputEvent(content=content, sequence=sequence, caller=caller):
             payload = {
