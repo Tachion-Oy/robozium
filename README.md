@@ -194,8 +194,8 @@ different set of capabilities.
 
 Filesystem, PDF reading, stop, compactification, and the Robozium skill are
 always included.
-SafeScripts, user-approved shell commands, and imported capabilities are
-optional. With shell commands selected, the agent can propose any Bash command;
+SafeScripts, user-approved shell commands, conversation analytics, and imported
+capabilities are optional. With shell commands selected, the agent can propose any Bash command;
 the run pauses on a prompt showing the exact command, and only a `yes` or `y`
 reply runs it. Commands run inside the backend container with the hub as
 working directory, not on your computer: they see the hub and the app's own
@@ -205,6 +205,25 @@ shell command only when no other tool can do the job, and to start each command
 with a line saying what it does. New optional capabilities
 start unchecked, and newly selected skills follow their declared loading mode.
 Mock mode offers harmless **mock information** and **mock guidance** examples.
+
+### Conversation analytics
+
+In a live project such as **Evals Maintenance**, open **Details**, enable
+`conversation_analytics`, and launch the project or update its running agent.
+Ask “Update the conversation database and tell me what changed.” The agent
+calls `update_conversation_analytics` and reports the import counts, totals,
+and any issues. Each call checks all projects in the selected hub, including
+archived projects. Active conversations, including this one, can be collected
+by the next update after they finish.
+
+The shared SQLite database lives at
+`tool-data/conversation_analytics/conversations.sqlite3` in the hub. Project
+file tools can read it. It keeps original conversation logs even after the
+Librarian prunes them or you remove a project. Repeat imports skip identical
+logs and flag changed content for the same conversation ID. Each update rebuilds
+message, tool and model tables from the archive. Tool invocation links are
+available for v6 logs that recorded them. Run updates often enough to collect
+logs before the Librarian's retention limit takes effect.
 
 ## Private capabilities
 

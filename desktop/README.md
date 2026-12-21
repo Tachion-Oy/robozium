@@ -102,8 +102,8 @@ password when the app asks for it after starting:
 cp /path/to/.env.encrypt ~/.local/share/robozium-desktop-dev/live/.env.encrypt
 ```
 
-The start command stages the allowlisted Python source. Main builds the API
-image on first launch and waits for readiness. React then checks `/ready` through
+The start command stages the allowlisted Python source and analytics SQL schemas.
+Main builds the API image on first launch and waits for readiness. React then checks `/ready` through
 its HTTP client before showing the HUD. Meanwhile the startup screen plays the
 introduction, then a loading HUD; it fades into the HUD once the
 backend is ready and the HUD has drawn beneath it. Reduced motion skips the
@@ -550,7 +550,7 @@ the app builds its own from the staged sources.
 
 `npm --prefix desktop run backend:stage` regenerates `desktop/.stage/backend/`
 from an explicit allowlist. It includes locked Python dependencies, the
-Dockerfile, and the existing Python application. Symlinks are rejected.
+Dockerfile, Python application and analytics SQL schemas. Symlinks are rejected.
 Credentials, private imports, hubs, frontend files, and caches are excluded.
 The image retains the existing Linux CLI tools, and its own user is UID/GID 10001.
 

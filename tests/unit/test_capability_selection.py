@@ -3,8 +3,10 @@
 import json
 import os
 import shutil
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from threading import Event
 
@@ -580,6 +582,50 @@ def test_tool_added_to_a_waiting_run_is_listed_callable_and_saved(launch_api):
         wait_for_status(client, run_id, "completed")
         assert "Added during this conversation" in requests[2]
         assert "optional_stop" in requests[2]
+    finally:
+        manager.shutdown()
+
+
+def test_conversation_analytics_enabled_in_details_updates_shared_database(launch_api):
+    hub, _, client = launch_api
+    data = hub.tool_data_dir(hub.settings.sandbox)
+    database = data / "conversation_analytics" / "conversations.sqlite3"
+    assert catalogue(client)["conversation_analytics"] == {
+        "name": "conversation_analytics", "selectable": True, "kind": "tool", "loading": None
+    }
+    hub.definition.external_dependencies()
+    assert not database.parent.exists()
+    other = hub.project("history")
+    other.archived_file.parent.mkdir(parents=True)
+    other.archived_file.touch()
+    source = other.logs / "agent/2026/12/21/old.json"
+    source.parent.mkdir(parents=True)
+    source.write_text(json.dumps({
+        "schema_version": 5, "conversation_id": "old", "agent_name": "agent",
+        "status": "completed", "started_at": "2026-12-21T12:00:00Z",
+        "messages": [{"message_id": "one", "sequence": 1, "role": "user",
+                      "created_at": "2026-12-21T12:00:01Z", "content": "private-history"}],
+    }))
+    update = {"action": "update_conversation_analytics", "rationale": "refresh"}
+    finish = {"action": "stop", "rationale": "done", "value": "finished"}
+    manager, client, requests = scripted_api(hub, [WAIT, INSPECT, update, finish])
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        assert update["action"] not in requests[0]
+        choices = {"conversation_analytics": True}
+        response = client.post("/capabilities/alpha", params={"run_id": run_id}, json=choices)
+        assert response.status_code == 200
+        assert client.get("/capabilities/alpha").json() == choices
+        assert client.post(
+            f"/run/{run_id}/reply", json={"content": "Update the conversation database"}
+        ).status_code == 200
+        wait_for_status(client, run_id, "completed")
+        assert update["action"] in requests[2]
+        assert "skipped_active" in requests[3] and "private-history" not in requests[3]
+        with closing(sqlite3.connect(database)) as db:
+            assert db.execute("SELECT project FROM dim_conversation").fetchall() == [("history",)]
+            assert db.execute("SELECT content FROM fact_messages").fetchall() == [("private-history",)]
     finally:
         manager.shutdown()
 
