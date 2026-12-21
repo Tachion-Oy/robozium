@@ -8,20 +8,41 @@ from time import time_ns
 from roboz.runtime.persistence import active_marker_paths
 from roboz.shed.sandbox import Sandbox
 
-from ..models import Document, Ingestion
+from robozium.api.projects import Project
+
+from ..models import Document, Ingestion, ProjectSource
 from .reader import read_document
 
 
 def discover(
     sandbox: Sandbox, report: Ingestion, check_stop: Callable[[], None]
-) -> Iterator[Document]:
+) -> Iterator[ProjectSource | Document]:
     cutoff_ns = time_ns()
     root = sandbox.resolved_root
+    projects: dict[str, list[ProjectSource]] = {}
     for project in sorted(sandbox.projects_dir.iterdir()):
         check_stop()
         if project.is_symlink() or not project.is_dir():
             continue
         report.projects += 1
+        try:
+            scope = Project(sandbox.for_project(project.name), project.name)
+            identity = scope.ensure_id()
+            archived = scope.archived_file.exists()
+        except (OSError, ValueError, RuntimeError):
+            report.report(project.name, "cannot read project metadata safely")
+            continue
+        projects.setdefault(identity, []).append(ProjectSource(identity, project.name, archived))
+
+    for matches in projects.values():
+        check_stop()
+        if len(matches) > 1:
+            for match in matches:
+                report.report(match.name, "duplicate project ID")
+            continue
+        source, = matches
+        project = sandbox.projects_dir / source.name
+        yield source
         logs = project / sandbox.logs
         if not logs.is_dir():
             continue
@@ -50,7 +71,7 @@ def discover(
                     report.skipped_active += 1
                     continue
                 try:
-                    document = read_document(fd, relative, project.name, cutoff_ns)
+                    document = read_document(fd, relative, source, cutoff_ns)
                 except (OSError, ValueError):
                     report.report(relative.as_posix(), "cannot read log safely")
                     continue

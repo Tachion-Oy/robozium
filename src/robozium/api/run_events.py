@@ -6,7 +6,7 @@ import logging
 from collections import deque
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import replace
 from threading import RLock
 from typing import TypedDict
 
@@ -31,6 +31,23 @@ from robozium.api.state import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def lifecycle_payload(event: RunLifecycleEvent) -> dict[str, object]:
+    """Keep live and replayed HUD fields independent of persistence metadata."""
+    return {
+        "kind": event.kind,
+        "agent_name": event.agent_name,
+        "sequence": event.sequence,
+        "agent_description": event.agent_description,
+        "parent_agent_name": event.parent_agent_name,
+        "status": event.status,
+        "api_name": event.api_name,
+        "model_name": event.model_name,
+        "max_context_tokens": event.max_context_tokens,
+        "temperature": event.temperature,
+        "output_format": event.output_format,
+    }
 
 
 class _EventState(TypedDict):
@@ -175,7 +192,7 @@ class RunEvents:
 
         lifecycle_entry: RunViewLifecycleEntry = {
             "type": "run_lifecycle",
-            "payload": asdict(event),
+            "payload": lifecycle_payload(event),
         }
         self._append_trace_entry(state, lifecycle_entry)
 

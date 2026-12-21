@@ -95,6 +95,7 @@ class ProjectService:
         with self._lock:
             project = self._hub.project(name)
             project.root.mkdir(parents=True, exist_ok=False)
+            project.ensure_id()
             return project.slug
 
     @contextmanager
@@ -181,6 +182,7 @@ class ProjectService:
             def move() -> None:
                 if self._active(project):
                     raise ProjectBusyError("project has an active run; cancel it first")
+                project.ensure_id()
                 project.root.rename(renamed.root)
 
             self._manager.retire_project(project.slug, move)

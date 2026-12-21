@@ -272,3 +272,19 @@ def test_compose_project_list_does_not_inspect_conversation_history(
             "created_at": None,
         }
     ]
+
+
+def test_existing_project_gets_one_identity_and_invalid_metadata_is_preserved(tmp_path):
+    project = _project(tmp_path)
+    project.root.mkdir(parents=True)
+    identity = project.ensure_id()
+    assert project.ensure_id() == identity
+    path = project.root / ".robozium/project.json"
+    path.write_text("{}")
+    with pytest.raises(ValueError):
+        project.ensure_id()
+    assert path.read_text() == "{}"
+    path.rename(path.with_suffix(".backup"))
+    path.symlink_to(path.with_suffix(".backup"))
+    with pytest.raises(OSError):
+        project.ensure_id()

@@ -1,16 +1,34 @@
 """Register tool names and endpoint-specific model identities as they appear."""
 
+import re
 import sqlite3
 
+from ..models import Conversation
 
-def conversation(db: sqlite3.Connection, conversation_id: str, agent: str) -> None:
-    db.execute("INSERT OR IGNORE INTO dim_agent (name) VALUES (?)", (agent,))
+
+def _identity(run: Conversation) -> tuple[str, str, str]:
+    name = run.agent_name
+    custom = run.metadata.custom
+    if custom.agent_type and custom.agent_family:
+        return name, custom.agent_type, custom.agent_family
+    if re.fullmatch(r"web_searcher_[1-9][0-9]*", name):
+        return name, "subagent", "web_searcher"
+    known = {"orchestrator": "root", "librarian": "background"}
+    return name, known.get(name, "unknown"), name
+
+
+def conversation(db: sqlite3.Connection, run: Conversation) -> None:
+    identity = _identity(run)
+    db.execute(
+        "INSERT OR IGNORE INTO dim_agent (name, agent_type, agent_family) VALUES (?, ?, ?)",
+        identity,
+    )
     db.execute(
         """INSERT INTO dim_conversation
-           SELECT conversation_id, agent_id, project, started_at, ended_at, status, interrupted
+           SELECT conversation_id, agent_id, project_id, started_at, ended_at, status, interrupted
            FROM conversation_metadata JOIN dim_agent ON name = agent
-           WHERE conversation_id = ?""",
-        (conversation_id,),
+           WHERE name = ? AND agent_type = ? AND agent_family = ? AND conversation_id = ?""",
+        (*identity, run.conversation_id),
     )
 
 

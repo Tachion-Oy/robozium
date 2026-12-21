@@ -268,7 +268,8 @@ def test_metadata_symlinks_are_rejected_without_overwriting_targets(
     launch_api, redirect
 ):
     hub, _, client = launch_api
-    project = hub.project("alpha")
+    project = hub.project("legacy")
+    project.root.mkdir()
     target = project.root / "user-data"
     target.mkdir()
     report = target / "capabilities.json"
@@ -279,8 +280,8 @@ def test_metadata_symlinks_are_rejected_without_overwriting_targets(
         path.symlink_to(report)
     else:
         path.parent.symlink_to(target, target_is_directory=True)
-    assert client.get("/capabilities/alpha").status_code == 500
-    assert client.post("/capabilities/alpha", json={}).status_code == 500
+    assert client.get("/capabilities/legacy").status_code == 500
+    assert client.post("/capabilities/legacy", json={}).status_code == 500
     assert report.read_text() == '{"email": true}'
 
 
@@ -624,7 +625,9 @@ def test_conversation_analytics_enabled_in_details_updates_shared_database(launc
         assert update["action"] in requests[2]
         assert "skipped_active" in requests[3] and "private-history" not in requests[3]
         with closing(sqlite3.connect(database)) as db:
-            assert db.execute("SELECT project FROM dim_conversation").fetchall() == [("history",)]
+            assert db.execute(
+                "SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id)"
+            ).fetchall() == [("history", 1)]
             assert db.execute("SELECT content FROM fact_messages").fetchall() == [("private-history",)]
     finally:
         manager.shutdown()

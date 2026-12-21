@@ -7,11 +7,11 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from ..models import Document, Header
+from ..models import Document, Header, ProjectSource
 
 
 def read_document(
-    directory_fd: int, relative: Path, project: str, cutoff_ns: int
+    directory_fd: int, relative: Path, project: ProjectSource, cutoff_ns: int
 ) -> Document | None:
     """Defer logs written during this scan, including runs starting before marker creation."""
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK

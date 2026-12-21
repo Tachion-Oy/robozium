@@ -31,5 +31,16 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
             db.execute("PRAGMA foreign_keys = ON")
             db.autocommit = False
             db.executescript(schema("raw.sql"))
+            columns = db.execute("PRAGMA table_info(conversation_metadata)")
+            if "project_id" not in {row[1] for row in columns}:
+                db.executescript("""
+                    ALTER TABLE conversation_metadata
+                        ADD COLUMN project_id TEXT REFERENCES dim_project;
+                    INSERT INTO dim_project (project_id, name)
+                        SELECT DISTINCT 'legacy:' || project, project FROM conversation_metadata;
+                    UPDATE conversation_metadata SET project_id = 'legacy:' || project;
+                """)
+            db.execute("""CREATE INDEX IF NOT EXISTS metadata_by_project
+                          ON conversation_metadata (project_id, started_at)""")
             db.commit()
             yield db

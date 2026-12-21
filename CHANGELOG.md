@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-22
+
+- Preserve project identity across folder renames. Conversation analytics now
+  tracks project name, archive status and the first observed conversation.
+- Classify agent runs and messages. Analytics distinguishes confirmed replies
+  from prompt timeouts and extracts assistant actions and operations.
+- Keep a malformed conversation from blocking analytics rebuilds.
+- Use RoboZ 0.35.0 to record project and prompt metadata through its
+  persistence API. Keep those fields out of desktop lifecycle events.
+
 ## 0.7.0 - 2026-12-21
 
 - Enable `conversation_analytics` in a live project's Details and ask the

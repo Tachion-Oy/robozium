@@ -206,6 +206,14 @@ with a line saying what it does. New optional capabilities
 start unchecked, and newly selected skills follow their declared loading mode.
 Mock mode offers harmless **mock information** and **mock guidance** examples.
 
+### Project identity
+
+Each project keeps a UUID in `.robozium/project.json` inside its folder.
+The ID survives renaming. Creating another project under the old name
+assigns a new ID. Existing projects get an ID on launch, rename or analytics
+discovery. When copying a folder as a new project, leave its project ID file
+behind. Duplicate IDs in a hub are reported during analytics discovery.
+
 ### Conversation analytics
 
 In a live project such as **Evals Maintenance**, open **Details**, enable
@@ -221,9 +229,27 @@ The shared SQLite database lives at
 file tools can read it. It keeps original conversation logs even after the
 Librarian prunes them or you remove a project. Repeat imports skip identical
 logs and flag changed content for the same conversation ID. Each update rebuilds
-message, tool and model tables from the archive. Tool invocation links are
+message, tool and model tables from the archive. A malformed conversation
+stays in the archive and is reported as an issue. Other conversations remain
+queryable. Tool invocation links are
 available for v6 logs that recorded them. Run updates often enough to collect
 logs before the Librarian's retention limit takes effect.
+
+The first update migrates the archive in place. Join `dim_conversation` to
+`dim_project` using `project_id` for the latest observed name and archive flag.
+The former `dim_conversation.project` column is removed. Original names remain
+in `conversation_metadata.project`. The earliest recorded conversation is
+`first_conversation_at`. An exact match with an archived log connects its old
+record to the project UUID. Unmatched history keeps a separate `legacy:` ID
+and unknown archive status.
+
+In SQLite, `dim_agent` groups runs by name, launch type and family. Historical
+orchestrator, Librarian and numbered web-searcher names have known defaults.
+Other legacy agent types are `unknown`. `fact_messages.message_kind` preserves
+explicit kinds and otherwise classifies the message using its role, caller and
+recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
+`prompt_result` rows may include timeouts. Assistant `action` and `operation`
+record requests. Check `fact_tool_calls` for actual execution.
 
 ## Private capabilities
 

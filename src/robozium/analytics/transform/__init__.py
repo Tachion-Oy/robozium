@@ -20,25 +20,42 @@ def rebuild(
     with db:
         db.executescript(schema("dimensions.sql"))
         db.executescript(schema("facts.sql"))
-        rows = db.execute(
-            """SELECT source_path, content FROM raw_conversations
-               JOIN conversation_metadata USING (raw_id) ORDER BY raw_id"""
-        )
-        for source, content in rows:
+        rows = db.execute("SELECT raw_id FROM conversation_metadata ORDER BY raw_id").fetchall()
+        for (raw_id,) in rows:
             check_stop()
+            source, content = db.execute(
+                "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
+            ).fetchone()
             try:
                 run = Conversation.model_validate_json(content)
             except ValidationError:
                 report.report(source, "invalid messages or events, preserved in archive")
                 continue
             run.runtime_events.sort(key=lambda event: event.sequence)
-            dimensions.conversation(db, run.conversation_id, run.agent_name)
-            linked = insert_tools(db, run)
-            insert_messages(db, run, linked)
-            insert_calls(db, run, linked)
+            db.execute("SAVEPOINT conversation")
+            try:
+                dimensions.conversation(db, run)
+                linked = insert_tools(db, run)
+                insert_messages(db, run, linked)
+                insert_calls(db, run, linked)
+            except (sqlite3.IntegrityError, OverflowError):
+                db.execute("ROLLBACK TO conversation")
+                report.report(source, "inconsistent messages or events, preserved in archive")
+            db.execute("RELEASE conversation")
 
         check_stop()
         db.executescript(schema("indexes.sql"))
+        db.execute(
+            """DELETE FROM dim_project WHERE project_id GLOB 'legacy:*'
+               AND NOT EXISTS (SELECT 1 FROM conversation_metadata m
+                               WHERE m.project_id = dim_project.project_id)"""
+        )
+        db.execute(
+            """UPDATE dim_project SET first_conversation_at = (
+                   SELECT min(started_at) FROM conversation_metadata m
+                   WHERE m.project_id = dim_project.project_id
+               )"""
+        )
         db.execute(
             """UPDATE dim_tool SET observed_llm_calls = (
                    SELECT count(*) FROM fact_tool_calls AS tool

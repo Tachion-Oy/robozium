@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -16,9 +16,9 @@ from roboz.llm import LLMEndpoint
 from roboz.models import Str, StrImage
 from roboz.runtime import (
     MessageEvent,
+    PersistenceSink,
     RuntimeEvent,
     bind_api_user_io,
-    default_event_sinks,
     reset_api_user_io,
 )
 from roboz.runtime.events import EventSink
@@ -52,13 +52,15 @@ def _kept_in_chat_log(agent_name: str, detail: MessageEvent | RuntimeEvent) -> b
     return isinstance(detail, RuntimeEvent) or agent_name != LIBRARIAN_AGENT_NAME
 
 
-def chat_log_sinks(logs: Path, agent_name: str) -> tuple[EventSink, ...]:
+def chat_log_sinks(
+    logs: Path, agent_name: str, *, project_labels: Mapping[str, str] | None = None
+) -> tuple[EventSink, ...]:
     """Return the sink that writes one agent's chat log under the project's logs."""
-    return default_event_sinks(
+    return (PersistenceSink(
         data_path=logs / agent_name,
-        include_cli=False,
-        persistence_detail_predicate=partial(_kept_in_chat_log, agent_name),
-    )
+        detail_predicate=partial(_kept_in_chat_log, agent_name),
+        custom_metadata=project_labels,
+    ),)
 
 
 class RunManager:
@@ -193,9 +195,13 @@ class RunManager:
             downloads_dir=control.downloads_dir,
         )
         definition.set_capability_selection(control.capabilities)
+        project = control.project
+        labels = {"project_name": project.slug}
+        if project.root.is_dir():
+            labels["project_id"] = project.ensure_id()
         return definition, definition.build(
             event_sinks=(control.dispatch,),
-            event_sink_factory=partial(chat_log_sinks, control.project.logs),
+            event_sink_factory=partial(chat_log_sinks, project.logs, project_labels=labels),
         )
 
     @staticmethod
