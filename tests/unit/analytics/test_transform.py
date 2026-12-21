@@ -144,3 +144,24 @@ def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
         assert db.execute("SELECT conversation_id FROM fact_messages").fetchall() == [("first",)]
         assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
         assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
+
+
+def test_duplicate_message_only_excludes_its_conversation_on_every_rebuild(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("mixed")
+    bad = _write_run(sandbox, "bad", 6)
+    document = json.loads(bad.read_bytes())
+    document["messages"] *= 2
+    bad.write_text(json.dumps(document))
+    _write_run(sandbox, "good", 6)
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        bad.unlink()
+        for attempt in (1, 2):
+            assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
+            assert report.errors == attempt
+            assert "bad.json" in report.issues[-1]
+            assert db.execute("SELECT conversation_id FROM dim_conversation").fetchall() == [
+                ("good",)
+            ]
+            assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
+            assert db.execute("PRAGMA foreign_key_check").fetchall() == []

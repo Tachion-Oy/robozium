@@ -32,10 +32,16 @@ def rebuild(
                 report.report(source, "invalid messages or events, preserved in archive")
                 continue
             run.runtime_events.sort(key=lambda event: event.sequence)
-            dimensions.conversation(db, run.conversation_id, run.agent_name)
-            linked = insert_tools(db, run)
-            insert_messages(db, run, linked)
-            insert_calls(db, run, linked)
+            db.execute("SAVEPOINT conversation")
+            try:
+                dimensions.conversation(db, run.conversation_id, run.agent_name)
+                linked = insert_tools(db, run)
+                insert_messages(db, run, linked)
+                insert_calls(db, run, linked)
+            except (sqlite3.IntegrityError, OverflowError):
+                db.execute("ROLLBACK TO conversation")
+                report.report(source, "inconsistent messages or events, preserved in archive")
+            db.execute("RELEASE conversation")
 
         check_stop()
         db.executescript(schema("indexes.sql"))

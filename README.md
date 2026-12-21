@@ -221,7 +221,9 @@ The shared SQLite database lives at
 file tools can read it. It keeps original conversation logs even after the
 Librarian prunes them or you remove a project. Repeat imports skip identical
 logs and flag changed content for the same conversation ID. Each update rebuilds
-message, tool and model tables from the archive. Tool invocation links are
+message, tool and model tables from the archive. A malformed conversation
+stays in the archive and is reported as an issue. Other conversations remain
+queryable. Tool invocation links are
 available for v6 logs that recorded them. Run updates often enough to collect
 logs before the Librarian's retention limit takes effect.
 
