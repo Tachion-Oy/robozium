@@ -1,0 +1,35 @@
+DROP TABLE IF EXISTS fact_messages;
+DROP TABLE IF EXISTS fact_llm_calls;
+DROP TABLE IF EXISTS fact_tool_calls;
+DROP TABLE IF EXISTS dim_conversation;
+DROP TABLE IF EXISTS dim_agent;
+DROP TABLE IF EXISTS dim_model;
+DROP TABLE IF EXISTS dim_tool;
+
+CREATE TABLE dim_agent (
+    agent_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+) STRICT;
+
+CREATE TABLE dim_conversation (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversation_metadata,
+    agent_id INTEGER NOT NULL REFERENCES dim_agent,
+    project TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    status TEXT NOT NULL,
+    interrupted INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE dim_model (
+    model_id INTEGER PRIMARY KEY,
+    endpoint TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    UNIQUE (endpoint, model_name)
+) STRICT;
+
+CREATE TABLE dim_tool (
+    tool_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    observed_llm_calls INTEGER NOT NULL DEFAULT 0
+) STRICT;

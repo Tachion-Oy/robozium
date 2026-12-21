@@ -17,6 +17,9 @@ def test_installed_analytics_schema():
     from robozium.analytics.database.connection import schema
 
     assert "raw_conversations" in schema("raw.sql")
+    assert "dim_model" in schema("dimensions.sql")
+    assert "fact_llm_calls" in schema("facts.sql")
+    assert "calls_by_model" in schema("indexes.sql")
 
 
 @pytest.fixture

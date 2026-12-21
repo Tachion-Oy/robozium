@@ -1,4 +1,4 @@
-"""Values shared by the extraction and loading stages."""
+"""Archive headers and the persisted fields used by conversation analytics."""
 
 from dataclasses import dataclass, field
 from typing import Literal
@@ -14,6 +14,59 @@ class Header(BaseModel):
     started_at: str
     ended_at: str | None = None
     status: RunStatus
+
+
+class MessageRow(BaseModel):
+    message_id: str
+    sequence: int
+    created_at: str
+    role: str
+    content: str
+    caller: str | None = None
+    message_kind: str | None = None
+    tool_call_id: str | None = None
+
+
+class RuntimeEventData(BaseModel):
+    tool: str | None = None
+    tool_call_id: str | None = None
+    call_id: str | None = None
+    endpoint: str | None = None
+    model: str | None = None
+    token_input: int | None = None
+    token_output: int | None = None
+    reasoning_tokens: int | None = None
+    duration_ms: int | None = None
+    finish_reason: str | None = None
+    error_type: str | None = None
+
+
+class Event(BaseModel):
+    event_id: str
+    sequence: int
+    created_at: str
+    category: str
+    kind: str
+    data: RuntimeEventData = Field(default_factory=RuntimeEventData)
+
+    @property
+    def outcome(self) -> str:
+        if self.kind in ("started", "progress", "retrying"):
+            return "incomplete"
+        return self.kind
+
+
+class Conversation(Header):
+    messages: list[MessageRow] = Field(default_factory=list)
+    runtime_events: list[Event] = Field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Totals:
+    conversations: int
+    messages: int
+    tool_calls: int
+    llm_calls: int
 
 
 @dataclass(frozen=True)

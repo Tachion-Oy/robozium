@@ -1,0 +1,146 @@
+import json
+from pathlib import Path
+
+import pytest
+from roboz.agent import Agent
+from roboz.llm import MockLLMEndpoint, call_llm_api
+from roboz.models import Empty, Message
+from roboz.runtime import EventPipe
+from roboz.shed.sandbox import Sandbox
+from roboz.tooling.decorators import tool
+from roboz.tools import stop
+
+from robozium.analytics.database.connection import archive
+from robozium.analytics.load.conversations import ingest
+from robozium.analytics.models import Totals
+from robozium.analytics.transform import rebuild
+from robozium.api.run_manager import chat_log_sinks
+
+
+def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("reviews")
+    logs = sandbox.project_logs_dir()
+    pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
+    writer = MockLLMEndpoint(["draft", "revision"], model_name="writer")
+    editor = MockLLMEndpoint(["edit", "done"], model_name="editor")
+
+    @tool
+    def revise(input: Empty, messages: list[Message]) -> Empty:
+        """Write and edit a paragraph."""
+        for endpoint in (writer, editor):
+            call_llm_api(endpoint, messages, pipe=pipe)
+        return Empty()
+
+    agent = Agent(
+        name="reviewer",
+        event_pipe=pipe,
+        tools=[revise, stop],
+        system_prompt="Revise twice.",
+        agent_endpoint=MockLLMEndpoint([
+            {"action": "revise", "rationale": "draft"},
+            {"action": "revise", "rationale": "revision"},
+            {"action": "stop", "rationale": "done", "value": "ok"},
+        ]),
+    )
+    agent.invoke()
+    (log,) = logs.rglob("*.json")
+    source = json.loads(log.read_bytes())
+    assert source["schema_version"] == 6
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        log.unlink()
+        totals = rebuild(db, report, lambda: None)
+        assert report.errors == 0
+        assert totals == Totals(1, len(source["messages"]), 6, 7)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        joined = db.execute(
+            """SELECT t.tool_call_id, m.message_id, model_name, call_id
+               FROM fact_tool_calls t JOIN dim_tool USING (tool_id)
+               JOIN fact_messages m USING (conversation_id, tool_call_id)
+               JOIN fact_llm_calls l USING (conversation_id, tool_call_id)
+               JOIN dim_model USING (model_id)
+               WHERE name = 'revise' ORDER BY l.sequence"""
+        ).fetchall()
+        results = [row for row in source["messages"] if row["caller"] == "revise"]
+        assert len({row["tool_call_id"] for row in results}) == 2
+        assert [(invocation, message, model) for invocation, message, model, _ in joined] == [
+            (row["tool_call_id"], row["message_id"], model)
+            for row in results for model in ["writer", "editor"]
+        ]
+        assert len({call for *_, call in joined}) == 4
+        assert [call for *_, call in joined] == [
+            event["data"]["call_id"] for event in source["runtime_events"]
+            if event["category"] == "llm" and event["kind"] == "succeeded"
+            and event["data"]["model"] in {"writer", "editor"}
+        ]
+        assert rebuild(db, report, lambda: None) == totals
+
+
+def _write_run(sandbox: Sandbox, name: str, version: int) -> Path:
+    path = sandbox.project_logs_dir() / "agent/2026/12/21" / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    time = "2026-12-21T12:00:00Z"
+    link = {"tool_call_id": "one"}
+    model = {"model": "same", "endpoint": name, "call_id": "model-call", **link}
+    events = [
+        ("tool", "started", {"tool": "generate", **link}),
+        ("llm", "started", model),
+        ("llm", "retrying", model),
+        ("llm", "progress", {**model, "reasoning_tokens": 1}),
+        ("llm", "succeeded", {**model, "token_input": 5, "token_output": 8,
+                              "reasoning_tokens": 3, "duration_ms": 111}),
+        ("tool", "failed", {"tool": "generate", **link, "error_type": "ValueError"}),
+        ("llm", "images_omitted", {}),
+    ]
+    path.write_text(json.dumps({
+        "conversation_id": name, "schema_version": version, "agent_name": "agent",
+        "started_at": time, "status": "failed",
+        "messages": [{"message_id": "msg", "sequence": 8, "created_at": time,
+                      "role": "tool", "content": "one\x00two", **link}],
+        "runtime_events": [
+            {"sequence": i, "event_id": str(i), "created_at": time,
+             "category": category, "kind": kind, "data": data}
+            for i, (category, kind, data) in enumerate(events)
+        ],
+    }))
+    return path
+
+
+def test_mixed_versions_preserve_failures_and_count_retries_once(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("mixed")
+    _write_run(sandbox, "v5", 5)
+    _write_run(sandbox, "v6", 6)
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
+        assert db.execute(
+            """SELECT endpoint, model_name, retries, token_input, token_output,
+                      reasoning_tokens, duration_ms, tool_call_id
+               FROM fact_llm_calls JOIN dim_model USING (model_id) ORDER BY endpoint"""
+        ).fetchall() == [
+            ("v5", "same", 1, 5, 8, 3, 111, None), ("v6", "same", 1, 5, 8, 3, 111, "one")
+        ]
+        assert db.execute(
+            """SELECT content, status, error_type, observed_llm_calls FROM fact_messages
+               JOIN fact_tool_calls USING (conversation_id, tool_call_id)
+               JOIN dim_tool USING (tool_id)"""
+        ).fetchall() == [("one\x00two", "failed", "ValueError", 1)]
+
+
+def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("cancel")
+    _write_run(sandbox, "first", 6)
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        rebuild(db, report, lambda: None)
+        _write_run(sandbox, "second", 6)
+        report = ingest(db, sandbox, lambda: None)
+
+        def cancel():
+            raise InterruptedError
+
+        with pytest.raises(InterruptedError):
+            rebuild(db, report, cancel)
+        assert db.execute("SELECT conversation_id FROM fact_messages").fetchall() == [("first",)]
+        assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
+        assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
