@@ -1096,7 +1096,7 @@ wheels = [
 
 [[package]]
 name = "roboz"
-version = "0.35.0"
+version = "0.36.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1109,9 +1109,9 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/2c/6d88b16e9a1c735d4a478b7b315b3bad2c09751868102356b6db1b85b9cd/roboz-0.35.0.tar.gz", hash = "sha256:13c2a51bcab3cc34d0e5e625da8966eb1c347abd390c9e30d5e2af5170349902", size = 278881 }
+sdist = { url = "https://files.pythonhosted.org/packages/90/cc/91af8d77862991e058e64373f3b62280adc13cdb599289251a3a295b17de/roboz-0.36.0.tar.gz", hash = "sha256:b1ef1d177f69d81f9ea812b16b238717fb2ada723dd3776e5e271f1f4a7bd3ce", size = 279377 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/bd/fd6c4109b522168bdafa2ef9287be22dad1f6330a71180928042114da1d7/roboz-0.35.0-py3-none-any.whl", hash = "sha256:3e3491a04c714124ce405db5a26a862f972c3342faeba65a0d6b673a2199957a", size = 316035 },
+    { url = "https://files.pythonhosted.org/packages/d5/1c/de0ce14a97d641ceb89bca12fbd11f94fff28867a70c0d5771f639f7c5e5/roboz-0.36.0-py3-none-any.whl", hash = "sha256:fc365732cb265eafa011df8f4845b03d2834db8c9e4b1272920879cc65c06759", size = 316401 },
 ]
 
 [[package]]
@@ -1146,7 +1146,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=12.0.0" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "python-multipart", specifier = ">=0.0.20" },
-    { name = "roboz", specifier = "==0.35.0" },
+    { name = "roboz", specifier = "==0.36.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30.0" },
 ]
 

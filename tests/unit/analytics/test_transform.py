@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from roboz.agent import Agent
 from roboz.llm import MockLLMEndpoint, call_llm_api
-from roboz.models import Empty, Message
+from roboz.models import Empty, Message, Str
 from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 from roboz.tooling.decorators import tool
@@ -76,6 +76,45 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
         assert rebuild(db, report, lambda: None) == totals
 
 
+def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("reviews")
+    logs = sandbox.project_logs_dir()
+    pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
+
+    @tool
+    def review(input: Empty, messages: list[Message]) -> Str:
+        """Review the draft."""
+        call_llm_api(MockLLMEndpoint(["approved"]), messages, pipe=pipe)
+        return Str(value="done")
+
+    agent = Agent(
+        name="reviewer",
+        event_pipe=pipe,
+        tools=[review, stop.copy(name="review", chained_to=review)],
+        system_prompt="Review the draft.",
+        agent_endpoint=MockLLMEndpoint([{"action": "review", "rationale": "check"}]),
+    )
+    agent.invoke()
+    (log,) = logs.rglob("*.json")
+    original = log.read_bytes()
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        for _ in range(2):
+            assert rebuild(db, report, lambda: None) == Totals(1, 4, 3, 2)
+            assert db.execute(
+                """SELECT t.name, t.tool_type, m.action, t.observed_llm_calls
+                   FROM fact_messages m
+                   JOIN fact_tool_calls c USING (conversation_id, tool_call_id)
+                   JOIN dim_tool t USING (tool_id) ORDER BY m.sequence"""
+            ).fetchall() == [
+                ("prompt_llm", "default", "review", 1),
+                ("review", "active", None, 1),
+                ("review", "passive", None, 0),
+            ]
+            assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+            assert db.execute("SELECT content FROM raw_conversations").fetchone() == (original,)
+
+
 def _write_run(sandbox: Sandbox, name: str, version: int) -> Path:
     path = sandbox.project_logs_dir() / "agent/2026/12/21" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,10 +160,10 @@ def test_mixed_versions_preserve_failures_and_count_retries_once(tmp_path):
             ("v5", "same", 1, 5, 8, 3, 111, None), ("v6", "same", 1, 5, 8, 3, 111, "one")
         ]
         assert db.execute(
-            """SELECT content, status, error_type, observed_llm_calls FROM fact_messages
+            """SELECT content, status, error_type, tool_type, observed_llm_calls FROM fact_messages
                JOIN fact_tool_calls USING (conversation_id, tool_call_id)
                JOIN dim_tool USING (tool_id)"""
-        ).fetchall() == [("one\x00two", "failed", "ValueError", 1)]
+        ).fetchall() == [("one\x00two", "failed", "ValueError", "unknown", 1)]
 
 
 def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
