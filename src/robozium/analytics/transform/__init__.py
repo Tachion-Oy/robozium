@@ -28,16 +28,18 @@ def rebuild(
             ).fetchone()
             try:
                 run = Conversation.model_validate_json(content)
-            except ValidationError:
-                report.report(source, "invalid messages or events, preserved in archive")
+            except ValidationError as error:
+                issue = error.errors(include_input=False)[0]
+                field = ".".join(map(str, issue["loc"]))
+                report.report(source, f"invalid {field} ({issue['type']}), preserved in archive")
                 continue
-            run.runtime_events.sort(key=lambda event: event.sequence)
             db.execute("SAVEPOINT conversation")
             try:
+                run.runtime_events.sort(key=lambda event: event.sequence)
                 dimensions.conversation(db, run)
-                linked = insert_tools(db, run)
-                insert_messages(db, run, linked)
-                insert_calls(db, run, linked)
+                tool_outcomes = insert_tools(db, run)
+                insert_messages(db, run, tool_outcomes)
+                insert_calls(db, run, tool_outcomes.keys())
             except (InvalidConversation, sqlite3.IntegrityError, OverflowError) as error:
                 db.execute("ROLLBACK TO conversation")
                 report.report(source, f"{error}, preserved in archive")

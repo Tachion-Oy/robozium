@@ -214,3 +214,85 @@ def test_duplicate_message_only_excludes_its_conversation_on_every_rebuild(tmp_p
             ]
             assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize(("event", "changes", "reason"), [
+    (0, {"tool_call_id": None}, "tool_call_id"),
+    (0, {"tool": " "}, "data.tool"),
+    (0, {"tool": None}, "tool name"),
+    (0, {"tool_type": None}, "tool_type"),
+    (0, {"tool_type": "unknown"}, "tool_type"),
+    (5, {"tool_type": "passive"}, "inconsistent tool"),
+    (5, {"tool": "another"}, "inconsistent tool"),
+    (1, {"call_id": None}, "call_id"),
+    (1, {"tool_call_id": None}, "tool_call_id"),
+    (1, {"tool_call_id": "missing"}, "unresolved tool_call_id"),
+    (1, {"endpoint": None}, "endpoint"),
+    (1, {"model": None}, "model"),
+    (2, {"tool_call_id": "missing"}, "inconsistent tool_call_id"),
+    (3, {"endpoint": "another"}, "inconsistent"),
+    (4, {"model": "another"}, "inconsistent"),
+])
+def test_bad_event_excludes_only_its_conversation_and_reports_reason(tmp_path, event, changes, reason):
+    sandbox = Sandbox(tmp_path).for_project("mixed")
+    bad = _write_run(sandbox, "bad")
+    document = json.loads(bad.read_bytes())
+    document["runtime_events"][event]["data"].update(changes)
+    original = json.dumps(document, indent=2).encode()
+    bad.write_bytes(original)
+    _write_run(sandbox, "good")
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        bad.unlink()
+        assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
+        assert report.errors == 1
+        assert "bad.json" in report.issues[0] and reason in report.issues[0]
+        assert "one\x00two" not in report.issues[0]
+        assert db.execute("SELECT conversation_id FROM dim_conversation").fetchall() == [("good",)]
+        assert db.execute(
+            "SELECT content FROM raw_conversations WHERE source_path LIKE '%/bad.json'"
+        ).fetchone() == (original,)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize("event", [0, 1, 2])
+def test_reused_call_id_does_not_merge_two_invocations(tmp_path, event):
+    sandbox = Sandbox(tmp_path).for_project("invalid")
+    path = _write_run(sandbox, "bad")
+    document = json.loads(path.read_bytes())
+    events = document["runtime_events"]
+    events.append({**events[event], "sequence": 9, "event_id": "again"})
+    path.write_text(json.dumps(document))
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
+        assert report.errors == 1 and "reused" in report.issues[0]
+
+
+@pytest.mark.parametrize("status", ["running", "failed"])
+def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, status):
+    sandbox = Sandbox(tmp_path).for_project("review")
+    path = _write_run(sandbox, "review")
+    document = json.loads(path.read_bytes())
+    document.update(status=status, messages=[])
+    events = document["runtime_events"]
+    if status == "running":
+        document["runtime_events"] = events[:3]
+    else:
+        events[4].update(kind="failed", data={**events[1]["data"], "error_type": "ModelError"})
+    path.write_text(json.dumps(document))
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        assert rebuild(db, report, lambda: None) == Totals(1, 0, 1, 1)
+        assert report.errors == 0
+        interrupted = status == "running"
+        outcome = "incomplete" if interrupted else "failed"
+        assert db.execute(
+            """SELECT interrupted, t.status, l.status, l.error_type, retries, token_output,
+                      model_name, observed_llm_calls
+               FROM dim_conversation JOIN fact_tool_calls t USING (conversation_id)
+               JOIN fact_llm_calls l USING (conversation_id, tool_call_id)
+               JOIN dim_tool USING (tool_id) JOIN dim_model USING (model_id)"""
+        ).fetchall() == [(interrupted, outcome, outcome, None if interrupted else "ModelError",
+                          1, None, "same", 1)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []

@@ -25,17 +25,15 @@ def conversation(db: sqlite3.Connection, run: Conversation) -> None:
     )
 
 
-def tool(db: sqlite3.Connection, name: str, tool_type: ToolType | None) -> int:
-    identity = (name, tool_type or "unknown")
+def tool(db: sqlite3.Connection, name: str, tool_type: ToolType) -> int:
+    identity = (name, tool_type)
     db.execute("INSERT OR IGNORE INTO dim_tool (name, tool_type) VALUES (?, ?)", identity)
     return db.execute(
         "SELECT tool_id FROM dim_tool WHERE name = ? AND tool_type = ?", identity
     ).fetchone()[0]
 
 
-def model(db: sqlite3.Connection, endpoint: str | None, name: str | None) -> int | None:
-    if endpoint is None or name is None:
-        return None
+def model(db: sqlite3.Connection, endpoint: str, name: str) -> int:
     db.execute(
         "INSERT OR IGNORE INTO dim_model (endpoint, model_name) VALUES (?, ?)",
         (endpoint, name),

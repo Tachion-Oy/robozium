@@ -17,6 +17,7 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
     tools = [
         ("prompt_user", "replied"), ("prompt_user", "timed_out"), ("fetch", None),
         ("prompt_llm", None), ("prompt_llm", None), ("prompt_llm", None), ("prompt_llm", None),
+        ("prompt_user_at_start", None),
     ]
     events = [
         dict(event_id=str(i), sequence=i, created_at=time, category="tool", kind="succeeded",
@@ -37,6 +38,8 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
         dict(role="assistant", content='{"action":"stop"}', tool_call_id="4"),
         dict(role="assistant", content="{", tool_call_id="5"),
         dict(role="assistant", content="[]", tool_call_id="6"),
+        dict(role="user", caller="prompt_user_at_start", tool_call_id="7"),
+        dict(role="user", tool_call_id="2"),
     ]
     rows = [
         {"sequence": i, "message_id": str(i), "created_at": time, "content": "same", **m}
@@ -62,6 +65,7 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
             "system_message", "startup_context", "auto_load_banner", "error",
             "human_reply", "prompt_timeout", "tool_result", "error",
             "assistant_action", "assistant_action", "assistant_other", "assistant_other",
+            "prompt_result", "unknown",
         ]
         assert [row[1] for row in result if row[1]] == ["browse_web", "stop"]
         assert [row[2] for row in result] == [row["content"] for row in rows]
