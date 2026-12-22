@@ -25,7 +25,7 @@ def test_rebuild_uses_launch_metadata_and_classifies_old_and_new_logs(tmp_path):
         dict(role="user", caller="fetch", content=action),
         dict(role="user", caller="fetch", message_kind="startup_context"),
         dict(role="assistant", content=action),
-        dict(role="assistant", content='{"action":"stop","operation":3}'),
+        dict(role="assistant", content='{"action":"stop"}'),
         dict(role="assistant", content="{"),
         dict(role="assistant", content="[]"),
         dict(role="system"),
@@ -64,8 +64,9 @@ def test_rebuild_uses_launch_metadata_and_classifies_old_and_new_logs(tmp_path):
         assert db.execute(
             "SELECT message_kind FROM fact_messages WHERE conversation_id='other_2'"
         ).fetchone() == ("prompt_result",)
+        assert "operation" not in {row[1] for row in db.execute("PRAGMA table_info(fact_messages)")}
         result = db.execute(
-            """SELECT message_kind, action, operation, content FROM fact_messages
+            """SELECT message_kind, action, content FROM fact_messages
                WHERE conversation_id='current' ORDER BY sequence"""
         ).fetchall()
         assert [row[0] for row in result] == [
@@ -73,5 +74,5 @@ def test_rebuild_uses_launch_metadata_and_classifies_old_and_new_logs(tmp_path):
             "assistant_action", "assistant_action", "assistant_other", "assistant_other",
             "system_message", "error", "unknown",
         ]
-        assert [(a, op) for _, a, op, _ in result if a] == [("browse_web", "search"), ("stop", None)]
-        assert [row[3] for row in result] == [row["content"] for row in rows]
+        assert [a for _, a, _ in result if a] == ["browse_web", "stop"]
+        assert [row[2] for row in result] == [row["content"] for row in rows]

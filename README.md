@@ -248,8 +248,8 @@ orchestrator, Librarian and numbered web-searcher names have known defaults.
 Other legacy agent types are `unknown`. `fact_messages.message_kind` preserves
 explicit kinds and otherwise classifies the message using its role, caller and
 recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
-`prompt_result` rows may include timeouts. Assistant `action` and `operation`
-record requests. Check `fact_tool_calls` for actual execution.
+`prompt_result` rows may include timeouts. Tool arguments remain in the
+assistant message's `content` JSON. Check `fact_tool_calls` for actual execution.
 
 `dim_tool` groups calls by name and type. To read only messages produced by
 chained tools, filter on `passive`.

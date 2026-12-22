@@ -6,22 +6,17 @@ import sqlite3
 from ..models import Conversation, MessageRow
 
 
-def _action(row: MessageRow) -> tuple[str | None, str | None]:
+def _action(row: MessageRow) -> str | None:
     if row.role != "assistant":
-        return None, None
+        return None
     try:
         payload = json.loads(row.content)
     except (ValueError, RecursionError):
-        return None, None
+        return None
     if not isinstance(payload, dict):
-        return None, None
+        return None
     action = payload.get("action")
-    if not isinstance(action, str) or not action.strip():
-        return None, None
-    operation = payload.get("operation")
-    if not isinstance(operation, str) or not operation.strip():
-        operation = None
-    return action, operation
+    return action if isinstance(action, str) and action.strip() else None
 
 
 def _kind(row: MessageRow, action: str | None, outcome: str | None) -> str:
@@ -54,15 +49,15 @@ def insert_messages(db: sqlite3.Connection, run: Conversation, linked: set[str])
     }
     for row in run.messages:
         invocation = row.tool_call_id if row.tool_call_id in linked else None
-        action, operation = _action(row)
+        action = _action(row)
         kind = _kind(row, action, outcomes.get(invocation) if invocation else None)
         db.execute(
             """INSERT INTO fact_messages
                (conversation_id, message_id, sequence, created_at, role, message_kind,
-                caller, content, tool_call_id, action, operation)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                caller, content, tool_call_id, action)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 run.conversation_id, row.message_id, row.sequence, row.created_at,
-                row.role, kind, row.caller, row.content, invocation, action, operation,
+                row.role, kind, row.caller, row.content, invocation, action,
             ),
         )

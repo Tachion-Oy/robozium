@@ -20,7 +20,6 @@ CREATE TABLE fact_messages (
     role TEXT NOT NULL,
     message_kind TEXT NOT NULL,
     action TEXT,
-    operation TEXT,
     caller TEXT,
     content TEXT NOT NULL,
     tool_call_id TEXT,
