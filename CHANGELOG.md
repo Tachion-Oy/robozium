@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.7.2 - 2026-12-22
+
+- Filter messages, tool calls and model calls by the producing tool's type.
+  Conversation analytics keeps separate counts for active, passive (chained)
+  and default tools even when they share a name.
+- Use RoboZ 0.36.0 to record tool types. Updating the database rebuilds the
+  analytics tables and marks unclassified calls as `unknown`.
+
 ## 0.7.1 - 2026-12-22
 
 - Preserve project identity across folder renames. Conversation analytics now
