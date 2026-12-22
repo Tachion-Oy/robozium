@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pydantic import ValidationError
 
 from ..database.connection import schema
-from ..models import Conversation, Ingestion, Totals
+from ..models import Conversation, Ingestion, InvalidConversation, Totals
 from . import dimensions
 from .llm_calls import insert_calls
 from .messages import insert_messages
@@ -38,18 +38,13 @@ def rebuild(
                 linked = insert_tools(db, run)
                 insert_messages(db, run, linked)
                 insert_calls(db, run, linked)
-            except (sqlite3.IntegrityError, OverflowError):
+            except (InvalidConversation, sqlite3.IntegrityError, OverflowError) as error:
                 db.execute("ROLLBACK TO conversation")
-                report.report(source, "inconsistent messages or events, preserved in archive")
+                report.report(source, f"{error}, preserved in archive")
             db.execute("RELEASE conversation")
 
         check_stop()
         db.executescript(schema("indexes.sql"))
-        db.execute(
-            """DELETE FROM dim_project WHERE project_id GLOB 'legacy:*'
-               AND NOT EXISTS (SELECT 1 FROM conversation_metadata m
-                               WHERE m.project_id = dim_project.project_id)"""
-        )
         db.execute(
             """UPDATE dim_project SET first_conversation_at = (
                    SELECT min(started_at) FROM conversation_metadata m

@@ -1,19 +1,25 @@
 """Archive headers and the persisted fields used by conversation analytics."""
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from roboz.models import ToolType
+from roboz.models import AgentType, ToolType
 from roboz.runtime.persistence import RunStatus
+
+type Identifier = Annotated[str, Field(pattern=r"\S")]
+
+
+class InvalidConversation(ValueError):
+    """A relationship in an archived conversation cannot be represented faithfully."""
 
 
 class RunLabels(BaseModel):
     project_id: UUID | None = None
     project_name: str | None = None
-    agent_type: str | None = None
-    agent_family: str | None = None
+    agent_type: AgentType | None = None
+    agent_family: Identifier | None = None
 
 
 class RunMetadata(BaseModel):
@@ -22,9 +28,9 @@ class RunMetadata(BaseModel):
 
 class Header(BaseModel):
     metadata: RunMetadata = Field(default_factory=RunMetadata)
-    schema_version: Literal[5, 6]
-    conversation_id: str = Field(min_length=1)
-    agent_name: str = Field(min_length=1)
+    schema_version: Literal[6]
+    conversation_id: Identifier
+    agent_name: Identifier
     started_at: str
     ended_at: str | None = None
     status: RunStatus

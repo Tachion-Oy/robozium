@@ -21,11 +21,6 @@ def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> Non
         ).fetchone()
         if previous:
             if previous[0] == document.sha256:
-                db.execute(
-                    """UPDATE conversation_metadata SET project_id = ?
-                       WHERE conversation_id = ? AND project_id GLOB 'legacy:*'""",
-                    (document.project.project_id, header.conversation_id),
-                )
                 report.unchanged += 1
             else:
                 report.report(document.source_path, "content changed for an archived conversation ID")

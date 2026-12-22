@@ -228,24 +228,26 @@ The shared SQLite database lives at
 `tool-data/conversation_analytics/conversations.sqlite3` in the hub. Project
 file tools can read it. It keeps original conversation logs even after the
 Librarian prunes them or you remove a project. Repeat imports skip identical
-logs and flag changed content for the same conversation ID. Each update rebuilds
-message, tool and model tables from the archive. A malformed conversation
-stays in the archive and is reported as an issue. Other conversations remain
-queryable. Tool invocation links are
-available for v6 logs that recorded them. Run updates often enough to collect
-logs before the Librarian's retention limit takes effect.
+logs and flag changed content for the same conversation ID. Run updates often
+enough to collect logs before the Librarian's retention limit takes effect.
 
-The first update migrates the archive in place. Join `dim_conversation` to
-`dim_project` using `project_id` for the latest observed name and archive flag.
-The former `dim_conversation.project` column is removed. Original names remain
-in `conversation_metadata.project`. The earliest recorded conversation is
-`first_conversation_at`. An exact match with an archived log connects its old
-record to the project UUID. Unmatched history keeps a separate `legacy:` ID
-and unknown archive status.
+Start with a fresh analytics database. There is no migration for older archives.
+If you have one, keep a separate backup with the app closed before starting
+fresh. Only logs still present in the hub can be collected again.
 
-In SQLite, `dim_agent` groups runs by name, launch type and family. Historical
-orchestrator, Librarian and numbered web-searcher names have known defaults.
-Other legacy agent types are `unknown`. `fact_messages.message_kind` preserves
+Analytics uses current RoboZ **schema v6** logs. Unsupported versions and
+unreadable headers stay in `raw_conversations` as original bytes. Each update
+rebuilds the derived tables in one transaction. If a conversation has missing
+or inconsistent references, the update reports the reason, keeps the archived
+bytes and excludes that conversation from the results. Other conversations
+remain queryable.
+
+Join `dim_conversation` to `dim_project` using `project_id` for the latest observed
+name and archive flag. The name at launch is in `conversation_metadata.project`.
+The earliest recorded conversation is `first_conversation_at`. `dim_agent` uses
+the recorded agent name, launch type and family.
+
+`fact_messages.message_kind` preserves
 explicit kinds and otherwise classifies the message using its role, caller and
 recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
 `prompt_result` rows may include timeouts. Tool arguments remain in the
