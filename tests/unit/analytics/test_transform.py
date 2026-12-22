@@ -255,6 +255,29 @@ def test_bad_event_excludes_only_its_conversation_and_reports_reason(tmp_path, e
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+@pytest.mark.parametrize(("message", "reason"), [
+    ({"role": "assistant", "tool_call_id": None}, "message_requires_tool_call"),
+    ({"role": "user", "message_kind": "auto_loaded_skill", "tool_call_id": None},
+     "message_requires_tool_call"),
+    ({"role": "error", "tool_call_id": "absent"}, "unresolved tool_call_id"),
+    ({"role": "system", "tool_call_id": "absent"}, "unresolved tool_call_id"),
+    ({"role": "user", "tool_call_id": "absent"}, "unresolved tool_call_id"),
+])
+def test_message_with_invalid_link_rolls_back_tool_and_agent(tmp_path, message, reason):
+    sandbox = Sandbox(tmp_path).for_project("invalid")
+    path = _write_run(sandbox, "bad")
+    document = json.loads(path.read_bytes())
+    document["messages"][0].update(message)
+    path.write_text(json.dumps(document))
+    with archive(tmp_path / "tool-data") as db:
+        report = ingest(db, sandbox, lambda: None)
+        assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
+        assert report.errors == 1 and reason in report.issues[0]
+        assert db.execute("SELECT * FROM dim_agent").fetchall() == []
+        assert db.execute("SELECT * FROM dim_tool").fetchall() == []
+        assert db.execute("SELECT content FROM raw_conversations").fetchone() == (path.read_bytes(),)
+
+
 @pytest.mark.parametrize("event", [0, 1, 2])
 def test_reused_call_id_does_not_merge_two_invocations(tmp_path, event):
     sandbox = Sandbox(tmp_path).for_project("invalid")

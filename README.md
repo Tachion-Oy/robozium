@@ -247,7 +247,10 @@ name and archive flag. The name at launch is in `conversation_metadata.project`.
 The earliest recorded conversation is `first_conversation_at`. `dim_agent` uses
 the recorded agent name, launch type and family.
 
-`fact_messages.message_kind` preserves
+Each invocation is identified by `(conversation_id, tool_call_id)`. Only system
+messages, independent errors, startup context and automatic skill banners can
+omit the invocation ID. Errors raised by a tool keep their link. An automatically
+loaded skill's result also needs a link. `fact_messages.message_kind` preserves
 explicit kinds and otherwise classifies the message using its role, caller and
 recorded prompt outcome. Use `human_reply` to count confirmed replies. Tool
 arguments remain in the assistant message's `content` JSON. Check
@@ -273,6 +276,27 @@ For model calls, replace `fact_messages` with `fact_llm_calls` in the query.
 Each call links to its producing invocation and a model identified by endpoint
 and name. Retries count toward the same call. Informational notices are
 excluded. `observed_llm_calls` counts calls per tool name and type.
+
+<details>
+<summary>Conversation analytics relationships</summary>
+
+```mermaid
+erDiagram
+    raw_conversations ||--o| conversation_metadata : raw_id
+    dim_project ||--o{ conversation_metadata : project_id
+    conversation_metadata ||--o| dim_conversation : conversation_id
+    dim_project ||--o{ dim_conversation : project_id
+    dim_agent ||--o{ dim_conversation : agent_id
+    dim_conversation ||--o{ fact_tool_calls : conversation_id
+    dim_tool ||--o{ fact_tool_calls : tool_id
+    dim_conversation ||--o{ fact_messages : conversation_id
+    fact_tool_calls |o--o{ fact_messages : "conversation_id, tool_call_id"
+    dim_conversation ||--o{ fact_llm_calls : conversation_id
+    fact_tool_calls ||--o{ fact_llm_calls : "conversation_id, tool_call_id"
+    dim_model ||--o{ fact_llm_calls : model_id
+```
+
+</details>
 
 ## Private capabilities
 
