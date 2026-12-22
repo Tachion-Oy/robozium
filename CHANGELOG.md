@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.7.3 - 2026-12-22
+
+- The next conversation analytics update removes the `operation` column from
+  `fact_messages`. Use `action` for the requested tool and read tool arguments
+  such as `operation` from the original JSON in `content`.
+
 ## 0.7.2 - 2026-12-22
 
 - Filter messages, tool calls and model calls by the producing tool's type.
