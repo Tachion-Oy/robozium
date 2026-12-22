@@ -1,0 +1,98 @@
+import sqlite3
+
+import pytest
+
+from robozium.analytics.database.connection import archive
+from robozium.analytics.models import Ingestion
+from robozium.analytics.transform import rebuild
+
+
+@pytest.fixture
+def database(tmp_path):
+    with archive(tmp_path) as db:
+        rebuild(db, Ingestion(), lambda: None)
+        db.executescript("""
+            INSERT INTO dim_project (project_id, name) VALUES ('project', 'Review');
+            INSERT INTO raw_conversations (content, sha256, source_path)
+                VALUES (X'01', 'first', 'a.json'), (X'02', 'second', 'b.json');
+            INSERT INTO conversation_metadata
+                VALUES ('project', 'a', 1, 6, 'Review', 'agent', 'now', NULL, 'running', 1),
+                       ('project', 'b', 2, 6, 'Review', 'agent', 'now', NULL, 'running', 1);
+            INSERT INTO dim_agent VALUES (1, 'agent', 'root', 'agent');
+            INSERT INTO dim_conversation
+                VALUES ('a', 1, 'project', 'now', NULL, 'running', 1),
+                       ('b', 1, 'project', 'now', NULL, 'running', 1);
+            INSERT INTO dim_tool VALUES (1, 'generate', 'active', 0);
+            INSERT INTO dim_model VALUES (1, 'endpoint', 'model');
+            INSERT INTO fact_tool_calls
+                VALUES ('a', 'event', 'invocation', 1, 1, 'now', 'incomplete', NULL, NULL);
+        """)
+        yield db
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize(("table", "column", "absent"), [
+    ("conversation_metadata", "project_id", "missing"),
+    ("conversation_metadata", "raw_id", 99),
+    ("dim_conversation", "conversation_id", "missing"),
+    ("dim_conversation", "agent_id", 99),
+    ("dim_conversation", "project_id", "missing"),
+    ("fact_tool_calls", "conversation_id", "missing"),
+    ("fact_tool_calls", "tool_id", 99),
+    ("fact_messages", "conversation_id", "missing"),
+    ("fact_messages", "tool_call_id", "missing"),
+    ("fact_llm_calls", "conversation_id", "missing"),
+    ("fact_llm_calls", "tool_call_id", "missing"),
+    ("fact_llm_calls", "model_id", 99),
+])
+def test_required_references_reject_null_and_nonexistent_parents(database, table, column, absent):
+    if table == "fact_messages":
+        database.execute("""
+            INSERT INTO fact_messages
+            VALUES ('a', 'msg', 2, 'now', 'user', 'tool_result', NULL, 'generate', '', 'invocation')
+        """)
+    if table == "fact_llm_calls":
+        database.execute("""
+            INSERT INTO fact_llm_calls
+                (conversation_id, call_id, tool_call_id, model_id, sequence, created_at, status, retries)
+            VALUES ('a', 'call', 'invocation', 1, 2, 'now', 'incomplete', 0)
+        """)
+    conversation = "b" if table == "dim_conversation" else "a"
+    update = f"UPDATE {table} SET {column} = ? WHERE conversation_id = ?"
+    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL|message_requires_tool_call"):
+        database.execute(update, (None, conversation))
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        database.execute(update, (absent, conversation))
+
+
+@pytest.mark.parametrize("tool_type", [None, "", "unknown"])
+def test_tool_dimension_requires_a_recorded_graph_role(database, tool_type):
+    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL|CHECK"):
+        database.execute("INSERT INTO dim_tool (name, tool_type) VALUES ('generate', ?)", (tool_type,))
+
+
+def test_invocation_is_the_key_within_each_conversation(database):
+    insert = "INSERT INTO fact_tool_calls VALUES (?, ?, ?, 1, 2, 'now', 'failed', NULL, NULL)"
+    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
+        database.execute(insert, ("a", "other", None))
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        database.execute(insert, ("a", "other", "invocation"))
+    database.execute(insert, ("a", "event", "second"))
+    database.execute(insert, ("b", "event", "invocation"))
+    assert [row[1] for row in database.execute("PRAGMA table_info(fact_tool_calls)") if row[5]] == [
+        "conversation_id", "tool_call_id"
+    ]
+
+
+def test_message_and_model_cannot_use_another_conversations_invocation(database):
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        database.execute("""
+            INSERT INTO fact_messages
+            VALUES ('b', 'msg', 2, 'now', 'error', 'error', NULL, NULL, '', 'invocation')
+        """)
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        database.execute("""
+            INSERT INTO fact_llm_calls
+                (conversation_id, call_id, tool_call_id, model_id, sequence, created_at, status, retries)
+            VALUES ('b', 'call', 'invocation', 1, 2, 'now', 'incomplete', 0)
+        """)
