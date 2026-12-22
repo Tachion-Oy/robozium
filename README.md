@@ -251,6 +251,23 @@ recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
 `prompt_result` rows may include timeouts. Assistant `action` and `operation`
 record requests. Check `fact_tool_calls` for actual execution.
 
+`dim_tool` groups calls by name and type. To read only messages produced by
+chained tools, filter on `passive`.
+
+```sql
+SELECT m.*, t.name, t.tool_type
+FROM fact_messages m
+JOIN fact_tool_calls c USING (conversation_id, tool_call_id)
+JOIN dim_tool t USING (tool_id)
+WHERE t.tool_type = 'passive';
+```
+
+Use `active` for directly callable tools or `default` for scheduled tools.
+Assistant actions belong to the default `prompt_llm` call that produced them.
+Their `action` field names the requested tool. Older calls without a recorded
+type are `unknown`. For model calls, replace `fact_messages` with `fact_llm_calls`
+in the query. `observed_llm_calls` counts linked model calls per name and type.
+
 ## Private capabilities
 
 In **Environment**, drop a folder of tools and skills on the import row, or

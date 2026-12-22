@@ -24,6 +24,7 @@ def insert_tools(db: sqlite3.Connection, run: Conversation) -> set[str]:
 
     for (name, key), events in invocations.items():
         first, last = events[0], events[-1]
+        tool_type = first.data.tool_type or last.data.tool_type
         db.execute(
             """INSERT INTO fact_tool_calls
                (conversation_id, event_id, tool_call_id, tool_id, sequence,
@@ -31,7 +32,7 @@ def insert_tools(db: sqlite3.Connection, run: Conversation) -> set[str]:
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 run.conversation_id, first.event_id, key if key in linked else None,
-                dimensions.tool(db, name), first.sequence, first.created_at,
+                dimensions.tool(db, name, tool_type), first.sequence, first.created_at,
                 last.outcome, last.data.duration_ms, last.data.error_type,
             ),
         )

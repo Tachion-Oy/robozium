@@ -33,6 +33,8 @@ CREATE TABLE dim_model (
 
 CREATE TABLE dim_tool (
     tool_id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
-    observed_llm_calls INTEGER NOT NULL DEFAULT 0
+    name TEXT NOT NULL,
+    tool_type TEXT NOT NULL,
+    observed_llm_calls INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (name, tool_type)
 ) STRICT;

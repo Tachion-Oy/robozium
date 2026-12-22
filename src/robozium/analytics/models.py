@@ -5,6 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from roboz.models import ToolType
 from roboz.runtime.persistence import RunStatus
 
 
@@ -43,6 +44,7 @@ class MessageRow(BaseModel):
 class RuntimeEventData(BaseModel):
     input_outcome: str | None = None
     tool: str | None = None
+    tool_type: ToolType | None = None
     tool_call_id: str | None = None
     call_id: str | None = None
     endpoint: str | None = None
