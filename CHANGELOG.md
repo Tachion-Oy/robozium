@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.7.4 - 2026-12-22
+
+- Conversation analytics requires a fresh database. Back up the old database
+  with the app closed before starting fresh. Only logs still in the hub can
+  be collected again.
+- Index RoboZ schema v6 logs using recorded agent identities. Keep unsupported
+  log versions and invalid conversations in the raw archive and continue
+  indexing valid conversations.
+- Validate links between tool invocations, model calls, and messages. Count
+  retries as part of the original model call and exclude informational notices
+  from model-call totals.
+
 ## 0.7.3 - 2026-12-22
 
 - The next conversation analytics update removes the `operation` column from
