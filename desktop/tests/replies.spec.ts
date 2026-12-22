@@ -172,7 +172,10 @@ for (const failure of ["rejection", "refusal", "timeout"] as const) {
 		const editor = replyBox(page)
 		await editor.fill("Keep me")
 		await send(page).click()
-		if (failure === "timeout") await page.clock.fastForward(10_001)
+		if (failure === "timeout") {
+			await expect.poll(() => replies(backend)[0]?.body).toEqual({ prompt_id: "p1", content: "Keep me" })
+			await page.clock.fastForward(10_001)
+		}
 		await expect(page.getByRole("alert").filter({ hasText: "Reply failed" }))
 			.toContainText("Could not send your reply. Your draft has been kept.")
 		await expect(editor).toHaveValue("Keep me")
