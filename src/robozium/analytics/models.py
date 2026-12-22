@@ -5,7 +5,13 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from roboz.models import AgentType, ToolType
+from roboz.models import AgentType, MessageKind, Role, ToolType
+from roboz.runtime.observability import (
+    FailureKind,
+    LifecycleKind,
+    RuntimeEventCategory,
+    RuntimeEventKind,
+)
 from roboz.runtime.persistence import RunStatus
 
 type Identifier = Annotated[str, Field(pattern=r"\S")]
@@ -37,24 +43,24 @@ class Header(BaseModel):
 
 
 class MessageRow(BaseModel):
-    message_id: str
+    message_id: Identifier
     sequence: int
     created_at: str
-    role: str
+    role: Role
     content: str
     caller: str | None = None
-    message_kind: str | None = None
-    tool_call_id: str | None = None
+    message_kind: MessageKind | None = None
+    tool_call_id: Identifier | None = None
 
 
 class RuntimeEventData(BaseModel):
     input_outcome: str | None = None
-    tool: str | None = None
+    tool: Identifier | None = None
     tool_type: ToolType | None = None
-    tool_call_id: str | None = None
-    call_id: str | None = None
-    endpoint: str | None = None
-    model: str | None = None
+    tool_call_id: Identifier | None = None
+    call_id: Identifier | None = None
+    endpoint: Identifier | None = None
+    model: Identifier | None = None
     token_input: int | None = None
     token_output: int | None = None
     reasoning_tokens: int | None = None
@@ -64,18 +70,36 @@ class RuntimeEventData(BaseModel):
 
 
 class Event(BaseModel):
-    event_id: str
+    event_id: Identifier
     sequence: int
     created_at: str
-    category: str
-    kind: str
+    category: RuntimeEventCategory
+    kind: RuntimeEventKind
     data: RuntimeEventData = Field(default_factory=RuntimeEventData)
 
     @property
+    def is_model_notice(self) -> bool:
+        """Image omissions and provider failure notices do not represent calls."""
+        return self.category == "llm" and (
+            self.kind == "images_omitted"
+            or (self.kind == "failed" and self.data.model_fields_set <= {"tool_call_id"})
+        )
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.kind == LifecycleKind.SUCCEEDED or isinstance(self.kind, FailureKind)
+
+    @property
     def outcome(self) -> str:
-        if self.kind in ("started", "progress", "retrying"):
-            return "incomplete"
-        return self.kind
+        return self.kind if self.is_terminal else "incomplete"
+
+
+def append_call_event(events: list[Event], event: Event) -> None:
+    if events and event.kind == "started":
+        raise InvalidConversation(f"reused {event.category} call ID: repeated start")
+    if events and events[-1].is_terminal:
+        raise InvalidConversation(f"reused {event.category} call ID: event after completion")
+    events.append(event)
 
 
 class Conversation(Header):

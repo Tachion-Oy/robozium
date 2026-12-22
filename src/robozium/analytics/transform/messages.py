@@ -3,7 +3,7 @@
 import json
 import sqlite3
 
-from ..models import Conversation, MessageRow
+from ..models import Conversation, InvalidConversation, MessageRow
 
 
 def _action(row: MessageRow) -> str | None:
@@ -22,35 +22,37 @@ def _action(row: MessageRow) -> str | None:
 def _kind(row: MessageRow, action: str | None, outcome: str | None) -> str:
     if row.message_kind:
         return row.message_kind
-    if row.role == "assistant":
-        return "assistant_action" if action else "assistant_other"
-    if row.role == "system":
-        return "system_message"
-    if row.role == "error":
-        return "error"
-    if row.role == "user":
-        if outcome == "replied":
+    match row.role:
+        case "assistant":
+            return "assistant_action" if action else "assistant_other"
+        case "system":
+            return "system_message"
+        case "error":
+            return "error"
+        case "user" if outcome == "replied":
             return "human_reply"
-        if outcome == "timed_out":
+        case "user" if outcome == "timed_out":
             return "prompt_timeout"
-        if row.caller in ("prompt_user", "prompt_user_at_start"):
+        case "user" if row.caller in ("prompt_user", "prompt_user_at_start"):
             return "prompt_result"
-        if row.caller:
+        case "user" if row.caller:
             return "tool_result"
-    return "unknown"
+        case _:
+            return "unknown"
 
 
-def insert_messages(db: sqlite3.Connection, run: Conversation, linked: set[str]) -> None:
-    outcomes = {
-        event.data.tool_call_id: event.data.input_outcome
-        for event in run.runtime_events
-        if event.category == "tool" and event.kind == "succeeded"
-        and event.data.tool_call_id in linked and event.data.input_outcome
-    }
+def insert_messages(
+    db: sqlite3.Connection, run: Conversation, tool_outcomes: dict[str, str | None]
+) -> None:
     for row in run.messages:
-        invocation = row.tool_call_id if row.tool_call_id in linked else None
+        invocation = row.tool_call_id
+        outcome = None
+        if invocation is not None:
+            if invocation not in tool_outcomes:
+                raise InvalidConversation("message has an unresolved tool_call_id")
+            outcome = tool_outcomes[invocation]
         action = _action(row)
-        kind = _kind(row, action, outcomes.get(invocation) if invocation else None)
+        kind = _kind(row, action, outcome)
         db.execute(
             """INSERT INTO fact_messages
                (conversation_id, message_id, sequence, created_at, role, message_kind,

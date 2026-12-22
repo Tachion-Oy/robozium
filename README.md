@@ -249,9 +249,9 @@ the recorded agent name, launch type and family.
 
 `fact_messages.message_kind` preserves
 explicit kinds and otherwise classifies the message using its role, caller and
-recorded prompt outcome. Use `human_reply` to count confirmed replies. Older
-`prompt_result` rows may include timeouts. Tool arguments remain in the
-assistant message's `content` JSON. Check `fact_tool_calls` for actual execution.
+recorded prompt outcome. Use `human_reply` to count confirmed replies. Tool
+arguments remain in the assistant message's `content` JSON. Check
+`fact_tool_calls` for actual execution.
 
 `dim_tool` groups calls by name and type. To read only messages produced by
 chained tools, filter on `passive`.
@@ -266,9 +266,13 @@ WHERE t.tool_type = 'passive';
 
 Use `active` for directly callable tools or `default` for scheduled tools.
 Assistant actions belong to the default `prompt_llm` call that produced them.
-Their `action` field names the requested tool. Older calls without a recorded
-type are `unknown`. For model calls, replace `fact_messages` with `fact_llm_calls`
-in the query. `observed_llm_calls` counts linked model calls per name and type.
+Their `action` field names the requested tool. Every invocation must record a
+name and one of these three types.
+
+For model calls, replace `fact_messages` with `fact_llm_calls` in the query.
+Each call links to its producing invocation and a model identified by endpoint
+and name. Retries count toward the same call. Informational notices are
+excluded. `observed_llm_calls` counts calls per tool name and type.
 
 ## Private capabilities
 
