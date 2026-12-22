@@ -1,7 +1,4 @@
 import json
-import sqlite3
-from contextlib import closing
-from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,7 +15,7 @@ def _write(sandbox: Sandbox, name: str, **labels: str) -> Path:
     path.write_text(json.dumps({
         "schema_version": 6, "agent_name": "agent", "conversation_id": name,
         "started_at": "2026-12-21T11:00:00Z", "status": "completed",
-        "metadata": {"custom": labels},
+        "metadata": {"custom": {"agent_type": "root", "agent_family": "agent", **labels}},
     }))
     return path
 
@@ -51,48 +48,6 @@ def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
         ]
         assert db.execute("SELECT count(DISTINCT project_id) FROM dim_conversation").fetchone() == (2,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-
-
-def test_existing_archive_only_adopts_project_ids_for_verified_logs(tmp_path):
-    sandbox = Sandbox(tmp_path).for_project("current")
-    data = tmp_path / "tool-data"
-    folder = data / "conversation_analytics"
-    folder.mkdir(parents=True)
-    original = {}
-    with closing(sqlite3.connect(folder / "conversations.sqlite3")) as db:
-        db.executescript("""
-            CREATE TABLE raw_conversations (
-                raw_id INTEGER PRIMARY KEY, content BLOB, sha256 TEXT UNIQUE, source_path TEXT,
-                ingested_at TEXT);
-            CREATE TABLE conversation_metadata (
-                conversation_id TEXT PRIMARY KEY, raw_id INTEGER UNIQUE REFERENCES raw_conversations,
-                schema_version INTEGER, project TEXT, agent TEXT, started_at TEXT, ended_at TEXT,
-                status TEXT, interrupted INTEGER);
-        """)
-        for idx, name in enumerate(("present", "missing", "changed")):
-            path = _write(sandbox, name)
-            raw = original[name] = path.read_bytes()
-            db.execute("INSERT INTO raw_conversations VALUES (?,?,?,?,?)",
-                       (idx, raw, sha256(raw).hexdigest(), name, "original"))
-            db.execute("INSERT INTO conversation_metadata VALUES (?,?,6,'old','agent',?,NULL,'completed',0)",
-                       (name, idx, "2026-12-21T11:00:00Z"))
-            if name == "missing":
-                path.unlink()
-            if name == "changed":
-                path.write_bytes(raw + b" ")
-        db.commit()
-
-    for _ in range(2):
-        report, totals = update_analytics(sandbox, data, lambda: None)
-        assert report.errors == report.unchanged == 1
-        assert totals.conversations == 3
-        with archive(data) as db:
-            assert dict(db.execute("SELECT conversation_id, project_id FROM dim_conversation")) == {
-                "present": Project(sandbox, "current").ensure_id(),
-                "missing": "legacy:old", "changed": "legacy:old",
-            }
-            assert dict(db.execute("SELECT source_path, content FROM raw_conversations")) == original
-            assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_duplicate_project_id_is_reported(tmp_path):

@@ -602,9 +602,10 @@ def test_conversation_analytics_enabled_in_details_updates_shared_database(launc
     source = other.logs / "agent/2026/12/21/old.json"
     source.parent.mkdir(parents=True)
     source.write_text(json.dumps({
-        "schema_version": 5, "conversation_id": "old", "agent_name": "agent",
+        "schema_version": 6, "conversation_id": "old", "agent_name": "agent",
+        "metadata": {"custom": {"agent_type": "root", "agent_family": "agent"}},
         "status": "completed", "started_at": "2026-12-21T12:00:00Z",
-        "messages": [{"message_id": "one", "sequence": 1, "role": "user",
+        "messages": [{"message_id": "one", "sequence": 1, "role": "system",
                       "created_at": "2026-12-21T12:00:01Z", "content": "private-history"}],
     }))
     update = {"action": "update_conversation_analytics", "rationale": "refresh"}

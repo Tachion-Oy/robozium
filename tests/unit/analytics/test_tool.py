@@ -18,7 +18,8 @@ def test_repeated_updates_report_issues_and_retry_after_another_writer(tmp_path)
     folder = sandbox.project_logs_dir() / "agent/2026/12/21"
     folder.mkdir(parents=True)
     (folder / "closed.json").write_text(json.dumps({
-        "conversation_id": "closed", "schema_version": 5, "agent_name": "agent",
+        "conversation_id": "closed", "schema_version": 6, "agent_name": "agent",
+        "metadata": {"custom": {"agent_type": "root", "agent_family": "agent"}},
         "started_at": "2026-12-21T11:00:00Z", "status": "completed",
     }))
     with archive(data):

@@ -18,8 +18,9 @@ def _write(sandbox: Sandbox, name: str, status: str, project: str = "first") -> 
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
         "conversation_id": name,
-        "schema_version": 5,
+        "schema_version": 6,
         "agent_name": "agent",
+        "metadata": {"custom": {"agent_type": "root", "agent_family": "agent"}},
         "started_at": "2026-12-21T12:00:00Z",
         "status": status,
         "custom": "東京\u0000",
@@ -71,7 +72,7 @@ def test_invalid_documents_are_preserved_without_inventing_metadata(tmp_path):
     sandbox = Sandbox(tmp_path)
     path = _write(sandbox, "ok", "completed")
     path.with_name("bad.json").write_bytes(b"broken")
-    path.with_name("future.json").write_bytes(path.read_bytes().replace(b'"schema_version": 5', b'"schema_version": 99'))
+    path.with_name("future.json").write_bytes(path.read_bytes().replace(b'"schema_version": 6', b'"schema_version": 99'))
     with archive(tmp_path / "tool-data") as db:
         for _ in range(2):
             assert ingest(db, sandbox, lambda: None).errors == 2

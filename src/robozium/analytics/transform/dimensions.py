@@ -1,26 +1,17 @@
 """Register agent, tool and model identities as they appear."""
 
-import re
 import sqlite3
 
 from roboz.models import ToolType
 
-from ..models import Conversation
-
-
-def _identity(run: Conversation) -> tuple[str, str, str]:
-    name = run.agent_name
-    custom = run.metadata.custom
-    if custom.agent_type and custom.agent_family:
-        return name, custom.agent_type, custom.agent_family
-    if re.fullmatch(r"web_searcher_[1-9][0-9]*", name):
-        return name, "subagent", "web_searcher"
-    known = {"orchestrator": "root", "librarian": "background"}
-    return name, known.get(name, "unknown"), name
+from ..models import Conversation, InvalidConversation
 
 
 def conversation(db: sqlite3.Connection, run: Conversation) -> None:
-    identity = _identity(run)
+    labels = run.metadata.custom
+    if labels.agent_type is None or labels.agent_family is None:
+        raise InvalidConversation("missing agent_type or agent_family")
+    identity = (run.agent_name, labels.agent_type, labels.agent_family)
     db.execute(
         "INSERT OR IGNORE INTO dim_agent (name, agent_type, agent_family) VALUES (?, ?, ?)",
         identity,

@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS conversation_metadata (
     project_id TEXT NOT NULL REFERENCES dim_project,
     conversation_id TEXT PRIMARY KEY,
     raw_id INTEGER NOT NULL UNIQUE REFERENCES raw_conversations,
-    schema_version INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL CHECK (schema_version = 6),
     project TEXT NOT NULL,
     agent TEXT NOT NULL,
     started_at TEXT NOT NULL,
@@ -25,3 +25,5 @@ CREATE TABLE IF NOT EXISTS conversation_metadata (
     status TEXT NOT NULL,
     interrupted INTEGER NOT NULL CHECK (interrupted IN (0, 1))
 ) STRICT;
+
+CREATE INDEX IF NOT EXISTS metadata_by_project ON conversation_metadata (project_id, started_at);

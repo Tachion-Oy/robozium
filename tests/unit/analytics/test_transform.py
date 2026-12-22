@@ -115,27 +115,30 @@ def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
             assert db.execute("SELECT content FROM raw_conversations").fetchone() == (original,)
 
 
-def _write_run(sandbox: Sandbox, name: str, version: int) -> Path:
+def _write_run(sandbox: Sandbox, name: str, version: int = 6) -> Path:
     path = sandbox.project_logs_dir() / "agent/2026/12/21" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     time = "2026-12-21T12:00:00Z"
     link = {"tool_call_id": "one"}
+    tool_data = {"tool": "generate", "tool_type": "active", **link}
     model = {"model": "same", "endpoint": name, "call_id": "model-call", **link}
     events = [
-        ("tool", "started", {"tool": "generate", **link}),
+        ("tool", "started", tool_data),
         ("llm", "started", model),
         ("llm", "retrying", model),
         ("llm", "progress", {**model, "reasoning_tokens": 1}),
         ("llm", "succeeded", {**model, "token_input": 5, "token_output": 8,
                               "reasoning_tokens": 3, "duration_ms": 111}),
-        ("tool", "failed", {"tool": "generate", **link, "error_type": "ValueError"}),
-        ("llm", "images_omitted", {}),
+        ("tool", "failed", {**tool_data, "error_type": "ValueError"}),
+        ("llm", "images_omitted", {"endpoint": "other", "model": "text", **link}),
+        ("llm", "failed", link),
     ]
     path.write_text(json.dumps({
         "conversation_id": name, "schema_version": version, "agent_name": "agent",
+        "metadata": {"custom": {"agent_type": "root", "agent_family": "agent"}},
         "started_at": time, "status": "failed",
         "messages": [{"message_id": "msg", "sequence": 8, "created_at": time,
-                      "role": "tool", "content": "one\x00two", **link}],
+                      "role": "error", "content": "one\x00two", **link}],
         "runtime_events": [
             {"sequence": i, "event_id": str(i), "created_at": time,
              "category": category, "kind": kind, "data": data}
@@ -145,34 +148,41 @@ def _write_run(sandbox: Sandbox, name: str, version: int) -> Path:
     return path
 
 
-def test_mixed_versions_preserve_failures_and_count_retries_once(tmp_path):
+def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("mixed")
-    _write_run(sandbox, "v5", 5)
-    _write_run(sandbox, "v6", 6)
+    historical = _write_run(sandbox, "v5", 5).read_bytes()
+    _write_run(sandbox, "v6")
     with archive(tmp_path / "tool-data") as db:
         report = ingest(db, sandbox, lambda: None)
-        assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
+        assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
+        assert report.errors == report.imported == 1
+        assert "v5.json" in report.issues[0]
+        assert db.execute("SELECT schema_version FROM conversation_metadata").fetchall() == [(6,)]
+        assert db.execute(
+            "SELECT content FROM raw_conversations WHERE source_path LIKE '%/v5.json'"
+        ).fetchone() == (historical,)
         assert db.execute(
             """SELECT endpoint, model_name, retries, token_input, token_output,
                       reasoning_tokens, duration_ms, tool_call_id
                FROM fact_llm_calls JOIN dim_model USING (model_id) ORDER BY endpoint"""
         ).fetchall() == [
-            ("v5", "same", 1, 5, 8, 3, 111, None), ("v6", "same", 1, 5, 8, 3, 111, "one")
+            ("v6", "same", 1, 5, 8, 3, 111, "one")
         ]
         assert db.execute(
             """SELECT content, status, error_type, tool_type, observed_llm_calls FROM fact_messages
                JOIN fact_tool_calls USING (conversation_id, tool_call_id)
                JOIN dim_tool USING (tool_id)"""
-        ).fetchall() == [("one\x00two", "failed", "ValueError", "unknown", 1)]
+        ).fetchall() == [("one\x00two", "failed", "ValueError", "active", 1)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("cancel")
-    _write_run(sandbox, "first", 6)
+    _write_run(sandbox, "first")
     with archive(tmp_path / "tool-data") as db:
         report = ingest(db, sandbox, lambda: None)
         rebuild(db, report, lambda: None)
-        _write_run(sandbox, "second", 6)
+        _write_run(sandbox, "second")
         report = ingest(db, sandbox, lambda: None)
 
         def cancel():
@@ -187,11 +197,11 @@ def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
 
 def test_duplicate_message_only_excludes_its_conversation_on_every_rebuild(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("mixed")
-    bad = _write_run(sandbox, "bad", 6)
+    bad = _write_run(sandbox, "bad")
     document = json.loads(bad.read_bytes())
     document["messages"] *= 2
     bad.write_text(json.dumps(document))
-    _write_run(sandbox, "good", 6)
+    _write_run(sandbox, "good")
     with archive(tmp_path / "tool-data") as db:
         report = ingest(db, sandbox, lambda: None)
         bad.unlink()
