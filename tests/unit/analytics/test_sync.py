@@ -170,7 +170,7 @@ def test_savepoints_isolate_bad_rows_and_retry_after_batch_rollback(ctx):
         db.execute("""CREATE TRIGGER stop_batch BEFORE INSERT ON fact_messages
                       WHEN NEW.conversation_id = 'z21' BEGIN
                       SELECT RAISE(ROLLBACK, 'transaction failed'); END""")
-    with pytest.raises(sqlite3.Error):
+    with pytest.raises(sqlite3.IntegrityError, match="transaction failed"):
         sync_project(ctx)
     with archive(ctx.tool_data_dir) as db, db:
         assert db.execute("SELECT COUNT(*) FROM dim_conversation").fetchone() == (20,)

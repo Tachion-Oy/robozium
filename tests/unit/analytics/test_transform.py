@@ -13,8 +13,8 @@ from roboz.tools import stop
 
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.load.conversations import ingest
 from robozium.analytics.models import Totals
+from robozium.analytics.pipeline import ingest
 from robozium.analytics.transform import rebuild
 from robozium.api.run_manager import chat_log_sinks
 

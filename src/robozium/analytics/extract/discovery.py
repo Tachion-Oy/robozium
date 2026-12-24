@@ -53,7 +53,7 @@ def projects(
 def discover(
     ctx: AnalyticsContext, source: ProjectSource, report: Ingestion,
     versions: dict[str, Version], project_only: bool,
-) -> Iterator[Document]:
+) -> Iterator[tuple[Document, Version | None]]:
     cutoff_ns = time_ns()
     sandbox = ctx.sandbox
     root = sandbox.resolved_root
@@ -108,6 +108,6 @@ def discover(
             if version and not version.provisional:
                 report.report(document.source_path, "content changed for an archived conversation ID")
                 continue
-            yield document
+            yield document, version
     for cid in missing:
         report.report(cid, "missing provisional conversation log")

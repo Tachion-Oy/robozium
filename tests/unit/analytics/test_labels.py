@@ -6,8 +6,8 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.load.conversations import ingest
 from robozium.analytics.models import Totals
+from robozium.analytics.pipeline import ingest
 from robozium.analytics.transform import rebuild
 
 

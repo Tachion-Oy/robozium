@@ -6,8 +6,9 @@ from hashlib import sha256
 from pathlib import Path
 
 from pydantic import ValidationError
+from roboz.runtime.persistence import active_marker_paths
 
-from ..models import Document, Header, ProjectSource
+from ..models import Document, Header, InvalidConversation, ProjectSource
 
 
 def read_document(
@@ -33,3 +34,16 @@ def read_document(
     return Document(
         project, relative.as_posix(), content, sha256(content).hexdigest(), header, active, info
     )
+
+
+def verify_document(root: Path, doc: Document) -> None:
+    """Reject file or marker changes before releasing the conversation savepoint."""
+    path = root / doc.source_path
+    if doc.header and doc.header.status == "running":
+        agent = path.parents[3]
+        markers = active_marker_paths(agent.parent, [agent.name])
+        if doc.active != any(marker.stem == path.stem for marker in markers):
+            raise InvalidConversation("activity changed during synchronization")
+    current = path.lstat()
+    if not os.path.samestat(doc.info, current) or current.st_ctime_ns != doc.info.st_ctime_ns:
+        raise InvalidConversation("log changed during synchronization")

@@ -12,6 +12,8 @@ def insert_facts(db: sqlite3.Connection, run: PreparedConversation) -> None:
     try:
         _insert(db, run)
     except (sqlite3.IntegrityError, OverflowError) as error:
+        if not db.in_transaction:
+            raise
         db.execute("ROLLBACK TO facts")
         db.execute("RELEASE facts")
         raise InvalidConversation(str(error)) from error

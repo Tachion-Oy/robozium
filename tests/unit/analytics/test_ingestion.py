@@ -12,7 +12,7 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.load.conversations import ingest
+from robozium.analytics.pipeline import ingest
 
 
 def _write(sandbox: Sandbox, name: str, status: str, project: str = "first") -> Path:

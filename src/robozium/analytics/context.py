@@ -26,12 +26,14 @@ class AnalyticsContext:
 
     @contextmanager
     def writer(self) -> Iterator[sqlite3.Connection]:
+        """Commit on success. Closing the archive rolls back any unfinished transaction."""
         self.check_stop()
         while not self.lock.acquire(timeout=0.1):
             self.check_stop()
         try:
             self.check_stop()
-            with archive(self.tool_data_dir) as db, db:
+            with archive(self.tool_data_dir) as db:
                 yield db
+                db.commit()
         finally:
             self.lock.release()
