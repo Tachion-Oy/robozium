@@ -1,10 +1,13 @@
 import json
+from threading import Lock
 
+from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
+from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.load.conversations import ingest
 from robozium.analytics.models import Totals
+from robozium.analytics.pipeline import ingest
 from robozium.analytics.transform import rebuild
 
 
@@ -50,8 +53,9 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
                messages=rows, metadata={"custom": {"agent_type": "nested", "agent_family": "reviewer"}})
     (logs / "current.json").write_text(json.dumps(run))
 
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, len(rows), len(events), 0)
         assert report.errors == 0
         assert db.execute("SELECT name, agent_type, agent_family FROM dim_agent").fetchall() == [
@@ -81,8 +85,9 @@ def test_agent_name_cannot_substitute_for_launch_identity(tmp_path):
         "agent_name": "orchestrator", "conversation_id": "unlabelled", "schema_version": 6,
         "started_at": "2026-12-21T12:00:00Z", "status": "completed",
     }))
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
         assert report.errors == 1 and "agent_type" in report.issues[0]
         assert db.execute("SELECT * FROM dim_agent").fetchall() == []

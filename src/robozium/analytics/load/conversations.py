@@ -1,62 +1,71 @@
-"""Archive each conversation independently, keeping the first version intact."""
+"""Insert new logs and replace provisional conversations in the caller's savepoint."""
 
 import sqlite3
-from collections.abc import Callable
 
-from roboz.runtime.persistence import RunStatus
-from roboz.shed.sandbox import Sandbox
-
-from ..extract.discovery import discover
-from ..models import Document, Ingestion, ProjectSource
+from ..models import InvalidConversation
+from ..transform.facts import insert_facts
+from ..transform.prepare import ConversationChange
 from .metadata import insert_metadata
 
 
-def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> None:
-    header = document.header
-    if header is not None:
-        previous = db.execute(
-            """SELECT sha256 FROM conversation_metadata
-               JOIN raw_conversations USING (raw_id) WHERE conversation_id = ?""",
-            (header.conversation_id,),
-        ).fetchone()
-        if previous:
-            if previous[0] == document.sha256:
-                report.unchanged += 1
-            else:
-                report.report(document.source_path, "content changed for an archived conversation ID")
-            return
-
+def insert_conversation(db: sqlite3.Connection, change: ConversationChange) -> str | None:
+    """Return a warning if a finished log can be archived only without its facts."""
+    doc = change.document
+    header = doc.header
     db.execute(
         """INSERT INTO raw_conversations (content, sha256, source_path)
            VALUES (?, ?, ?) ON CONFLICT (sha256) DO NOTHING""",
-        (document.content, document.sha256, document.source_path),
+        (doc.content, doc.sha256, doc.source_path),
     )
     if header is None:
-        report.report(document.source_path, "invalid or unsupported log archived as raw bytes")
-        return
+        return None
     raw_id, = db.execute(
-        "SELECT raw_id FROM raw_conversations WHERE sha256 = ?", (document.sha256,)
+        "SELECT raw_id FROM raw_conversations WHERE sha256 = ?", (doc.sha256,)
     ).fetchone()
-    insert_metadata(db, raw_id, document.project, header)
-    report.imported += 1
-    if header.status == RunStatus.RUNNING:
-        report.interrupted += 1
+    insert_metadata(db, raw_id, doc.project, header, doc.interrupted)
+    if change.facts:
+        try:
+            insert_facts(db, change.facts)
+        except InvalidConversation as error:
+            if doc.active:
+                raise
+            return f"{error}, preserved in archive"
+    return None
 
 
-def ingest(
-    db: sqlite3.Connection, sandbox: Sandbox, check_stop: Callable[[], None]
-) -> Ingestion:
-    """Commit a complete raw record and its metadata before advancing to the next file."""
-    report = Ingestion()
-    for document in discover(sandbox, report, check_stop):
-        with db:
-            if isinstance(document, ProjectSource):
-                db.execute(
-                    """INSERT INTO dim_project (project_id, name, archived) VALUES (?, ?, ?)
-                       ON CONFLICT(project_id) DO UPDATE SET
-                           name = excluded.name, archived = excluded.archived""",
-                    (document.project_id, document.name, document.archived),
-                )
-            else:
-                _store(db, document, report)
-    return report
+def replace_conversation(db: sqlite3.Connection, change: ConversationChange) -> None:
+    doc = change.document
+    header = doc.header
+    assert header is not None and change.facts is not None
+    cid = header.conversation_id
+    row = db.execute(
+        """SELECT raw_id FROM conversation_metadata AS m JOIN raw_conversations USING (raw_id)
+           JOIN dim_conversation USING (conversation_id) JOIN dim_agent USING (agent_id)
+           WHERE conversation_id = ? AND m.project_id = ? AND m.started_at = ?
+           AND name = ? AND agent_type = ? AND agent_family = ?
+           AND m.status = 'running' AND m.interrupted = 0 AND sha256 = ?""",
+        (cid, doc.project.project_id, header.started_at, *change.facts.agent, change.previous_digest),
+    ).fetchone()
+    if row is None:
+        raise InvalidConversation("stale conversation version or changed identity")
+    models = db.execute(
+        "SELECT DISTINCT model_id FROM fact_llm_calls WHERE conversation_id = ?", (cid,)
+    ).fetchall()
+    for table in ("fact_messages", "fact_llm_calls", "fact_tool_calls", "dim_conversation"):
+        db.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (cid,))
+    db.execute(
+        """UPDATE raw_conversations SET content = ?, sha256 = ?, source_path = ?,
+               ingested_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE raw_id = ?""",
+        (doc.content, doc.sha256, doc.source_path, row[0]),
+    )
+    db.execute(
+        """UPDATE conversation_metadata SET status = ?, ended_at = ?, interrupted = ?
+           WHERE conversation_id = ?""",
+        (header.status, header.ended_at, doc.interrupted, cid),
+    )
+    insert_facts(db, change.facts)
+    db.executemany(
+        """DELETE FROM dim_model WHERE model_id = ? AND NOT EXISTS
+           (SELECT 1 FROM fact_llm_calls WHERE model_id = dim_model.model_id)""",
+        models,
+    )

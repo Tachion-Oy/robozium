@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from threading import Lock
 
 import pytest
 from roboz.agent import Agent
@@ -10,9 +11,10 @@ from roboz.shed.sandbox import Sandbox
 from roboz.tooling.decorators import tool
 from roboz.tools import stop
 
+from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.load.conversations import ingest
 from robozium.analytics.models import Totals
+from robozium.analytics.pipeline import ingest
 from robozium.analytics.transform import rebuild
 from robozium.api.run_manager import chat_log_sinks
 
@@ -46,8 +48,9 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
     (log,) = logs.rglob("*.json")
     source = json.loads(log.read_bytes())
     assert source["schema_version"] == 6
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         log.unlink()
         totals = rebuild(db, report, lambda: None)
         assert report.errors == 0
@@ -97,8 +100,9 @@ def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
     agent.invoke()
     (log,) = logs.rglob("*.json")
     original = log.read_bytes()
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         for _ in range(2):
             assert rebuild(db, report, lambda: None) == Totals(1, 4, 3, 2)
             assert db.execute(
@@ -152,8 +156,9 @@ def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_pa
     sandbox = Sandbox(tmp_path).for_project("mixed")
     historical = _write_run(sandbox, "v5", 5).read_bytes()
     _write_run(sandbox, "v6")
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
         assert report.errors == report.imported == 1
         assert "v5.json" in report.issues[0]
@@ -179,18 +184,22 @@ def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_pa
 def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("cancel")
     _write_run(sandbox, "first")
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         rebuild(db, report, lambda: None)
-        _write_run(sandbox, "second")
-        report = ingest(db, sandbox, lambda: None)
+    _write_run(sandbox, "second")
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
 
         def cancel():
             raise InterruptedError
 
         with pytest.raises(InterruptedError):
             rebuild(db, report, cancel)
-        assert db.execute("SELECT conversation_id FROM fact_messages").fetchall() == [("first",)]
+        assert db.execute("SELECT conversation_id FROM fact_messages ORDER BY 1").fetchall() == [
+            ("first",), ("second",)
+        ]
         assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
         assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
 
@@ -202,8 +211,9 @@ def test_duplicate_message_only_excludes_its_conversation_on_every_rebuild(tmp_p
     document["messages"] *= 2
     bad.write_text(json.dumps(document))
     _write_run(sandbox, "good")
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         bad.unlink()
         for attempt in (1, 2):
             assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
@@ -241,8 +251,9 @@ def test_bad_event_excludes_only_its_conversation_and_reports_reason(tmp_path, e
     original = json.dumps(document, indent=2).encode()
     bad.write_bytes(original)
     _write_run(sandbox, "good")
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         bad.unlink()
         assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
         assert report.errors == 1
@@ -269,8 +280,9 @@ def test_message_with_invalid_link_rolls_back_tool_and_agent(tmp_path, message, 
     document = json.loads(path.read_bytes())
     document["messages"][0].update(message)
     path.write_text(json.dumps(document))
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
         assert report.errors == 1 and reason in report.issues[0]
         assert db.execute("SELECT * FROM dim_agent").fetchall() == []
@@ -286,8 +298,9 @@ def test_reused_call_id_does_not_merge_two_invocations(tmp_path, event):
     events = document["runtime_events"]
     events.append({**events[event], "sequence": 9, "event_id": "again"})
     path.write_text(json.dumps(document))
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
         assert report.errors == 1 and "reused" in report.issues[0]
 
@@ -304,8 +317,9 @@ def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, statu
     else:
         events[4].update(kind="failed", data={**events[1]["data"], "error_type": "ModelError"})
     path.write_text(json.dumps(document))
-    with archive(tmp_path / "tool-data") as db:
-        report = ingest(db, sandbox, lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    report = ingest(ctx)
+    with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, 0, 1, 1)
         assert report.errors == 0
         interrupted = status == "running"

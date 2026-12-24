@@ -1,7 +1,8 @@
 """Archive headers and the persisted fields used by conversation analytics."""
 
 from dataclasses import dataclass, field
-from typing import Annotated, Literal
+from os import stat_result
+from typing import Annotated, Literal, NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -122,6 +123,11 @@ class ProjectSource:
     archived: bool
 
 
+class Version(NamedTuple):
+    digest: str
+    provisional: bool
+
+
 @dataclass(frozen=True)
 class Document:
     project: ProjectSource
@@ -129,6 +135,12 @@ class Document:
     content: bytes
     sha256: str
     header: Header | None
+    active: bool
+    info: stat_result
+
+    @property
+    def interrupted(self) -> bool:
+        return self.header is not None and self.header.status == RunStatus.RUNNING and not self.active
 
 
 @dataclass

@@ -2,11 +2,25 @@
 
 import sqlite3
 
+from ..models import InvalidConversation
 from . import dimensions
 from .prepare import PreparedConversation
 
 
 def insert_facts(db: sqlite3.Connection, run: PreparedConversation) -> None:
+    db.execute("SAVEPOINT facts")
+    try:
+        _insert(db, run)
+    except (sqlite3.IntegrityError, OverflowError) as error:
+        if not db.in_transaction:
+            raise
+        db.execute("ROLLBACK TO facts")
+        db.execute("RELEASE facts")
+        raise InvalidConversation(str(error)) from error
+    db.execute("RELEASE facts")
+
+
+def _insert(db: sqlite3.Connection, run: PreparedConversation) -> None:
     dimensions.conversation(db, run)
     cid = run.conversation_id
     tools = dict.fromkeys((t.name, t.tool_type) for t in run.tools)
