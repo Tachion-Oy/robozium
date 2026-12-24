@@ -30,6 +30,7 @@ class AnalyticsContext:
     tool_data_dir: Path
     pipe: EventPipe
     shared: AnalyticsSharedState
+    writer_timeout: float = 0.25
 
     def check_stop(self) -> None:
         for signal in self.pipe.control_signals:

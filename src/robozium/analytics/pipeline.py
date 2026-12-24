@@ -26,7 +26,7 @@ def update_analytics(ctx: AnalyticsContext) -> tuple[Ingestion, Totals]:
 @contextmanager
 def _project_writer(ctx: AnalyticsContext) -> Iterator[sqlite3.Connection]:
     ctx.check_stop()
-    with ctx.shared.writer(timeout=0.25), archive(ctx.tool_data_dir) as db:
+    with ctx.shared.writer(timeout=ctx.writer_timeout), archive(ctx.tool_data_dir) as db:
         ctx.check_stop()
         yield db
 

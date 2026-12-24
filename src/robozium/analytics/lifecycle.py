@@ -21,7 +21,8 @@ def finalize(
 ) -> None:
     """Finalize even after cancellation, independently of the stopped agents' signals."""
     try:
-        report = sync_project(AnalyticsContext(sandbox, storage, EventPipe(), shared), only=ids)
+        ctx = AnalyticsContext(sandbox, storage, EventPipe(), shared, writer_timeout=-1)
+        report = sync_project(ctx, only=ids)
         if report.errors:
             logger.warning("Analytics finalization reported %d issues", report.errors)
     except (OSError, sqlite3.Error, ValueError, RuntimeError) as error:

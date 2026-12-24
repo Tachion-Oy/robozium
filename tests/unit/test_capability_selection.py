@@ -711,3 +711,36 @@ def test_invalid_selection_for_a_run_changes_and_saves_nothing(launch_api):
         assert not hub.project("alpha").capabilities_file.exists()
     finally:
         manager.shutdown()
+
+
+@pytest.mark.parametrize("cancel_project", [True, False], ids=["cancel", "shutdown"])
+def test_final_sync_archives_both_agents_after_workers_exit(launch_api, cancel_project):
+    from robozium.analytics.database.connection import archive
+    from robozium.analytics.maintenance.aggregates import totals
+    from robozium.analytics.maintenance.rebuild import rebuild
+    from robozium.analytics.models import Ingestion
+
+    hub, _, _ = launch_api
+    manager, client, _ = scripted_api(hub, [WAIT])
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        assert not manager.get_run(run_id)["capabilities"]["conversation_analytics"]
+        with client.app.state.hub.analytics_shared.writer(timeout=5):
+            if cancel_project:
+                manager.cancel_runs_for_project("alpha")
+                wait_for_status(client, run_id, "cancelled")
+            assert not manager.shutdown(timeout_s=0.75)
+    finally:
+        assert manager.shutdown()
+
+    logs = hub.project("alpha").logs
+    contents = {path.read_bytes() for path in logs.rglob("*.json")}
+    assert {json.loads(raw)["agent_name"] for raw in contents} == {"orchestrator", "librarian"}
+    with archive(hub.tool_data_dir(hub.settings.sandbox)) as db:
+        assert {row[0] for row in db.execute("SELECT content FROM raw_conversations")} == contents
+        assert db.execute("SELECT COUNT(*) FROM dim_conversation WHERE status = 'running'").fetchone() == (0,)
+        before = totals(db)
+        assert before.conversations == 2 and before.tool_calls > 0
+        assert rebuild(db, Ingestion(), lambda: None) == before
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
