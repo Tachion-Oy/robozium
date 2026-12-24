@@ -1,14 +1,30 @@
 """Count one model call across its start, progress, retries and final outcome."""
 
-import sqlite3
 from collections import defaultdict
-from collections.abc import Set
+from collections.abc import Iterator, Set
+from typing import NamedTuple
 
 from ..models import Conversation, Event, InvalidConversation, append_call_event
-from . import dimensions
 
 
-def insert_calls(db: sqlite3.Connection, run: Conversation, tool_ids: Set[str]) -> None:
+class ModelCall(NamedTuple):
+    call_id: str
+    invocation: str
+    endpoint: str
+    model: str
+    sequence: int
+    created_at: str
+    status: str
+    retries: int
+    token_input: int | None
+    token_output: int | None
+    reasoning_tokens: int | None
+    duration_ms: int | None
+    finish_reason: str | None
+    error_type: str | None
+
+
+def calls_for(run: Conversation, tool_ids: Set[str]) -> Iterator[ModelCall]:
     calls: dict[str, list[Event]] = defaultdict(list)
     for event in run.runtime_events:
         if event.category != "llm" or event.is_model_notice:
@@ -31,17 +47,9 @@ def insert_calls(db: sqlite3.Connection, run: Conversation, tool_ids: Set[str]) 
         ):
             raise InvalidConversation("inconsistent tool_call_id, endpoint or model for one call_id")
         data = last.data
-        db.execute(
-            """INSERT INTO fact_llm_calls
-               (conversation_id, call_id, tool_call_id, model_id, sequence, created_at,
-                status, retries, token_input, token_output, reasoning_tokens, duration_ms,
-                finish_reason, error_type)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                run.conversation_id, call_id, invocation, dimensions.model(db, endpoint, model),
-                first.sequence, first.created_at, last.outcome,
-                sum(event.kind == "retrying" for event in events),
-                data.token_input, data.token_output, data.reasoning_tokens,
-                data.duration_ms, data.finish_reason, data.error_type,
-            ),
+        yield ModelCall(
+            call_id, invocation, endpoint, model, first.sequence, first.created_at,
+            last.outcome, sum(event.kind == "retrying" for event in events),
+            data.token_input, data.token_output, data.reasoning_tokens,
+            data.duration_ms, data.finish_reason, data.error_type,
         )

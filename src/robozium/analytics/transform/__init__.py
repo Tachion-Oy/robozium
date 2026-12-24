@@ -6,11 +6,9 @@ from collections.abc import Callable
 from pydantic import ValidationError
 
 from ..database.connection import schema
-from ..models import Conversation, Ingestion, InvalidConversation, Totals
-from . import dimensions
-from .llm_calls import insert_calls
-from .messages import insert_messages
-from .tool_calls import insert_tools
+from ..load.facts import insert_facts
+from ..models import Ingestion, InvalidConversation, Totals
+from .prepare import prepare
 
 
 def rebuild(
@@ -27,7 +25,10 @@ def rebuild(
                 "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
             ).fetchone()
             try:
-                run = Conversation.model_validate_json(content)
+                run = prepare(content)
+            except InvalidConversation as error:
+                report.report(source, f"{error}, preserved in archive")
+                continue
             except ValidationError as error:
                 issue = error.errors(include_input=False)[0]
                 field = ".".join(map(str, issue["loc"]))
@@ -35,12 +36,8 @@ def rebuild(
                 continue
             db.execute("SAVEPOINT conversation")
             try:
-                run.runtime_events.sort(key=lambda event: event.sequence)
-                dimensions.conversation(db, run)
-                tool_outcomes = insert_tools(db, run)
-                insert_messages(db, run, tool_outcomes)
-                insert_calls(db, run, tool_outcomes.keys())
-            except (InvalidConversation, sqlite3.IntegrityError, OverflowError) as error:
+                insert_facts(db, run)
+            except (sqlite3.IntegrityError, OverflowError) as error:
                 db.execute("ROLLBACK TO conversation")
                 report.report(source, f"{error}, preserved in archive")
             db.execute("RELEASE conversation")
