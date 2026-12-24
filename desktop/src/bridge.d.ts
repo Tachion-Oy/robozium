@@ -35,6 +35,7 @@ export interface DesktopBridge {
 	retryBackend(): Promise<void>
 	restartApp(): Promise<void>
 	onClosing(listener: () => void): () => void
+	onWindowHidden(listener: () => void): () => void
 	getVersion(): Promise<string>
 	painted(): Promise<void>
 	writeClipboardText(text: string): Promise<void>

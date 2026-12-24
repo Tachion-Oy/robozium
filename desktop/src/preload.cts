@@ -15,6 +15,11 @@ const bridge: DesktopBridge = {
 		ipcRenderer.on("desktop:closing", handler)
 		return () => { ipcRenderer.off("desktop:closing", handler) }
 	},
+	onWindowHidden: listener => {
+		const handler = () => listener()
+		ipcRenderer.on("desktop:window-hidden", handler)
+		return () => { ipcRenderer.off("desktop:window-hidden", handler) }
+	},
 	getVersion: () => ipcRenderer.invoke("desktop:version"),
 	painted: () => ipcRenderer.invoke("desktop:painted"),
 	writeClipboardText: text => ipcRenderer.invoke("desktop:write-clipboard-text", text),

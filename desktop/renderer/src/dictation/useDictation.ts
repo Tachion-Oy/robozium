@@ -1,29 +1,31 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { ApiError, type DesktopApiClient } from "../api/client"
 import { RequestTimeoutError, withDeadline } from "../api/request"
 import { showErrorToast, showNotificationToast } from "../feedback/notices"
 import { TRANSCRIPTION_TIMEOUT_MS, transcribeAudio } from "./transcription-api"
 
-export type UseDictationResult = {
+export interface UseDictationResult {
 	isRecording: boolean
 	audioLevel: number
 	isTranscribing: boolean
 	toggle: () => void
 }
 
-type UseDictationOptions = {
+interface UseDictationOptions {
 	client: DesktopApiClient
+	runId: string | null
+	editorVisible: boolean
 	onTranscript: (text: string) => void
 }
 
-type RecordingSession = {
-	recorder: MediaRecorder
-	stream: MediaStream
+interface Recording {
+	audio: Promise<Blob>
+	stop: () => void
 }
 
-type RecordingSessionHandlers = {
-	onChunk: (chunk: Blob) => void
-	onStop: (session: RecordingSession) => void
+interface DictationSession {
+	controller: AbortController
+	recording: "pending" | Recording | null
 }
 
 type AudioLevelMonitor = {
@@ -33,6 +35,7 @@ type AudioLevelMonitor = {
 	frameId: number
 }
 
+const MAX_RECORDING_MINUTES = 5
 const SETUP_STATUSES = new Set([409, 423])
 const AUDIO_LEVEL_SEGMENTS = 6
 const AUDIO_NOISE_FLOOR = 0.02
@@ -120,93 +123,64 @@ function stopAudioLevelMonitor(monitor: AudioLevelMonitor | null) {
 	void ignoreAudioContextError(() => monitor.audioContext.close())
 }
 
-function stopTracks(stream: MediaStream | null) {
-	stream?.getTracks().forEach((track) => track.stop())
+function stopTracks(stream: MediaStream) {
+	stream.getTracks().forEach(track => track.stop())
 }
 
-function stopRecording(session: RecordingSession | null) {
-	if (!session || session.recorder.state === "inactive") return
-
-	session.recorder.stop()
-}
-
-function discardRecording(session: RecordingSession | null) {
-	if (!session) return
-
-	session.recorder.ondataavailable = null
-	session.recorder.onstop = null
-	stopRecording(session)
-	stopTracks(session.stream)
-}
-
-function createAudioBlob(chunks: Blob[], recorder: MediaRecorder) {
-	return new Blob(chunks, {
-		type: recorder.mimeType || "audio/webm",
+function recordAudio(stream: MediaStream, onLevel: (level: number) => void): Recording {
+	const recorder = new MediaRecorder(stream)
+	const chunks: Blob[] = []
+	const audio = new Promise<Blob>(resolve => {
+		recorder.ondataavailable = event => {
+			if (event.data.size > 0) chunks.push(event.data)
+		}
+		recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }))
 	})
-}
-
-async function startRecordingSession({
-	onChunk,
-	onStop,
-}: RecordingSessionHandlers): Promise<
-	{ session: RecordingSession } | { error: string }
-> {
-	if (!navigator.mediaDevices?.getUserMedia) {
-		return { error: "Microphone is not available." }
-	}
-
-	let stream: MediaStream
-	try {
-		stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-	} catch {
-		return { error: "Microphone permission was denied." }
-	}
-
-	let recorder: MediaRecorder
-	try {
-		recorder = new MediaRecorder(stream)
-	} catch {
-		stopTracks(stream)
-		return { error: "Audio recording is not available." }
-	}
-
-	const session = { recorder, stream }
-	recorder.ondataavailable = (event) => {
-		if (event.data.size > 0) onChunk(event.data)
-	}
-	recorder.onstop = () => onStop(session)
 	recorder.start()
-
-	return { session }
+	const monitor = startAudioLevelMonitor(stream, onLevel)
+	const timer = setTimeout(() => {
+		stop()
+		showNotificationToast({
+			tone: "warning",
+			title: "Maximum recording time reached",
+			message: `Recording stopped after ${MAX_RECORDING_MINUTES} minutes.`,
+		})
+	}, MAX_RECORDING_MINUTES * 60_000)
+	let stopped = false
+	function stop() {
+		if (stopped) return
+		stopped = true
+		clearTimeout(timer)
+		if (recorder.state !== "inactive") recorder.stop()
+		stopTracks(stream)
+		stopAudioLevelMonitor(monitor)
+	}
+	return { audio, stop }
 }
 
 export function useDictation({
 	client,
+	runId,
+	editorVisible,
 	onTranscript,
 }: UseDictationOptions): UseDictationResult {
 	const [isRecording, setIsRecording] = useState(false)
 	const [audioLevel, setAudioLevel] = useState(0)
 	const [isTranscribing, setIsTranscribing] = useState(false)
 
-	const sessionRef = useRef<RecordingSession | null>(null)
-	const audioLevelMonitorRef = useRef<AudioLevelMonitor | null>(null)
-	const chunksRef = useRef<Blob[]>([])
-	const abortControllerRef = useRef<AbortController | null>(null)
-	const cancelledRef = useRef(false)
+	const sessionRef = useRef<DictationSession | null>(null)
 
-	async function transcribe(audio: Blob) {
-		const controller = new AbortController()
-		abortControllerRef.current = controller
+	async function transcribe(audio: Blob, signal: AbortSignal) {
 		setIsTranscribing(true)
 		try {
 			const text = await withDeadline(
-				controller.signal,
-				(signal) => transcribeAudio(client, audio, signal),
+				signal,
+				requestSignal => transcribeAudio(client, audio, requestSignal),
 				TRANSCRIPTION_TIMEOUT_MS,
 			)
-			if (text.trim()) onTranscript(text.trim())
+			if (!signal.aborted && text.trim()) onTranscript(text.trim())
 		} catch (error) {
-			if (controller.signal.aborted || cancelledRef.current) return
+			if (signal.aborted) return
 			if (error instanceof ApiError && error.detail && SETUP_STATUSES.has(error.status ?? 0)) {
 				showNotificationToast({ tone: "info", title: "Dictation unavailable", message: error.detail })
 			} else {
@@ -219,84 +193,86 @@ export function useDictation({
 							: "Could not transcribe audio. Try again.",
 				})
 			}
-		} finally {
-			if (abortControllerRef.current === controller) {
-				abortControllerRef.current = null
-			}
-			if (!cancelledRef.current) {
-				setIsTranscribing(false)
-			}
 		}
 	}
 
-	function finishRecording(session: RecordingSession) {
-		stopAudioLevelMonitor(audioLevelMonitorRef.current)
-		audioLevelMonitorRef.current = null
-		setAudioLevel(0)
-		stopTracks(session.stream)
+	function reset() {
 		sessionRef.current = null
 		setIsRecording(false)
-		if (cancelledRef.current) return
+		setIsTranscribing(false)
+		setAudioLevel(0)
+	}
 
-		const audio = createAudioBlob(chunksRef.current, session.recorder)
-		chunksRef.current = []
-		if (audio.size === 0) {
-			showErrorToast({ title: "Recording failed", message: "No audio was recorded." })
-			return
-		}
+	function cancel() {
+		const session = sessionRef.current
+		if (!session) return
+		session.controller.abort()
+		if (session.recording !== "pending") session.recording?.stop()
+		reset()
+	}
 
-		void transcribe(audio)
+	function stopRecording() {
+		const recording = sessionRef.current?.recording
+		if (recording === "pending") cancel()
+		else recording?.stop()
 	}
 
 	async function start() {
-		cancelledRef.current = false
-
-		chunksRef.current = []
-		const result = await startRecordingSession({
-			onChunk: (chunk) => chunksRef.current.push(chunk),
-			onStop: finishRecording,
-		})
-
-		if ("error" in result) {
-			if (!cancelledRef.current) {
-				showErrorToast({ title: "Recording failed", message: result.error })
+		if (!navigator.mediaDevices?.getUserMedia) {
+			showErrorToast({ title: "Recording failed", message: "Microphone is not available." })
+			return
+		}
+		const session: DictationSession = { controller: new AbortController(), recording: "pending" }
+		const { signal } = session.controller
+		sessionRef.current = session
+		let stream: MediaStream | undefined
+		try {
+			stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+			if (signal.aborted) {
+				stopTracks(stream)
+				return
 			}
-			return
-		}
-		if (cancelledRef.current) {
-			discardRecording(result.session)
-			return
-		}
 
-		sessionRef.current = result.session
-		audioLevelMonitorRef.current = startAudioLevelMonitor(
-			result.session.stream,
-			setAudioLevel,
-		)
-		setIsRecording(true)
+			const recording = recordAudio(stream, setAudioLevel)
+			session.recording = recording
+			setIsRecording(true)
+			const audio = await recording.audio
+			recording.stop()
+			if (signal.aborted) return
+			session.recording = null
+			setAudioLevel(0)
+			setIsRecording(false)
+			if (audio.size === 0) {
+				showErrorToast({ title: "Recording failed", message: "No audio was recorded." })
+				return
+			}
+			await transcribe(audio, signal)
+		} catch {
+			if (stream) stopTracks(stream)
+			if (!signal.aborted) {
+				showErrorToast({
+					title: "Recording failed",
+					message: stream ? "Audio recording is not available." : "Microphone permission was denied.",
+				})
+			}
+		} finally {
+			if (sessionRef.current === session) reset()
+		}
 	}
 
-	useEffect(() => {
-		return () => {
-			cancelledRef.current = true
-			abortControllerRef.current?.abort()
-			abortControllerRef.current = null
-			stopAudioLevelMonitor(audioLevelMonitorRef.current)
-			audioLevelMonitorRef.current = null
+	useLayoutEffect(() => cancel, [client, runId])
 
-			discardRecording(sessionRef.current)
-			sessionRef.current = null
-			chunksRef.current = []
+	useLayoutEffect(() => {
+		if (!editorVisible) {
+			stopRecording()
+			return
 		}
-	}, [])
+		return window.robozium.onWindowHidden(stopRecording)
+	}, [editorVisible])
 
 	function toggle() {
-		if (isTranscribing) return
-		if (isRecording) {
-			stopRecording(sessionRef.current)
-		} else {
-			void start()
-		}
+		if (sessionRef.current) stopRecording()
+		else if (runId && editorVisible && !document.hidden) void start()
 	}
 
 	return { isRecording, audioLevel, isTranscribing, toggle }

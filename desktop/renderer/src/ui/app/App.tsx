@@ -92,8 +92,6 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		setQueued(false)
 		void sendDraft()
 	}, [deliverable])
-	const dictation = useDictation({ client, onTranscript: text =>
-		setDraft(current => current.trim() ? `${current.trimEnd()} ${text}` : text) })
 	const [layout, setLayout] = useState<LayoutMode>("top")
 	const display = runSession.display
 	const statusLabel = run?.unavailable ? "Run unavailable" : run ? runLabels[run.status] : "Awaiting input"
@@ -118,6 +116,12 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const listing = screen === "projects" || screen === "run" || messageLog.open
 	const projectQuery = useProjectQuery(client, listing && polling, projectMutations)
 	const selectorOpen = (screen === "projects" || screen === "run") && navigation.selector !== null
+	const dictation = useDictation({
+		client,
+		runId: runLive && !covered ? run.runId : null,
+		editorVisible: screen === "run" && !selectorOpen,
+		onTranscript: text => setDraft(current => current.trim() ? `${current.trimEnd()} ${text}` : text),
+	})
 	const capabilities = useCapabilities(client, navigation.selector?.project ?? null, selectorOpen)
 	const environmentMutations = useEnvironmentMutations(client, setupRequired, restartRequired, {
 		onReplaced: next => environmentDraft.replaced(next),

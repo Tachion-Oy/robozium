@@ -96,6 +96,11 @@ async function start(): Promise<void> {
 	app.on("before-quit", event => { event.preventDefault(); void quit() })
 	window.setMenuBarVisibility(false)
 	const contents = window.webContents
+	const notifyHidden = () => {
+		if (!contents.isDestroyed()) contents.send("desktop:window-hidden")
+	}
+	window.on("hide", notifyHidden)
+	window.on("minimize", notifyHidden)
 	let zoom = 1
 	const zoomState = () => {
 		const factor = contents.getZoomFactor()
