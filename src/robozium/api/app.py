@@ -503,9 +503,7 @@ def _ephemeral_settings() -> HubSettings:
     config = load_hub_settings()
     return replace(
         config,
-        sandbox=replace(
-            config.sandbox, root=config_dir / config.sandbox.root.name
-        ),
+        sandbox=config.sandbox.copy(root=config_dir / config.sandbox.root.name),
         logging=replace(config.logging, path=config_dir / config.logging.path.name),
     )
 

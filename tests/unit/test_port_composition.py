@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import replace
 from threading import Event, Thread
 from types import SimpleNamespace
 
@@ -23,7 +22,7 @@ from robozium.hub.utils import load_hub
 def _compaction_project(tmp_path):
     config = load_hub()
     project = configured_hub(
-        config, sandbox=replace(config.settings.sandbox, root=tmp_path / "sandbox")
+        config, sandbox=config.settings.sandbox.copy(root=tmp_path / "sandbox")
     ).project("compaction-test")
     project.root.mkdir(parents=True)
     return project
@@ -194,7 +193,7 @@ def test_orchestrator_controls_reach_compaction_provider(tmp_path, control):
 def test_file_agent_loads_memory_writes_project_and_denies_escape(tmp_path):
     config = load_hub()
     project = configured_hub(
-        config, sandbox=replace(config.settings.sandbox, root=tmp_path / "sandbox")
+        config, sandbox=config.settings.sandbox.copy(root=tmp_path / "sandbox")
     ).project("patch-test")
     project.memory.mkdir(parents=True)
     (project.memory / "memory.md").write_text("REMEMBER-LOCAL-MARKER")

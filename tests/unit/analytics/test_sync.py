@@ -117,7 +117,7 @@ def test_interrupted_unchanged_bytes_finalize_once_even_for_archived_projects(ct
     assert sync_project(ctx).unchanged == 1
     marker.unlink()
     if manual:
-        (ctx.sandbox.project_dir() / ".robozium/archived").touch()
+        (ctx.sandbox.project / ".robozium/archived").touch()
         report, _ = update_analytics(ctx)
     else:
         report = sync_project(ctx)

@@ -72,7 +72,7 @@ def test_recipe_builds_independent_graphs_without_materializing_clients(tmp_path
     for previous, fresh in zip(first_backgrounds, second_backgrounds, strict=True):
         assert previous is not fresh
         assert previous.pipe is not fresh.pipe
-    assert first.initial_messages[0] == sandbox.project_memory_dir()
+    assert first.initial_messages[0] == sandbox.memory
     assert "Project: project" in first.initial_messages[1]
     assert events.append in first.pipe.event_sinks
     assert all(
@@ -98,7 +98,7 @@ def _endpoint(name):
 def _define_recipe(sandbox, **choices):
     return robozium(
         sandbox,
-        tool_data_dir=sandbox.resolved_root / "tool-data",
+        tool_data_dir=sandbox.root / "tool-data",
         analytics_lock=Lock(),
         endpoint_getter=choices.pop("endpoint_getter", lambda: _endpoint("selected")),
         memory_endpoint=choices.pop("memory_endpoint", _endpoint("memory")),
@@ -114,7 +114,7 @@ def _build_recipe(sandbox, **choices):
     return definition.build(
         event_sinks=event_sinks,
         event_sink_factory=lambda name: default_event_sinks(
-            data_path=sandbox.project_logs_dir() / name,
+            data_path=sandbox.logs / name,
             include_cli=False,
         ),
     )
@@ -133,7 +133,7 @@ def test_recipe_composes_safe_scripts_without_running_them(tmp_path):
     assert [(entry.script, entry.description) for entry in listed.scripts] == [
         ("hello.sh", "Print a greeting.")
     ]
-    assert not sandbox.resolved_root.exists()
+    assert not sandbox.root.exists()
 
 
 def test_build_requires_a_valid_scoped_sandbox(tmp_path):
@@ -169,7 +169,7 @@ def test_librarian_watches_only_recursive_foreground_names(tmp_path):
         )
         recorder.build(
             event_sinks=default_event_sinks(
-                data_path=sandbox.project_logs_dir() / name,
+                data_path=sandbox.logs / name,
                 include_cli=False,
             )
         )[0].invoke()
@@ -177,26 +177,26 @@ def test_librarian_watches_only_recursive_foreground_names(tmp_path):
     snapshot = next(t for t in maintenance.default_tools if t.name == "snapshot_conversations")
     snapshot(input=Empty(), messages=[])
 
-    snapshots = list(sandbox.project_snapshots_dir().rglob("*.md"))
+    snapshots = list(sandbox.snapshots.rglob("*.md"))
     assert len(snapshots) == 3
     watched_ids = {
         path.stem
         for name in ("orchestrator", "specialist", "nested")
-        for path in (sandbox.project_logs_dir() / name).rglob("*.json")
+        for path in (sandbox.logs / name).rglob("*.json")
     }
     assert {path.parent.name for path in snapshots} == watched_ids
 
 
 def test_new_conversation_gets_the_snapshots_memory_lacks(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("project")
-    snapshot = sandbox.project_snapshots_dir() / "run" / "20260102T000000000000Z.md"
+    snapshot = sandbox.snapshots / "run" / "20260102T000000000000Z.md"
     snapshot.parent.mkdir(parents=True)
     snapshot.write_text("# Snapshot\n", encoding="utf-8")
 
     agent, _ = _build_recipe(sandbox)
 
     memory, waiting, context = agent.initial_messages
-    assert (memory, waiting) == (sandbox.project_memory_dir(), snapshot)
+    assert (memory, waiting) == (sandbox.memory, snapshot)
     assert "Project: project" in context
 
 
@@ -209,14 +209,14 @@ def test_later_build_preserves_built_paths_permissions_and_sinks(tmp_path):
         sandbox, event_sinks=(second_events.append,)
     )
     one, two = sandbox.for_project("one"), sandbox.for_project("two")
-    assert first.pipe.data_path == one.project_logs_dir() / "orchestrator"
-    assert first_memory.pipe.data_path == one.project_logs_dir() / "librarian"
-    assert second.pipe.data_path == two.project_logs_dir() / "orchestrator"
-    assert second_memory.pipe.data_path == two.project_logs_dir() / "librarian"
+    assert first.pipe.data_path == one.logs / "orchestrator"
+    assert first_memory.pipe.data_path == one.logs / "librarian"
+    assert second.pipe.data_path == two.logs / "orchestrator"
+    assert second_memory.pipe.data_path == two.logs / "librarian"
     assert "Project: one" in first.initial_messages[1]
     assert "Project: two" in second.initial_messages[1]
     for project in (one, two):
-        target = project.project_dir() / "note.txt"
+        target = project.project / "note.txt"
         target.parent.mkdir(parents=True)
         target.write_text("before")
     first.copy(
@@ -241,11 +241,11 @@ def test_later_build_preserves_built_paths_permissions_and_sinks(tmp_path):
             ]
         ),
     ).invoke()
-    assert (one.project_dir() / "note.txt").read_text() == "after"
-    assert (two.project_dir() / "note.txt").read_text() == "before"
+    assert (one.project / "note.txt").read_text() == "after"
+    assert (two.project / "note.txt").read_text() == "before"
     assert first_events and not second_events
-    assert list(one.project_logs_dir().rglob("*.json"))
-    assert not two.project_logs_dir().exists()
+    assert list(one.logs.rglob("*.json"))
+    assert not two.logs.exists()
 
 
 def test_built_root_keeps_live_selection_and_independent_memory_endpoint(tmp_path):
@@ -306,9 +306,9 @@ def test_librarian_keeps_native_maintenance_running_when_archive_is_busy(tmp_pat
 
     sandbox = Sandbox(tmp_path).for_project("project")
     data = tmp_path / "tool-data"
-    logs = sandbox.project_logs_dir()
-    snapshots = sandbox.project_snapshots_dir()
-    memory = sandbox.project_memory_dir()
+    logs = sandbox.logs
+    snapshots = sandbox.snapshots
+    memory = sandbox.memory
     for folder, count, suffix in ((logs, 2000, "json"), (snapshots, 100, "md"), (memory, 10, "md")):
         folder.mkdir(parents=True)
         for i in range(count):

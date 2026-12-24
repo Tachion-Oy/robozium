@@ -20,6 +20,7 @@ from roboz import Agent
 from roboz.endpoints.adapters.openai_compatible import OpenAICompatibleAdapter
 from roboz.llm import LLMPricing
 from roboz.models import AgentMode
+from roboz.shed.sandbox import Sandbox
 
 from robozium.api.app import create_app
 from robozium.hub import environment as env
@@ -260,7 +261,10 @@ def test_invalid_health_settings_fail_during_configuration(config_file, settings
 def test_persistence_folders_cannot_escape_or_overlap(config_file, folder):
     hub = load_hub(config_file=config_file)
     with pytest.raises(ValueError):
-        configured_hub(hub, sandbox=replace(hub.settings.sandbox, memory=Path(folder)))
+        sandbox = Sandbox(
+            hub.settings.sandbox.root, logs=Path("conversation_logs"), memory=Path(folder)
+        )
+        configured_hub(hub, sandbox=sandbox)
 
 
 @pytest.mark.parametrize("conflicting", [False, True])

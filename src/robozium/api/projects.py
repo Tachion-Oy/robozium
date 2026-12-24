@@ -26,11 +26,14 @@ class Project:
     def __post_init__(self) -> None:
         if self.sandbox.scope != self.slug:
             raise ValueError("project slug must match the sandbox scope")
-        self.sandbox.project_memory_dir()
+        root = self.root
+        for folder in (self.logs, self.snapshots, self.memory):
+            if folder == root or not folder.is_relative_to(root):
+                raise ValueError("persistence folders must stay within their project")
 
     @property
     def root(self) -> Path:
-        return self.sandbox.project_dir()
+        return self.sandbox.project
 
     def ensure_id(self) -> str:
         """Read or assign the project's persistent UUID."""
@@ -43,15 +46,15 @@ class Project:
 
     @property
     def logs(self) -> Path:
-        return self.sandbox.project_logs_dir()
+        return self.sandbox.logs
 
     @property
     def snapshots(self) -> Path:
-        return self.sandbox.project_snapshots_dir()
+        return self.sandbox.snapshots
 
     @property
     def memory(self) -> Path:
-        return self.sandbox.project_memory_dir()
+        return self.sandbox.memory
 
     def _metadata_file(self, name: str) -> Path:
         path = self.root / ".robozium" / name
@@ -72,7 +75,7 @@ class Project:
         return self._metadata_file("archived")
 
     def artifact_dir(self, name: str) -> Path:
-        return self.sandbox.artifact_dir(name)
+        return self.sandbox.artifact(name)
 
 
 class ProjectStatus(StrEnum):

@@ -14,7 +14,7 @@ def write_config(
         "from pathlib import Path\n"
         + CONFIG.read_text()
         + f"\nNAME = {name!r}\n"
-        + f"SANDBOX = replace(SANDBOX, root=Path({sandbox_root!r}))\n"
+        + f"SANDBOX = SANDBOX.copy(root=Path(__file__).parent / {sandbox_root!r})\n"
         + "LOGGING = replace(LOGGING, path=Path('technical_logs/backend.jsonl'))\n"
         + f"DEPENDENCY_HEALTH = replace(DEPENDENCY_HEALTH, interval_s={interval_s!r})\n"
     )

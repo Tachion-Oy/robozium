@@ -7,6 +7,7 @@ from config_support import write_config
 from deployment_support import configured_hub
 from roboz.models import Empty
 from roboz.shed.models import ActionVerdict, GuardFileSingle, Operation
+from roboz.shed.sandbox import Sandbox
 from roboz.shed.tools.contexts import GuardContext
 from roboz.shed.tools.guard import guard_items
 
@@ -19,30 +20,24 @@ def test_load_hub_resolves_base_and_relative_paths(tmp_path):
     hub = load_hub(start=tmp_path)
     assert hub.settings.name == "TestHub"
     assert hub.settings.sandbox.root == tmp_path / "sandbox"
-    assert hub.settings.sandbox.projects_dir == tmp_path / "sandbox/projects"
-    assert hub.settings.sandbox.readonly_dir == tmp_path / "sandbox/readonly"
-    assert hub.settings.sandbox.shared_dir == tmp_path / "sandbox/workspace"
+    assert hub.settings.sandbox.projects == tmp_path / "sandbox/projects"
+    assert hub.settings.sandbox.readonly == tmp_path / "sandbox/readonly"
+    assert hub.settings.sandbox.shared == tmp_path / "sandbox/workspace"
     assert hub.settings.logging.path == tmp_path / "technical_logs/backend.jsonl"
     assert (hub.settings.dependency_health.interval_s, hub.settings.dependency_health.timeout_s) == (
         60,
         20,
     )
-    assert (
-        hub.settings.sandbox.logs,
-        hub.settings.sandbox.snapshots,
-        hub.settings.sandbox.memory,
-    ) == (
-        Path("conversation_logs"),
-        Path("conversation_snapshots"),
-        Path("persistent_memory"),
-    )
+    project = hub.project("demo")
+    root = tmp_path / "sandbox/projects/demo"
+    assert project.logs == root / "conversation_logs"
+    assert project.snapshots == root / "conversation_snapshots"
+    assert project.memory == root / "persistent_memory"
 
 
 def test_sandbox_rejects_absolute_area_name(tmp_path):
-    write_config(tmp_path)
-    hub = load_hub(start=tmp_path)
     with pytest.raises(ValueError):
-        replace(hub.settings.sandbox, readonly="/etc")
+        Sandbox(tmp_path, readonly="/etc")
 
 
 @pytest.mark.parametrize("area", ["workspace", "projects/demo"])
@@ -85,7 +80,7 @@ def test_hub_accepts_explicit_absolute_sandbox(tmp_path):
     write_config(tmp_path)
     hub = load_hub(start=tmp_path)
     selected = configured_hub(
-        hub, sandbox=replace(hub.settings.sandbox, root=tmp_path / "elsewhere")
+        hub, sandbox=hub.settings.sandbox.copy(root=tmp_path / "elsewhere")
     )
     assert selected.project("test").root == tmp_path / "elsewhere/projects/test"
 
@@ -97,7 +92,7 @@ def test_hub_rejects_technical_log_inside_projects(tmp_path):
         configured_hub(
             hub,
             logging=replace(
-                hub.settings.logging, path=hub.settings.sandbox.projects_dir / "backend.jsonl"
+                hub.settings.logging, path=hub.settings.sandbox.projects / "backend.jsonl"
             ),
         )
 
@@ -125,9 +120,9 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
     hub = load_hub(start=tmp_path)
     project = hub.project("My Project")
     sandbox = project.sandbox
-    assert sandbox.root == project.sandbox.resolved_root
+    assert sandbox.root == tmp_path / "sandbox"
     assert sandbox.root != project.root
-    assert sandbox.shared_dir == project.sandbox.resolved_root / "workspace"
+    assert sandbox.shared == sandbox.root / "workspace"
 
     perms = sandbox.permissions()
     context = GuardContext(
@@ -150,7 +145,7 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
         return result.items[0].verdict
 
     in_project = project.root / "draft.md"
-    in_readonly = sandbox.readonly_dir / "ref.md"
+    in_readonly = sandbox.readonly / "ref.md"
     assert _verdict(in_project, Operation.CREATE) == ActionVerdict.allow
     assert _verdict(in_readonly, Operation.CREATE) == ActionVerdict.deny
     saved = Path(os.environ[env.TOOL_DATA_DIR]) / "email" / "signature.json"
@@ -232,9 +227,9 @@ def test_shared_paths_reject_symlink_escapes(tmp_path):
     (project.root / "persistent_memory").symlink_to(outside, target_is_directory=True)
     with pytest.raises(ValueError):
         config.project("My Project")
-    project.sandbox.shared_dir.symlink_to(outside, target_is_directory=True)
+    project.sandbox.shared.symlink_to(outside, target_is_directory=True)
     with pytest.raises(ValueError):
-        config.settings.sandbox.shared_dir
+        config.settings.sandbox.shared
 
 
 @pytest.mark.parametrize(

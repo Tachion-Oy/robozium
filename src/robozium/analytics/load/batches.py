@@ -17,7 +17,7 @@ def commit_batch(
     report: Ingestion, project_only: bool,
 ) -> None:
     with ctx.writer() as db:
-        if ensure_project_id(ctx.sandbox.projects_dir / project.name) != project.project_id:
+        if ensure_project_id(ctx.sandbox.projects / project.name) != project.project_id:
             report.report(project.name, "project identity changed")
             return
 
@@ -57,7 +57,7 @@ def _save(
                 report.report(doc.source_path, warning)
         else:
             replace_conversation(db, change)
-        verify_document(ctx.sandbox.resolved_root, doc)
+        verify_document(ctx.sandbox.root, doc)
     except (InvalidConversation, sqlite3.IntegrityError, OverflowError, OSError) as error:
         if not db.in_transaction:
             raise

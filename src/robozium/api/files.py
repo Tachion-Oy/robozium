@@ -105,7 +105,7 @@ class _FileRequestCtx:
 
 
 def serve_hub_file(path: str, *, sandbox: Sandbox) -> Response:
-    hub_root = sandbox.resolved_root
+    hub_root = sandbox.root
     requested_path = path.strip()
     ctx = _FileRequestCtx(requested_path=requested_path, resolved_root=hub_root)
 

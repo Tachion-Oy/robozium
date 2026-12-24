@@ -74,7 +74,7 @@ def test_preflight_is_explicit_and_cannot_bypass_policy(client):
 
 @pytest.mark.parametrize("origin", [ORIGIN, None])
 def test_unhandled_server_errors_preserve_cors_for_allowed_origin(client, origin):
-    directory = client.app.state.hub.settings.sandbox.projects_dir
+    directory = client.app.state.hub.settings.sandbox.projects
     directory.parent.mkdir(parents=True, exist_ok=True)
     directory.write_text("not a directory")
     errors = TestClient(client.app, base_url=BASE, raise_server_exceptions=False)

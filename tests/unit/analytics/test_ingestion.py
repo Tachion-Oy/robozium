@@ -16,7 +16,7 @@ from robozium.analytics.pipeline import ingest
 
 
 def _write(sandbox: Sandbox, name: str, status: str, project: str = "first") -> Path:
-    logs = sandbox.for_project(project).project_logs_dir()
+    logs = sandbox.for_project(project).logs
     path = logs / "agent/2026/12/21" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
@@ -95,7 +95,7 @@ def test_discovery_avoids_links_and_files_replaced_during_scan(tmp_path):
     other.write_text("outside")
     path.with_name("linked.json").symlink_to(other)
     path.with_name("hard.json").hardlink_to(other)
-    (sandbox.projects_dir / "alias").symlink_to(path.parents[4])
+    (sandbox.projects / "alias").symlink_to(path.parents[4])
     ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
     report = ingest(ctx)
     with archive(ctx.tool_data_dir) as db:
