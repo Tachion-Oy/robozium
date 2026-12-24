@@ -744,3 +744,47 @@ def test_final_sync_archives_both_agents_after_workers_exit(launch_api, cancel_p
         assert before.conversations == 2 and before.tool_calls > 0
         assert rebuild(db, Ingestion(), lambda: None) == before
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_both_agents_queryable_during_input_wait_and_after_completion(launch_api):
+    from roboz.runtime import EventPipe
+
+    from robozium.analytics.context import AnalyticsContext
+    from robozium.analytics.database.connection import archive
+    from robozium.analytics.pipeline import sync_project
+
+    hub, _, _ = launch_api
+    finish = {"action": "stop", "rationale": "done", "value": "finished"}
+    manager, client, _ = scripted_api(hub, [WAIT, finish])
+    deployment = client.app.state.hub
+    project = deployment.project("alpha")
+    storage = deployment.tool_data_dir(project.sandbox)
+    shared = deployment.analytics_shared
+    ctx = AnalyticsContext(project.sandbox, storage, EventPipe(), shared, writer_timeout=5)
+    try:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        deadline = time.monotonic() + 10
+        while True:
+            sync_project(ctx)
+            with shared.writer(timeout=5), archive(storage) as db:
+                rows = db.execute(
+                    """SELECT conversation_id, name, status, interrupted
+                       FROM dim_conversation JOIN dim_agent USING (agent_id)"""
+                ).fetchall()
+            if len(rows) == 2:
+                break
+            assert time.monotonic() < deadline, rows
+            time.sleep(0.02)
+        assert sorted(row[1:] for row in rows) == [
+            ("librarian", "running", 0), ("orchestrator", "running", 0)
+        ]
+        assert client.post(f"/run/{run_id}/reply", json={"content": "done"}).status_code == 200
+        wait_for_status(client, run_id, "completed")
+    finally:
+        assert manager.shutdown()
+
+    with archive(storage) as db:
+        closed = db.execute("SELECT conversation_id FROM dim_conversation WHERE status <> 'running'")
+        assert set(closed) == {(row[0],) for row in rows}
+        assert db.execute("SELECT COUNT(*) FROM raw_conversations").fetchone() == (2,)
