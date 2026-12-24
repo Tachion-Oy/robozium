@@ -24,17 +24,9 @@ def rebuild(
                 "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
             ).fetchone()
             try:
-                run = prepare(content)
+                insert_facts(db, prepare(content))
             except InvalidConversation as error:
                 report.report(source, f"{error}, preserved in archive")
-                continue
-            db.execute("SAVEPOINT conversation")
-            try:
-                insert_facts(db, run)
-            except (sqlite3.IntegrityError, OverflowError) as error:
-                db.execute("ROLLBACK TO conversation")
-                report.report(source, f"{error}, preserved in archive")
-            db.execute("RELEASE conversation")
 
         check_stop()
         create_indexes(db)

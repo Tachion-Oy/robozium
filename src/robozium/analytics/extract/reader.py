@@ -11,7 +11,7 @@ from ..models import Document, Header, ProjectSource
 
 
 def read_document(
-    directory_fd: int, relative: Path, project: ProjectSource, cutoff_ns: int
+    directory_fd: int, relative: Path, project: ProjectSource, cutoff_ns: int, active: bool
 ) -> Document | None:
     """Defer logs written during this scan, including runs starting before marker creation."""
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -19,7 +19,7 @@ def read_document(
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("Expected a regular log file with a single link")
-        if info.st_mtime_ns >= cutoff_ns:
+        if not active and info.st_mtime_ns >= cutoff_ns:
             return None
         content = stream.read()
     try:
@@ -30,4 +30,6 @@ def read_document(
     current = os.stat(relative.name, dir_fd=directory_fd, follow_symlinks=False)
     if not os.path.samestat(info, current) or current.st_mtime_ns != info.st_mtime_ns:
         return None
-    return Document(project, relative.as_posix(), content, sha256(content).hexdigest(), header)
+    return Document(
+        project, relative.as_posix(), content, sha256(content).hexdigest(), header, active, info
+    )

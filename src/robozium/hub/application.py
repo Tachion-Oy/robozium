@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 from types import MappingProxyType
 from typing import TypedDict
 
@@ -126,6 +127,7 @@ class Hub:
                 if settings.additional_dependencies is not None else None
             ),
         )
+        self.analytics_lock = Lock()
         self._validate_labels(settings)
         self.model_selector = ModelSelector(
             self.settings.models, default=settings.default_model
@@ -207,6 +209,7 @@ class Hub:
             specialists=self.settings.subagents,
             script_socket=Path(script_socket) if script_socket else None,
         )
+        root.set_attributes(analytics_lock=self.analytics_lock)
         root.add_capabilities(ConversationAnalytics())
         return root
 

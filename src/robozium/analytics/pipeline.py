@@ -1,22 +1,18 @@
-"""Run one hub-wide update under the archive's single-writer lock."""
+"""Coordinate automatic project maintenance and explicit hub-wide rebuilds."""
 
-from collections.abc import Callable
-from pathlib import Path
-
-from roboz.shed.sandbox import Sandbox
-
-from .database.connection import archive
+from .context import AnalyticsContext
 from .load.conversations import ingest
 from .models import Ingestion, Totals
 from .transform import rebuild
 
 
-def update_analytics(
-    sandbox: Sandbox, tool_data_dir: Path, check_stop: Callable[[], None]
-) -> tuple[Ingestion, Totals]:
-    check_stop()
-    with archive(tool_data_dir) as db:
-        report = ingest(db, sandbox, check_stop)
-        check_stop()
-        totals = rebuild(db, report, check_stop)
-        return report, totals
+def sync_project(ctx: AnalyticsContext) -> Ingestion:
+    """Reconcile the scoped project's logs, including active conversations."""
+    return ingest(ctx, project_only=True)
+
+
+def update_analytics(ctx: AnalyticsContext) -> tuple[Ingestion, Totals]:
+    """Collect finished logs across the hub and rebuild from the archive."""
+    report = ingest(ctx)
+    with ctx.writer() as db:
+        return report, rebuild(db, report, ctx.check_stop)
