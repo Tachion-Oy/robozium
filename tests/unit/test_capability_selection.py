@@ -381,7 +381,8 @@ def test_effective_selection_controls_the_build(launch_api, selection, email, op
     assert ("optional_stop" in {tool.name for tool in root.tools}) is optional
     assert loading.get("email_tools") == {"automatic": True, "on_demand": False}.get(email)
     assert maintenance.name == "librarian"
-    assert maintenance.default_tools[0].name == "snapshot_conversations"
+    assert maintenance.default_tools[0].name == "sync_project_analytics"
+    assert maintenance.default_tools[1].name == "snapshot_conversations"
 
 
 def test_reuse_compares_effective_choices_and_projects_are_independent(launch_api):
@@ -499,7 +500,7 @@ def test_worker_builds_with_the_creation_selection(launch_api, enabled):
         app.state.run_manager.shutdown()
 
 
-def scripted_api(hub, replies):
+def scripted_api(hub, replies, *, memory_responses=()):
     from types import SimpleNamespace
 
     from roboz.llm import LLMEndpoint, LLMPricing, MockLLMEndpoint
@@ -534,7 +535,7 @@ def scripted_api(hub, replies):
         hub,
         models={"Test": endpoint},
         default_model=endpoint,
-        memory_endpoint=MockLLMEndpoint([]),
+        memory_endpoint=MockLLMEndpoint(list(memory_responses)),
     )
     app = create_app(deployment=hub)
     return app.state.run_manager, TestClient(app), requests
@@ -627,9 +628,12 @@ def test_conversation_analytics_enabled_in_details_updates_shared_database(launc
         assert "skipped_active" in requests[3] and "private-history" not in requests[3]
         with closing(sqlite3.connect(database)) as db:
             assert db.execute(
-                "SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id)"
+                """SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id)
+                   WHERE conversation_id = 'old'"""
             ).fetchall() == [("history", 1)]
-            assert db.execute("SELECT content FROM fact_messages").fetchall() == [("private-history",)]
+            assert db.execute(
+                "SELECT content FROM fact_messages WHERE conversation_id = 'old'"
+            ).fetchall() == [("private-history",)]
     finally:
         manager.shutdown()
 
@@ -710,3 +714,141 @@ def test_invalid_selection_for_a_run_changes_and_saves_nothing(launch_api):
         assert not hub.project("alpha").capabilities_file.exists()
     finally:
         manager.shutdown()
+
+
+@pytest.fixture
+def fast_librarian(monkeypatch):
+    from importlib import import_module
+
+    sleep_tool = import_module("roboz.shed.tools.sleep")
+    monkeypatch.setattr(sleep_tool, "pause", lambda seconds: time.sleep(seconds / 1000))
+
+
+def _observed_logs(hub):
+    path = hub.tool_data_dir(hub.settings.sandbox) / "conversation_analytics/conversations.sqlite3"
+    if not path.exists():
+        return {}
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'dim_conversation'").fetchone():
+            return {}
+        return {
+            cid: (agent, status, interrupted, content)
+            for cid, agent, status, interrupted, content in db.execute(
+                """SELECT conversation_id, name, d.status, d.interrupted, content
+                   FROM dim_conversation d JOIN dim_agent USING (agent_id)
+                   JOIN conversation_metadata USING (conversation_id)
+                   JOIN raw_conversations USING (raw_id)"""
+            )
+        }
+
+
+def _wait_for_cycles(hub, projects=1):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        rows = _observed_logs(hub)
+        synced = [
+            cid for cid, (agent, status, _, content) in rows.items()
+            if agent == "librarian" and status == "running" and any(
+                event["kind"] == "succeeded" and event["data"].get("tool") == "sync_project_analytics"
+                for event in json.loads(content)["runtime_events"]
+            )
+        ]
+        if len(synced) == projects and len(rows) == projects * 2:
+            return rows
+        time.sleep(0.02)
+    pytest.fail("Librarian cycles did not collect both running agents per project")
+
+
+def _wait_for_idle(manager):
+    deadline = time.monotonic() + 15
+    while manager.project_is_busy("alpha"):
+        if time.monotonic() >= deadline:
+            pytest.fail("Background maintenance did not finish")
+        time.sleep(0.02)
+
+
+def test_librarians_collect_both_agents_in_parallel_without_optional_tool(launch_api, fast_librarian):
+    hub, _, _ = launch_api
+    manager, client, _ = scripted_api(hub, [WAIT, WAIT])
+    try:
+        assert client.post("/projects", json={"name": "beta"}).status_code == 200
+        for slug in ("alpha", "beta"):
+            run_id = client.post(
+                "/run/create", json={"project": slug, "capabilities": {}}
+            ).json()["run_id"]
+            assert manager.start_run(run_id)
+            wait_for_status(client, run_id, "awaiting_user_input")
+            assert not manager.get_run(run_id)["capabilities"]["conversation_analytics"]
+        rows = _wait_for_cycles(hub, projects=2)
+        assert sorted(row[:3] for row in rows.values()) == [
+            ("librarian", "running", 0), ("librarian", "running", 0),
+            ("orchestrator", "running", 0), ("orchestrator", "running", 0),
+        ]
+    finally:
+        assert manager.shutdown()
+
+
+@pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled", "shutdown", "crash"])
+def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outcome):
+    from roboz.runtime.persistence import mark_conversation_active
+    from roboz.shed.tools.consolidate_memory_prompts import MemorySection
+    from roboz.shed.tools.snapshot_conversation_prompts import SnapshotSection
+
+    hub, _, _ = launch_api
+    hub = configured_hub(hub, transcription_endpoint=None, additional_dependencies=())
+    finish = {"action": "stop", "rationale": "done", "value": "finished"}
+    if outcome == "failed":
+        @tool
+        def fail_run(input: Empty, messages: list[Message]) -> Empty:
+            """End the scripted run with a tool failure."""
+            raise RuntimeError("scripted failure")
+
+        hub = configured_hub(hub, additional_capabilities=(Returning(name="fail", value=fail_run),))
+        finish = {"action": "fail_run", "rationale": "fail"}
+    memory = [
+        {"value": "\n".join(f"{h}\n- None." for h in sections)}
+        for sections in (SnapshotSection, MemorySection)
+    ]
+    manager, client, _ = scripted_api(hub, [WAIT, finish], memory_responses=memory)
+    with client:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        live = _wait_for_cycles(hub)
+        if outcome in ("completed", "failed"):
+            assert client.post(f"/run/{run_id}/reply", json={"content": "go"}).status_code == 200
+            wait_for_status(client, run_id, outcome)
+            _wait_for_idle(manager)
+        elif outcome == "cancelled":
+            manager.cancel_runs_for_project("alpha")
+            wait_for_status(client, run_id, "cancelled")
+            _wait_for_idle(manager)
+
+    logs = hub.project("alpha").logs
+    paths = {path.stem: path for path in logs.rglob("*.json")}
+    assert paths.keys() == live.keys()
+    if outcome in ("completed", "failed"):
+        after = _observed_logs(hub)
+        assert sorted(row[:3] for row in after.values()) == [
+            ("librarian", "running", 0), ("orchestrator", outcome, 0)
+        ]
+        assert all(json.loads(path.read_bytes())["status"] != "running" for path in paths.values())
+    if outcome == "crash":
+        for cid, path in paths.items():
+            path.write_bytes(live[cid][3])
+            mark_conversation_active(agent_dir=path.parents[3], conversation_id=cid)
+    previous = {cid: path.read_bytes() for cid, path in paths.items()}
+    manager, client, _ = scripted_api(hub, [WAIT])
+    with client:
+        run_id = launch(manager, client, {})
+        wait_for_status(client, run_id, "awaiting_user_input")
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            rows = _observed_logs(hub)
+            if len(rows) == 4 and all(
+                rows[cid][1:] == (json.loads(raw)["status"], int(outcome == "crash"), raw)
+                for cid, raw in previous.items()
+            ):
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("Previous run did not reconcile on relaunch")

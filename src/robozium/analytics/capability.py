@@ -1,4 +1,4 @@
-"""Bind conversation analytics to the live orchestrator's hub and run."""
+"""Bind conversation analytics to the Librarian and the optional orchestrator tool."""
 
 from pathlib import Path
 from threading import Lock
@@ -10,20 +10,34 @@ from roboz.shed.sandbox import Sandbox
 from roboz.tooling import Tool
 
 from .context import AnalyticsContext
-from .tool import update_conversation_analytics
+from .tool import sync_project_analytics, update_conversation_analytics
 
 
-class ConversationAnalytics(Capability):
-    def __init__(self) -> None:
-        super().__init__(name="conversation_analytics", selectable=True)
-
+class _AnalyticsCapability(Capability):
     @property
     def required_attributes(self) -> RequiredAttributes:
         return {"sandbox": Sandbox, "tool_data_dir": Path, "analytics_lock": Lock}
 
-    def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
-        ctx = AnalyticsContext(
-            cast(Sandbox, agent.sandbox), cast(Path, agent.tool_data_dir), pipe,
+    def context(self, agent: DeployableAgent, pipe: EventPipe) -> AnalyticsContext:
+        return AnalyticsContext(
+            cast(Sandbox, agent.sandbox),
+            cast(Path, agent.tool_data_dir),
+            pipe,
             cast(Lock, agent.analytics_lock),
         )
-        return (update_conversation_analytics(ctx),)
+
+
+class ConversationAnalytics(_AnalyticsCapability):
+    def __init__(self) -> None:
+        super().__init__(name="conversation_analytics", selectable=True)
+
+    def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
+        return (update_conversation_analytics(self.context(agent, pipe)),)
+
+
+class ConversationMaintenance(_AnalyticsCapability):
+    def __init__(self) -> None:
+        super().__init__(name="conversation_maintenance")
+
+    def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
+        return (sync_project_analytics(self.context(agent, pipe)),)

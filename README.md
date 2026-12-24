@@ -56,13 +56,13 @@ Python API in a rootless Podman container on your machine, listening only on
 loopback.
 
 Creating or restarting a project launches an orchestrator agent and a background
-librarian agent, with [scoped tool permissions](#hub-files-and-permissions) for
+Librarian agent, with [scoped tool permissions](#hub-files-and-permissions) for
 that project. From the HUD you can run several projects in parallel and move
-between their runs. The librarian snapshots conversations and consolidates a
-persistent memory, which gives later runs in the same project their context.
+between their runs. The Librarian updates conversation analytics, snapshots
+conversations and consolidates persistent memory for later runs in that project.
 
 RoboZ supplies the agent runtime and tool composition. Shed supplies the
-orchestrator, librarian, guarded file tools, reusable skills, and capabilities.
+orchestrator, Librarian maintenance tools, guarded file tools, skills, and capabilities.
 Endpoints supplies provider adapters and model catalogues. Robozium owns the
 deployment recipe, HUD guidance skill, desktop interface, HTTP API, run
 lifecycle, credentials, and application choices. See
@@ -216,31 +216,39 @@ behind. Duplicate IDs in a hub are reported during analytics discovery.
 
 ### Conversation analytics
 
-In a live project such as **Evals Maintenance**, open **Details**, enable
+In live mode, the Librarian automatically updates the shared SQLite database
+at `tool-data/conversation_analytics/conversations.sqlite3` in the hub. Project
+file tools can read it. Each cycle checks the current project's logs, including
+earlier runs. This works with the optional `conversation_analytics` capability
+turned off.
+
+Rows with `status = 'running'` and `interrupted = 0` are provisional. The
+Librarian refreshes them as the conversation grows. Its final sweep normally
+collects the orchestrator's last events. The Librarian's own last events
+and any updates missed during cancellation or shutdown can wait until the
+project next runs. After a crash, the next sync marks a stable running log
+without an activity marker as interrupted. Finalized conversations are immutable.
+
+For a **manual backfill and rebuild**, open **Details**, enable
 `conversation_analytics`, and launch the project or update its running agent.
-Ask “Update the conversation database and tell me what changed.” The agent
-calls `update_conversation_analytics` and reports the import counts, totals,
-and any issues. Each call checks all projects in the selected hub, including
-archived projects. Active conversations, including this one, can be collected
-by the next update after they finish.
+Ask “Update the conversation database and tell me what changed.” The
+`update_conversation_analytics` tool collects finished logs across the hub,
+including dormant and archived projects. It skips active logs, reports
+conflicting versions and rebuilds all derived tables from the archive in one
+transaction. It returns import counts, totals and any issues.
+A dormant project's provisional rows can persist indefinitely
+until a backfill or another launch.
 
-The shared SQLite database lives at
-`tool-data/conversation_analytics/conversations.sqlite3` in the hub. Project
-file tools can read it. It keeps original conversation logs even after the
-Librarian prunes them or you remove a project. Repeat imports skip identical
-logs and flag changed content for the same conversation ID. Run updates often
-enough to collect logs before the Librarian's retention limit takes effect.
+After syncing, the Librarian generates snapshots, consolidates memory and
+keeps the newest 2,000 JSON logs, 100 snapshots and 10 memory files per project.
+SQLite history has no retention limit. If a sync fails, maintenance continues
+and the next cycle retries surviving files. Retention can remove a log
+before its final version reaches SQLite.
 
-Start with a fresh analytics database. There is no migration for older archives.
-If you have one, keep a separate backup with the app closed before starting
-fresh. Only logs still present in the hub can be collected again.
-
-Analytics uses current RoboZ **schema v6** logs. Unsupported versions and
-unreadable headers stay in `raw_conversations` as original bytes. Each update
-rebuilds the derived tables in one transaction. If a conversation has missing
-or inconsistent references, the update reports the reason, keeps the archived
-bytes and excludes that conversation from the results. Other conversations
-remain queryable.
+Existing schema-v6 databases work in place. Unsupported logs and unreadable
+headers are preserved as raw bytes. A malformed replacement leaves the previous
+valid version intact. Rebuilding reports inconsistent references and excludes
+those conversations from derived results while keeping their archived bytes.
 
 Join `dim_conversation` to `dim_project` using `project_id` for the latest observed
 name and archive flag. The name at launch is in `conversation_metadata.project`.

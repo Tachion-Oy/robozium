@@ -226,13 +226,15 @@ or reaching a private repository does not work.
 
 ## Librarian maintenance
 
-The Librarian is a deterministic background pipeline. It snapshots conversations,
-consolidates memory, applies retention limits, and waits between maintenance cycles.
-After watched work becomes idle, it performs one complete final sweep without
-sleeping and stops only after confirming that the project remains idle. The root
-starts it through its background-start tool; the host owns cancellation and
-shutdown. Maintenance is asynchronous, so a new conversation may not yet have
-appeared in memory. Conversation logs are written by the runtime.
+Each cycle, the Librarian syncs project logs to SQLite before snapshotting conversations
+and consolidating memory. It keeps 2,000 JSON logs, 100 snapshots, 10 memory
+files and all SQLite history. Failed syncs retry surviving files next cycle.
+
+After the final idle sweep, the Librarian's own last events and updates missed
+on cancellation or shutdown can stay provisional until relaunch. A running log
+left by a crash becomes interrupted. For manual backfill of finished logs
+across the hub, including archived projects, and a rebuild of derived tables,
+use the optional `conversation_analytics` capability in Details.
 
 Do not duplicate that maintenance by writing your own session summaries or memory
 files. Work in the conversation and let the Librarian maintain persistence. This
