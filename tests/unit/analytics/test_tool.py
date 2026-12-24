@@ -1,4 +1,5 @@
 import json
+from threading import Lock
 
 import pytest
 from roboz.exceptions import ExternalCallCancelledError
@@ -6,15 +7,16 @@ from roboz.models import Empty
 from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
+from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
 from robozium.analytics.models import Totals
-from robozium.analytics.tool import AnalyticsContext, update_conversation_analytics
+from robozium.analytics.tool import update_conversation_analytics
 
 
 def test_repeated_updates_report_issues_and_retry_after_another_writer(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("review")
     data = tmp_path / "tool-data"
-    update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe()))
+    update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe(), Lock()))
     folder = sandbox.project_logs_dir() / "agent/2026/12/21"
     folder.mkdir(parents=True)
     (folder / "closed.json").write_text(json.dumps({
@@ -41,13 +43,38 @@ def test_cancellation_and_invalid_storage_do_not_start_an_update(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("review")
     data = tmp_path / "tool-data"
     pipe = EventPipe()
-    update = update_conversation_analytics(AnalyticsContext(sandbox, data, pipe))
+    update = update_conversation_analytics(AnalyticsContext(sandbox, data, pipe, Lock()))
     pipe.cancel()
     with pytest.raises(ExternalCallCancelledError):
         update(Empty(), [])
     assert not data.exists()
     data.mkdir()
     (data / "conversation_analytics").symlink_to(tmp_path)
-    update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe()))
+    update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe(), Lock()))
     assert update(Empty(), []).status == "failed"
     assert not (tmp_path / "conversations.sqlite3").exists()
+
+
+def test_hub_coordinates_deployments_and_releases_writer_after_failure():
+    from robozium.hub.utils import load_hub
+
+    hub = load_hub()
+
+    def bind(name):
+        project = hub.project(name)
+        definition = hub.configure_deployment(
+            project.sandbox, name,
+            endpoint_getter=lambda: hub.settings.default_model,
+            downloads_dir=project.attachments_dir,
+        )
+        definition.set_capability_selection({"conversation_analytics": True})
+        agent, _ = definition.build()
+        return next(t for t in agent.tools if t.name == "update_conversation_analytics")
+
+    first, second = bind("one"), bind("two")
+    with pytest.raises(RuntimeError, match="aborted"), hub.analytics_writer:
+        assert first(Empty(), []).status == second(Empty(), []).status == "busy"
+        with load_hub().analytics_writer:
+            raise RuntimeError("aborted")
+    hub.settings.sandbox.projects_dir.mkdir(parents=True, exist_ok=True)
+    assert second(Empty(), []).status == "updated"

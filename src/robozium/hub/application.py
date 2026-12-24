@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 from types import MappingProxyType
 from typing import TypedDict
 
@@ -127,6 +128,7 @@ class Hub:
             ),
         )
         self._validate_labels(settings)
+        self.analytics_writer = Lock()
         self.model_selector = ModelSelector(
             self.settings.models, default=settings.default_model
         )
@@ -189,6 +191,7 @@ class Hub:
         root.add_capabilities(*self.additional_capabilities)
         root.set_attributes(
             downloads_dir=downloads_dir,
+            analytics_writer=self.analytics_writer,
             tool_data_dir=self.tool_data_dir(sandbox),
         )
         return root

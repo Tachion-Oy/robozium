@@ -8,7 +8,7 @@ from ..models import Header, ProjectSource
 
 
 def insert_metadata(
-    db: sqlite3.Connection, raw_id: int, project: ProjectSource, header: Header
+    db: sqlite3.Connection, raw_id: int, project: ProjectSource, header: Header, active: bool
 ) -> None:
     labels = header.metadata.custom
     identity = str(labels.project_id) if labels.project_id else project.project_id
@@ -33,6 +33,6 @@ def insert_metadata(
             header.started_at,
             header.ended_at,
             header.status,
-            header.status == RunStatus.RUNNING,
+            header.status == RunStatus.RUNNING and not active,
         ),
     )
