@@ -381,7 +381,8 @@ def test_effective_selection_controls_the_build(launch_api, selection, email, op
     assert ("optional_stop" in {tool.name for tool in root.tools}) is optional
     assert loading.get("email_tools") == {"automatic": True, "on_demand": False}.get(email)
     assert maintenance.name == "librarian"
-    assert maintenance.default_tools[0].name == "snapshot_conversations"
+    assert maintenance.default_tools[0].name == "sync_project_analytics"
+    assert maintenance.default_tools[1].name == "snapshot_conversations"
 
 
 def test_reuse_compares_effective_choices_and_projects_are_independent(launch_api):
