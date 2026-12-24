@@ -96,3 +96,29 @@ def test_message_and_model_cannot_use_another_conversations_invocation(database)
                 (conversation_id, call_id, tool_call_id, model_id, sequence, created_at, status, retries)
             VALUES ('b', 'call', 'invocation', 1, 2, 'now', 'incomplete', 0)
         """)
+
+
+def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_path):
+    with archive(tmp_path) as db, db:
+        db.execute("INSERT INTO dim_tool VALUES (44, 'generate', 'active', 12)")
+        db.execute("INSERT INTO dim_project VALUES ('p', 'Demo', 0, 'start')")
+    with archive(tmp_path) as db:
+        assert db.execute("SELECT * FROM dim_tool").fetchall() == [(44, "generate", "active", 12)]
+        assert db.execute("SELECT * FROM dim_project").fetchall() == [("p", "Demo", 0, "start")]
+        assert db.execute("PRAGMA index_info(messages_in_order)").fetchall()
+
+
+def test_targeted_maintenance_preserves_unrelated_totals(database):
+    from robozium.analytics.transform.aggregates import refresh_project, refresh_tool
+
+    database.execute("INSERT INTO dim_tool VALUES (2, 'other', 'active', 4)")
+    database.execute("INSERT INTO dim_project VALUES ('other', 'Other', 1, 'earlier')")
+    database.execute("UPDATE dim_tool SET observed_llm_calls = 5 WHERE tool_id = 1")
+    refresh_tool(database, 1)
+    refresh_project(database, "project")
+    assert database.execute(
+        "SELECT observed_llm_calls FROM dim_tool ORDER BY tool_id"
+    ).fetchall() == [(0,), (4,)]
+    assert database.execute(
+        "SELECT first_conversation_at FROM dim_project ORDER BY project_id"
+    ).fetchall() == [("earlier",), ("now",)]
