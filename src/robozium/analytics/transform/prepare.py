@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from pydantic import ValidationError
 from roboz.models import AgentType
 
 from ..models import Conversation, InvalidConversation
@@ -20,7 +21,12 @@ class PreparedConversation:
 
 
 def prepare(content: bytes) -> PreparedConversation:
-    run = Conversation.model_validate_json(content)
+    try:
+        run = Conversation.model_validate_json(content)
+    except ValidationError as error:
+        issue = error.errors(include_input=False)[0]
+        field = ".".join(map(str, issue["loc"]))
+        raise InvalidConversation(f"invalid {field} ({issue['type']})") from error
     labels = run.metadata.custom
     if labels.agent_type is None or labels.agent_family is None:
         raise InvalidConversation("missing agent_type or agent_family")

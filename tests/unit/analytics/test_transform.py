@@ -333,3 +333,42 @@ def test_prepare_retains_natural_keys_without_a_database(tmp_path):
     assert (tool.name, tool.tool_type) == ("generate", "active")
     assert (call.endpoint, call.model, call.retries) == ("model-route", "same", 1)
     assert call.invocation == tool.invocation == prepared.messages[0].invocation
+
+
+def test_incremental_load_matches_rebuild_and_preserves_invalid_archive(tmp_path):
+    from robozium.analytics.extract.discovery import discover
+    from robozium.analytics.load.incremental import apply_change, prepare_change
+    from robozium.analytics.maintenance.aggregates import totals
+    from robozium.analytics.models import Document, Ingestion
+
+    sandbox = Sandbox(tmp_path).for_project("reviews")
+    for name in ("alpha", "beta", "bad", "duplicate"):
+        path = _write_run(sandbox, name)
+        data = json.loads(path.read_bytes())
+        if name == "bad":
+            data["runtime_events"][0]["data"].pop("tool")
+        if name == "duplicate":
+            data["messages"] *= 2
+        path.write_text(json.dumps(data))
+    report = Ingestion()
+    changes = [
+        prepare_change(doc) for doc in discover(sandbox, report, lambda: None)
+        if isinstance(doc, Document)
+    ]
+    with archive(tmp_path / "data") as db:
+        for change in changes:
+            apply_change(db, change, report)
+        assert report.imported == 4 and report.errors == 2
+        assert totals(db) == Totals(2, 2, 2, 2)
+        assert db.execute("SELECT COUNT(*) FROM raw_conversations").fetchone() == (4,)
+        assert db.execute("SELECT observed_llm_calls FROM dim_tool").fetchall() == [(2,)]
+        assert db.execute("SELECT first_conversation_at FROM dim_project").fetchone() == (
+            "2026-12-21T12:00:00Z",
+        )
+        writes = db.total_changes
+        for change in changes:
+            apply_change(db, change, report)
+        assert db.total_changes == writes
+        assert report.unchanged == 4
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert totals(db) == rebuild(db, Ingestion(), lambda: None)

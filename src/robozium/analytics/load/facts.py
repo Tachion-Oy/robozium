@@ -48,3 +48,16 @@ def insert_facts(db: sqlite3.Connection, run: PreparedConversation) -> None:
             for c in run.calls
         ),
     )
+
+
+def try_insert(db: sqlite3.Connection, run: PreparedConversation) -> str | None:
+    """Keep archived bytes when a constraint excludes the derived records."""
+    db.execute("SAVEPOINT conversation")
+    try:
+        insert_facts(db, run)
+    except (sqlite3.IntegrityError, OverflowError) as error:
+        db.execute("ROLLBACK TO conversation")
+        return str(error)
+    finally:
+        db.execute("RELEASE conversation")
+    return None

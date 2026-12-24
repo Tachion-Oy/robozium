@@ -3,10 +3,8 @@
 import sqlite3
 from collections.abc import Callable
 
-from pydantic import ValidationError
-
 from ..database.connection import create_indexes, create_tables, schema
-from ..load.facts import insert_facts
+from ..load.facts import try_insert
 from ..models import Ingestion, InvalidConversation, Totals
 from ..transform.prepare import prepare
 from .aggregates import refresh_project, refresh_tool, totals
@@ -30,18 +28,9 @@ def rebuild(
             except InvalidConversation as error:
                 report.report(source, f"{error}, preserved in archive")
                 continue
-            except ValidationError as error:
-                issue = error.errors(include_input=False)[0]
-                field = ".".join(map(str, issue["loc"]))
-                report.report(source, f"invalid {field} ({issue['type']}), preserved in archive")
-                continue
-            db.execute("SAVEPOINT conversation")
-            try:
-                insert_facts(db, run)
-            except (sqlite3.IntegrityError, OverflowError) as error:
-                db.execute("ROLLBACK TO conversation")
-                report.report(source, f"{error}, preserved in archive")
-            db.execute("RELEASE conversation")
+            issue = try_insert(db, run)
+            if issue:
+                report.report(source, f"{issue}, preserved in archive")
 
         check_stop()
         create_indexes(db)

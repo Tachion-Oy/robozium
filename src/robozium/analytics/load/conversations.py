@@ -11,7 +11,18 @@ from ..models import Document, Ingestion, ProjectSource
 from .metadata import insert_metadata
 
 
-def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> None:
+def register_project(db: sqlite3.Connection, project: ProjectSource) -> None:
+    db.execute(
+        """INSERT INTO dim_project (project_id, name, archived) VALUES (?, ?, ?)
+           ON CONFLICT(project_id) DO UPDATE SET
+               name = excluded.name, archived = excluded.archived
+           WHERE name IS NOT excluded.name OR archived IS NOT excluded.archived""",
+        (project.project_id, project.name, project.archived),
+    )
+
+
+def store(db: sqlite3.Connection, document: Document, report: Ingestion) -> bool:
+    """Return whether the conversation is newly available for transformation."""
     header = document.header
     if header is not None:
         previous = db.execute(
@@ -24,7 +35,7 @@ def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> Non
                 report.unchanged += 1
             else:
                 report.report(document.source_path, "content changed for an archived conversation ID")
-            return
+            return False
 
     db.execute(
         """INSERT INTO raw_conversations (content, sha256, source_path)
@@ -33,7 +44,7 @@ def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> Non
     )
     if header is None:
         report.report(document.source_path, "invalid or unsupported log archived as raw bytes")
-        return
+        return False
     raw_id, = db.execute(
         "SELECT raw_id FROM raw_conversations WHERE sha256 = ?", (document.sha256,)
     ).fetchone()
@@ -41,6 +52,7 @@ def _store(db: sqlite3.Connection, document: Document, report: Ingestion) -> Non
     report.imported += 1
     if header.status == RunStatus.RUNNING:
         report.interrupted += 1
+    return True
 
 
 def ingest(
@@ -51,12 +63,7 @@ def ingest(
     for document in discover(sandbox, report, check_stop):
         with db:
             if isinstance(document, ProjectSource):
-                db.execute(
-                    """INSERT INTO dim_project (project_id, name, archived) VALUES (?, ?, ?)
-                       ON CONFLICT(project_id) DO UPDATE SET
-                           name = excluded.name, archived = excluded.archived""",
-                    (document.project_id, document.name, document.archived),
-                )
+                register_project(db, document)
             else:
-                _store(db, document, report)
+                store(db, document, report)
     return report
