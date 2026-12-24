@@ -746,13 +746,11 @@ def test_final_sync_archives_both_agents_after_workers_exit(launch_api, cancel_p
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-def test_both_agents_queryable_during_input_wait_and_after_completion(launch_api):
-    from roboz.runtime import EventPipe
+def test_both_agents_queryable_during_input_wait_and_after_completion(launch_api, monkeypatch):
+    from importlib import import_module
 
-    from robozium.analytics.context import AnalyticsContext
-    from robozium.analytics.database.connection import archive
-    from robozium.analytics.pipeline import sync_project
-
+    sleep_tool = import_module("roboz.shed.tools.sleep")
+    monkeypatch.setattr(sleep_tool, "pause", lambda seconds: time.sleep(seconds / 1000))
     hub, _, _ = launch_api
     finish = {"action": "stop", "rationale": "done", "value": "finished"}
     manager, client, _ = scripted_api(hub, [WAIT, finish])
@@ -760,22 +758,28 @@ def test_both_agents_queryable_during_input_wait_and_after_completion(launch_api
     project = deployment.project("alpha")
     storage = deployment.tool_data_dir(project.sandbox)
     shared = deployment.analytics_shared
-    ctx = AnalyticsContext(project.sandbox, storage, EventPipe(), shared, writer_timeout=5)
+    path = storage / "conversation_analytics/conversations.sqlite3"
+    database = f"{path.as_uri()}?mode=ro"
     try:
         run_id = launch(manager, client, {})
         wait_for_status(client, run_id, "awaiting_user_input")
         deadline = time.monotonic() + 10
-        while True:
-            sync_project(ctx)
-            with shared.writer(timeout=5), archive(storage) as db:
-                rows = db.execute(
-                    """SELECT conversation_id, name, status, interrupted
-                       FROM dim_conversation JOIN dim_agent USING (agent_id)"""
-                ).fetchall()
-            if len(rows) == 2:
-                break
-            assert time.monotonic() < deadline, rows
+        while time.monotonic() < deadline:
+            if path.exists():
+                with shared.writer(timeout=5), closing(sqlite3.connect(database, uri=True)) as db:
+                    rows = db.execute(
+                        """SELECT conversation_id, name, status, interrupted
+                           FROM dim_conversation JOIN dim_agent USING (agent_id)
+                           WHERE EXISTS (
+                               SELECT 1 FROM fact_tool_calls JOIN dim_tool USING (tool_id)
+                               WHERE name = 'sync_project_analytics' AND status = 'succeeded'
+                           )"""
+                    ).fetchall()
+                if len(rows) == 2:
+                    break
             time.sleep(0.02)
+        else:
+            pytest.fail("Librarian cycles did not collect both running conversations")
         assert sorted(row[1:] for row in rows) == [
             ("librarian", "running", 0), ("orchestrator", "running", 0)
         ]
@@ -784,7 +788,7 @@ def test_both_agents_queryable_during_input_wait_and_after_completion(launch_api
     finally:
         assert manager.shutdown()
 
-    with archive(storage) as db:
+    with closing(sqlite3.connect(database, uri=True)) as db:
         closed = db.execute("SELECT conversation_id FROM dim_conversation WHERE status <> 'running'")
         assert set(closed) == {(row[0],) for row in rows}
         assert db.execute("SELECT COUNT(*) FROM raw_conversations").fetchone() == (2,)
