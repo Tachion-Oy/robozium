@@ -484,7 +484,7 @@ def test_api_projects_lists_project_folders(tmp_path: Path) -> None:
 
     assert client.get("/projects").json() == []
 
-    projects_dir = load_hub(start=tmp_path).settings.sandbox.projects_dir
+    projects_dir = load_hub(start=tmp_path).settings.sandbox.projects
     (projects_dir / "beta").mkdir(parents=True)
     (projects_dir / "alpha").mkdir()
     (projects_dir / "stray.txt").write_text("not a project", encoding="utf-8")
@@ -1675,7 +1675,7 @@ def test_api_files_get_serves_hub_file_with_safe_headers(tmp_path: Path) -> None
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     file_path = base_dir / "projects" / "alpha" / "documents" / "cv.txt"
     file_path.parent.mkdir(parents=True)
     file_path.write_text("updated cv", encoding="utf-8")
@@ -1694,7 +1694,7 @@ def test_api_files_get_serves_pdf_with_inferred_content_type(tmp_path: Path) -> 
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     file_path = base_dir / "projects" / "alpha" / "documents" / "cv.pdf"
     file_path.parent.mkdir(parents=True)
     file_path.write_bytes(b"%PDF-1.4\n%mock pdf\n")
@@ -1712,7 +1712,7 @@ def test_api_files_get_allows_reads_outside_projects_within_hub_root(
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     file_path = base_dir / "shared" / "templates" / "cover-letter.txt"
     file_path.parent.mkdir(parents=True)
     file_path.write_text("shared template", encoding="utf-8")
@@ -1728,7 +1728,7 @@ def test_api_files_get_serves_trusted_timesheet_artifact(tmp_path: Path) -> None
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
     relative = "readonly/Tachion/planning/Tunnit/timesheet_2026-08.csv"
-    file_path = load_hub(start=tmp_path).settings.sandbox.resolved_root / relative
+    file_path = load_hub(start=tmp_path).settings.sandbox.root / relative
     file_path.parent.mkdir(parents=True)
     file_path.write_text("Date,Hours\r\n2026-08-02,3.5\r\n", encoding="utf-8")
 
@@ -1764,7 +1764,7 @@ def test_api_files_get_returns_not_a_file_diagnostic_for_directories(
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     folder = base_dir / "projects" / "alpha" / "documents"
     folder.mkdir(parents=True)
 
@@ -1781,7 +1781,7 @@ def test_api_files_get_rejects_empty_or_absolute_paths(tmp_path: Path) -> None:
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     (base_dir / "projects" / "alpha").mkdir(parents=True)
 
     empty_path_response = client.get("/files/%20")
@@ -1797,7 +1797,7 @@ def test_api_files_get_rejects_escape_outside_hub(tmp_path: Path) -> None:
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     (base_dir / "projects" / "alpha").mkdir(parents=True)
     external_file = base_dir.parent / "outside.txt"
     external_file.write_text("nope", encoding="utf-8")
@@ -1814,7 +1814,7 @@ def test_api_files_get_rejects_symlink_escape(tmp_path: Path) -> None:
     client = TestClient(
         create_app(deployment=_test_deployment(_minimal_factory, tmp_path))
     )
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     project_root = base_dir / "projects" / "alpha"
     project_root.mkdir(parents=True)
     external_file = base_dir.parent / "outside.txt"
@@ -1837,7 +1837,7 @@ def test_real_orchestrator_reads_top_level_workspace_file(
     Both models are scripted and paths are isolated under the configured root.
     The transcript must contain the marker from outside the current project.
     """
-    base_dir = load_hub(start=tmp_path).settings.sandbox.resolved_root
+    base_dir = load_hub(start=tmp_path).settings.sandbox.root
     assert base_dir.is_relative_to(tmp_path.resolve()), base_dir
 
     marker = "ROBOZ-CV-MARKER-7F3A91"
@@ -1901,8 +1901,8 @@ def test_project_operations_reject_shared_path_validation_errors(tmp_path, opera
     )
     outside = tmp_path / "outside"
     outside.mkdir()
-    config.settings.sandbox.projects_dir.mkdir(parents=True)
-    (config.settings.sandbox.projects_dir / "escape").symlink_to(
+    config.settings.sandbox.projects.mkdir(parents=True)
+    (config.settings.sandbox.projects / "escape").symlink_to(
         outside, target_is_directory=True
     )
     if operation == "create":

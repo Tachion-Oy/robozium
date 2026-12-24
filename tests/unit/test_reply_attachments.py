@@ -180,7 +180,7 @@ def test_ordered_images_reach_model_and_files_survive_until_workers_stop(tmp_pat
         for path, original in zip(paths, data, strict=True):
             assert run.client.get(f"/files/{path}").content == original
         saved = run.hub.project("alpha").root / "saved.png"
-        shutil.copyfile(run.hub.settings.sandbox.resolved_root / paths[0], saved)
+        shutil.copyfile(run.hub.settings.sandbox.root / paths[0], saved)
         assert run.client.post(run.url, json={"prompt_id": next_prompt, "content": "text"}).status_code == 200
         wait_prompt(run.client, run.run_id, next_prompt)
         urls = [part["image_url"]["url"] for message in run.calls[1]
@@ -581,7 +581,7 @@ def test_image_count_limit_preserves_previously_staged_image(tmp_path):
     with image_run(tmp_path, limits=AttachmentSettings(max_files=1)) as run:
         path = upload(run).json()["path"]
         assert upload(run).status_code == 400
-        assert list(run.path.iterdir()) == [run.hub.settings.sandbox.resolved_root / path]
+        assert list(run.path.iterdir()) == [run.hub.settings.sandbox.root / path]
         assert run.client.post(run.url, json={"content": ""}).status_code == 200
         wait_prompt(run.client, run.run_id, run.prompt)
 

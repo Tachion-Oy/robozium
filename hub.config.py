@@ -12,7 +12,7 @@ from robozium.model_catalogue.providers import cerebras, groq, openrouter
 
 NAME: Final = "Robozium"
 SANDBOX: Final = Sandbox(
-    root=Path(environ.get(env.HUB_ROOT, f"../{NAME}-Hub")),
+    root=Path(__file__).parent / environ.get(env.HUB_ROOT, f"../{NAME}-Hub"),
     readonly="readonly",
     shared="workspace",
     projects="projects",

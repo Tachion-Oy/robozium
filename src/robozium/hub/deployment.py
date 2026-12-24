@@ -1,7 +1,6 @@
 """Robozium's persistent orchestrator and Librarian agent recipe."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 
@@ -65,11 +64,10 @@ def robozium(
     capabilities and choose a selection before calling ``build``. Scripts use
     the read-only safe-scripts directory unless a directory or socket is supplied.
     """
-    sandbox = replace(sandbox)
+    sandbox = sandbox.copy()
     project_slug = sandbox.scope
     if project_slug is None:
         raise ValueError("sandbox scope is not configured; call configure_scope()")
-    sandbox.project_dir()
 
     root = orchestrator(
         sandbox,
@@ -77,7 +75,7 @@ def robozium(
         nested_agents=tuple(specialists),
     )
     if scripts_dir is None and script_socket is None:
-        scripts_dir = sandbox.readonly_dir / "safe-scripts"
+        scripts_dir = sandbox.readonly / "safe-scripts"
     root.add_capabilities(
         Robozium(),
         Compactification(threshold_percent=60.0),
@@ -117,14 +115,14 @@ def robozium(
     root.add_background_agents(librarian)
     context = (
         "## Project context\n"
-        f"File tool base: {sandbox.resolved_root}\n"
+        f"File tool base: {sandbox.root}\n"
         f"Project: {project_slug}\n"
-        f"Writable project directory: {sandbox.project_dir()}\n"
-        f"Read-only directory: {sandbox.readonly_dir}\n"
-        f"Shared directory: {sandbox.shared_dir}\n"
-        f"Conversation logs: {sandbox.project_logs_dir()}\n"
-        f"Snapshots: {sandbox.project_snapshots_dir()}\n"
-        f"Memory: {sandbox.project_memory_dir()}"
+        f"Writable project directory: {sandbox.project}\n"
+        f"Read-only directory: {sandbox.readonly}\n"
+        f"Shared directory: {sandbox.shared}\n"
+        f"Conversation logs: {sandbox.logs}\n"
+        f"Snapshots: {sandbox.snapshots}\n"
+        f"Memory: {sandbox.memory}"
     )
     root.set_initial_messages((*startup_memory(sandbox, root.name), context))
     return root

@@ -1,7 +1,6 @@
 """Application composition on shared definitions, without live credentials."""
 
 import json
-from dataclasses import replace
 from pathlib import Path
 from threading import Thread
 
@@ -106,7 +105,7 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
     memory_path, context = agent.initial_messages
     assert memory_path == project.memory
     assert "<file src=" not in context
-    assert str(project.sandbox.resolved_root) in context
+    assert str(project.sandbox.root) in context
     assert str(project.root) in context
     for location in (project.logs, project.snapshots, project.memory):
         assert str(location) in context
@@ -222,10 +221,10 @@ def test_project_binding_cannot_disagree_with_the_sandbox():
 
 def test_project_alias_cannot_bind_another_projects_sandbox(tmp_path):
     hub = load_hub()
-    hub = configured_hub(hub, sandbox=replace(hub.settings.sandbox, root=tmp_path))
+    hub = configured_hub(hub, sandbox=hub.settings.sandbox.copy(root=tmp_path))
     other = hub.project("other")
     other.root.mkdir(parents=True)
-    (hub.settings.sandbox.projects_dir / "alias").symlink_to(
+    (hub.settings.sandbox.projects / "alias").symlink_to(
         other.root, target_is_directory=True
     )
 
@@ -236,7 +235,7 @@ def test_project_alias_cannot_bind_another_projects_sandbox(tmp_path):
 
 def test_interleaved_deployments_keep_project_paths_and_policies_separate(tmp_path):
     hub = load_hub()
-    hub = configured_hub(hub, sandbox=replace(hub.settings.sandbox, root=tmp_path / "sandbox"))
+    hub = configured_hub(hub, sandbox=hub.settings.sandbox.copy(root=tmp_path / "sandbox"))
     first, second = hub.project("one"), hub.project("two")
     events = [[], []]
     recipes = [

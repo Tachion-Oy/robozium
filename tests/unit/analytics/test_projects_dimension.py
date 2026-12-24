@@ -13,7 +13,7 @@ from robozium.api.projects import Project
 
 
 def _write(sandbox: Sandbox, name: str, **labels: str) -> Path:
-    path = sandbox.project_logs_dir() / "agent/2026/12/21" / f"{name}.json"
+    path = sandbox.logs / "agent/2026/12/21" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "schema_version": 6, "agent_name": "agent", "conversation_id": name,
@@ -26,21 +26,21 @@ def _write(sandbox: Sandbox, name: str, **labels: str) -> Path:
 def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
     sandbox = Sandbox(tmp_path)
     old = sandbox.for_project("old")
-    old.project_dir().mkdir(parents=True)
+    old.project.mkdir(parents=True)
     identity = Project(old, "old").ensure_id()
     _write(old, "one", project_id=identity, project_name="old")
     renamed = sandbox.for_project("new")
-    old.project_dir().rename(renamed.project_dir())
+    old.project.rename(renamed.project)
     data = tmp_path / "tool-data"
     ctx = AnalyticsContext(sandbox, data, EventPipe(), Lock())
     report, totals = update_analytics(ctx)
     assert report.errors == 0 and totals.conversations == 1
-    marker = renamed.project_dir() / ".robozium/archived"
+    marker = renamed.project / ".robozium/archived"
     marker.touch()
     _write(old, "two")
     report, totals = update_analytics(ctx)
     assert report.unchanged == 1 and totals.conversations == 2
-    renamed.project_dir().rename(tmp_path / "removed")
+    renamed.project.rename(tmp_path / "removed")
     update_analytics(ctx)
     with archive(data) as db:
         assert db.execute(
@@ -59,7 +59,7 @@ def test_duplicate_project_id_is_reported(tmp_path):
     key = str(uuid4())
     for name in ("alpha", "beta"):
         project = sandbox.for_project(name)
-        path = project.project_dir() / ".robozium/project.json"
+        path = project.project / ".robozium/project.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"project_id": key}))
         _write(project, name)

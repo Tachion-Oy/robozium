@@ -21,7 +21,7 @@ def projects(
     if project_only and sandbox.scope is None:
         raise ValueError("project synchronization requires a scope")
     identities: dict[str, list[ProjectSource]] = {}
-    for project in sorted(sandbox.projects_dir.iterdir()):
+    for project in sorted(sandbox.projects.iterdir()):
         ctx.check_stop()
         if project.is_symlink() or not project.is_dir():
             continue
@@ -56,9 +56,14 @@ def discover(
 ) -> Iterator[tuple[Document, Version | None]]:
     cutoff_ns = time_ns()
     sandbox = ctx.sandbox
-    root = sandbox.resolved_root
-    project = sandbox.projects_dir / source.name
-    logs = project / sandbox.logs
+    root = sandbox.root
+    try:
+        scope = sandbox.for_project(source.name)
+        project = scope.project
+        logs = scope.logs
+    except (OSError, ValueError, RuntimeError):
+        report.report(source.name, "unsafe log directory")
+        return
     missing = {cid for cid, (_, live) in versions.items() if live}
 
     def unreadable(error: OSError) -> None:

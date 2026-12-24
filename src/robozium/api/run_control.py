@@ -83,7 +83,7 @@ class RunControl:
         self._agent_status: RunStatus | None = None
         self._prompt_accepts_images = False
         self._attachments = RunAttachments(
-            project.attachments_dir, project.sandbox.resolved_root, run_id or str(uuid4()),
+            project.attachments_dir, project.sandbox.root, run_id or str(uuid4()),
             attachment_settings,
         )
         self._upload_results: dict[UUID, AttachmentInfo] = {}

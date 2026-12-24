@@ -122,7 +122,7 @@ def test_installed_candidate(archive, candidates, tmp_path):
     (tmp_path / "hub.config.py").write_text(
         (ROOT / "hub.config.py").read_text()
         + "\nfrom dataclasses import replace\nfrom pathlib import Path\n"
-        + "SANDBOX = replace(SANDBOX, root=Path('hub_data'))\n"
+        + "SANDBOX = SANDBOX.copy(root=Path(__file__).parent / 'hub_data')\n"
         + "LOGGING = replace(LOGGING, path=Path('technical_logs/backend.jsonl'))\n"
     )
     tests = tmp_path / "tests"

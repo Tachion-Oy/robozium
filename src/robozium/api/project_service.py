@@ -24,7 +24,7 @@ class ProjectService:
         self._lock = RLock()
 
     def _projects(self) -> list[Project]:
-        directory = self._hub.settings.sandbox.projects_dir
+        directory = self._hub.settings.sandbox.projects
         if not directory.is_dir():
             return []
         return [
@@ -36,8 +36,8 @@ class ProjectService:
     def recover(self) -> None:
         """Discard activity markers left by a previous process before accepting work."""
         sandbox = self._hub.settings.sandbox
-        root = sandbox.resolved_root
-        allowed = {sandbox.readonly, sandbox.shared, sandbox.projects}
+        root = sandbox.root
+        allowed = {sandbox.readonly.name, sandbox.shared.name, sandbox.projects.name}
         tool_data = self._hub.tool_data_dir(sandbox)
         if tool_data.parent == root:
             allowed.add(tool_data.name)
@@ -61,7 +61,7 @@ class ProjectService:
     def _existing(self, name: str) -> Project:
         project = self._hub.project(name)
         root = project.root.resolve()
-        if root.parent != self._hub.settings.sandbox.projects_dir.resolve():
+        if root.parent != self._hub.settings.sandbox.projects:
             raise RuntimeError("invalid project path")
         if not root.is_dir():
             raise FileNotFoundError("unknown project")
@@ -113,9 +113,9 @@ class ProjectService:
                 raise RestartRequiredError()
             project = self._existing(name)
             for directory in (
-                project.sandbox.readonly_dir,
-                project.sandbox.shared_dir,
-                project.sandbox.projects_dir,
+                project.sandbox.readonly,
+                project.sandbox.shared,
+                project.sandbox.projects,
             ):
                 directory.mkdir(parents=True, exist_ok=True)
             return self._manager.create(

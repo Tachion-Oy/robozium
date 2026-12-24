@@ -111,7 +111,7 @@ def _mock_orchestrator_responses(project: Project) -> list[ScriptedMockResponse]
             "rationale": "ask user what to do next",
             "value": (
                 "Hello! I generated a text artifact for validation: "
-                f'<file src="{project.sandbox.projects}/{project.slug}/documents/generated-note.txt">'
+                f'<file src="{project.sandbox.projects.name}/{project.slug}/documents/generated-note.txt">'
                 "Open the generated text file"
                 "</file>"
             ),
@@ -296,7 +296,7 @@ def mock_deployment(
         else _mock_orchestrator_responses(project)
     )
     if scenario == "inline-images":
-        image_base = f"{project.sandbox.projects}/{project.slug}/images"
+        image_base = f"{project.sandbox.projects.name}/{project.slug}/images"
         responses[0] = {
             "action": "prompt_user",
             "rationale": "present image fixtures alongside prose",
@@ -306,7 +306,7 @@ def mock_deployment(
                 f"![Portrait]({image_base}/portrait.png)\n\n"
                 "![Web reference](https://images.example.test/reference.png)\n\n"
                 f"![Missing image]({image_base}/missing.png)\n\n"
-                f'<file src="{project.sandbox.projects}/{project.slug}/documents/generated-note.txt">'
+                f'<file src="{project.sandbox.projects.name}/{project.slug}/documents/generated-note.txt">'
                 "Open the generated text file</file>\n\nText after the images."
             ),
         }
@@ -340,7 +340,7 @@ def mock_deployment(
             "Onboarding and introduction: Going through project details and "
             "sorting out practicalities. |\n\n"
             "Your requested file is ready: "
-            f'<file src="{project.sandbox.projects}/{project.slug}/documents/generated-note.txt">'
+            f'<file src="{project.sandbox.projects.name}/{project.slug}/documents/generated-note.txt">'
             "Open the generated text file"
             "</file>"
         )

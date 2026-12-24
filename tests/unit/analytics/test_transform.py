@@ -21,7 +21,7 @@ from robozium.api.run_manager import chat_log_sinks
 
 def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("reviews")
-    logs = sandbox.project_logs_dir()
+    logs = sandbox.logs
     pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
     writer = MockLLMEndpoint(["draft", "revision"], model_name="writer")
     editor = MockLLMEndpoint(["edit", "done"], model_name="editor")
@@ -81,7 +81,7 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
 
 def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("reviews")
-    logs = sandbox.project_logs_dir()
+    logs = sandbox.logs
     pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
 
     @tool
@@ -120,7 +120,7 @@ def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
 
 
 def _write_run(sandbox: Sandbox, name: str, version: int = 6) -> Path:
-    path = sandbox.project_logs_dir() / "agent/2026/12/21" / f"{name}.json"
+    path = sandbox.logs / "agent/2026/12/21" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     time = "2026-12-21T12:00:00Z"
     link = {"tool_call_id": "one"}

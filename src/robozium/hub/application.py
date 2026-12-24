@@ -270,16 +270,13 @@ class Hub:
     @staticmethod
     def _validate_storage_paths(sandbox: Sandbox, logging: HubLoggingConfig) -> None:
         for folder in (sandbox.readonly, sandbox.shared, sandbox.projects):
-            if len(Path(folder).parts) != 1 or folder in {".", ".."}:
+            if folder.parent != sandbox.root:
                 raise ValueError("sandbox area names must be single folder names")
-        for folder in (sandbox.logs, sandbox.snapshots, sandbox.memory):
-            if folder.is_absolute() or ".." in folder.parts:
-                raise ValueError("persistence folders must stay within their project")
         Project(
             sandbox=sandbox.for_project("configuration-check"),
             slug="configuration-check",
         )
-        if logging.path.resolve().is_relative_to(sandbox.projects_dir):
+        if logging.path.resolve().is_relative_to(sandbox.projects):
             raise ValueError("logging path must be outside projects")
 
     @staticmethod
@@ -293,7 +290,7 @@ class Hub:
         if not configured:
             raise ValueError(f"{env.TOOL_DATA_DIR} must name the folder tools and skills save in")
         folder = Path(configured).resolve()
-        if folder.is_relative_to(sandbox.projects_dir) or folder.is_relative_to(sandbox.shared_dir):
+        if folder.is_relative_to(sandbox.projects) or folder.is_relative_to(sandbox.shared):
             raise ValueError(f"{env.TOOL_DATA_DIR} must be outside the folders file tools write")
         return folder
 

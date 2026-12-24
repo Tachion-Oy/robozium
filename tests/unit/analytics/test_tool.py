@@ -20,7 +20,7 @@ def test_repeated_updates_report_issues_and_retry_after_another_writer(tmp_path)
     sandbox = Sandbox(tmp_path).for_project("review")
     data = tmp_path / "tool-data"
     update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe(), Lock()))
-    folder = sandbox.project_logs_dir() / "agent/2026/12/21"
+    folder = sandbox.logs / "agent/2026/12/21"
     folder.mkdir(parents=True)
     (folder / "closed.json").write_text(json.dumps({
         "conversation_id": "closed", "schema_version": 6, "agent_name": "agent",
@@ -60,7 +60,7 @@ def test_cancellation_and_invalid_storage_do_not_start_an_update(tmp_path):
 
 def test_automatic_sync_sanitizes_issues_and_respects_cancellation(tmp_path, caplog):
     sandbox = Sandbox(tmp_path).for_project("review")
-    folder = sandbox.project_logs_dir() / "agent/2026/12/21"
+    folder = sandbox.logs / "agent/2026/12/21"
     folder.mkdir(parents=True)
     (folder / "private-name.json").write_text("private-content")
     ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())

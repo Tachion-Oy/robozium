@@ -1349,7 +1349,12 @@ def test_each_run_gets_a_fresh_sandbox_even_when_reusing_a_project(tmp_path):
             assert manager.get_run(run_id)["status"] == "completed"
         assert sandboxes[0] is not sandboxes[1]
         assert all(sandbox is not project.sandbox for sandbox in sandboxes)
-        assert all(sandbox == project.sandbox for sandbox in sandboxes)
+        for sandbox in sandboxes:
+            assert sandbox.project == project.root
+            assert sandbox.logs == project.logs
+            assert sandbox.snapshots == project.snapshots
+            assert sandbox.memory == project.memory
+            assert sandbox.permissions() == project.sandbox.permissions()
         assert not project.root.exists()
     finally:
         assert manager.shutdown(timeout_s=5)

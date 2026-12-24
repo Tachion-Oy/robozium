@@ -66,7 +66,7 @@ def load_hub_settings(
         return HubSettings(
             config_file=path,
             name=values["NAME"],
-            sandbox=replace(sandbox, root=(path.parent / sandbox.root).resolve()),
+            sandbox=sandbox.copy(root=sandbox.root),
             logging=replace(logging, path=(path.parent / logging.path).resolve()),
             dependency_health=values["DEPENDENCY_HEALTH"],
             attachments=values["ATTACHMENTS"],

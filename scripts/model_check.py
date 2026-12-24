@@ -30,8 +30,7 @@ from typing import Any
 
 from roboz.agent import Agent
 from roboz.endpoints.specs import ChatModelSpec
-from roboz.exceptions import LLMOutputFormatError
-from roboz.llm import LLMEndpoint, call_llm_api, get_completion, with_request_options
+from roboz.llm import LLMEndpoint, call_llm_api, with_request_options
 from roboz.models import Image, Message, Role
 from roboz.shed.sandbox import Sandbox
 
@@ -152,20 +151,6 @@ def _live_ping(endpoint: LLMEndpoint, messages: list[Message]) -> str:
     return reply
 
 
-def is_tool_call(reply: str, agent: Agent) -> bool:
-    """Judge a reply with the application's own parser, without repair attempts."""
-    try:
-        get_completion(
-            messages=[Message(role=Role.USER, content=AGENT_GREETING)],
-            call_llm_api=lambda _: (reply, {}),
-            active_tools=list(agent.active_tools.values()),
-            tries=1,
-        )
-    except LLMOutputFormatError:
-        return False
-    return True
-
-
 def _failure(error: Exception) -> str:
     return f"{type(error).__name__}: {error}"
 
@@ -203,7 +188,7 @@ def _probes(
                 Message(role=Role.SYSTEM, content=agent.full_system_prompt),
                 Message(role=Role.USER, content=AGENT_GREETING),
             ],
-            lambda reply: is_tool_call(reply, agent),
+            agent.accepts_action,
         )
     if not endpoint.accepts_images:
         return text, None

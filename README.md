@@ -387,6 +387,11 @@ Configuration is executable Python tracked by Git, and the installed app uses
 the copy it was built with. To change it, edit it in a checkout and run or
 package the app from there.
 
+For a custom `SANDBOX`, anchor relative roots to `Path(__file__).parent` in
+the configuration file. Use `sandbox.copy(root=...)` to change roots and
+`sandbox.for_project(slug)` to access the project's resolved `logs`,
+`snapshots` and `memory` paths. Robozium keeps all three inside the project.
+
 ## Development and contributions
 
 Bug reports, fixes, examples, and documentation improvements are welcome. Small

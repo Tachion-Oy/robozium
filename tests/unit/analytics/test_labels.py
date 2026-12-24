@@ -13,7 +13,7 @@ from robozium.analytics.transform import rebuild
 
 def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("research")
-    logs = sandbox.project_logs_dir() / "agent/2026/12/21"
+    logs = sandbox.logs / "agent/2026/12/21"
     logs.mkdir(parents=True)
     time = "2026-12-21T12:00:00Z"
     action = '{"action":"browse_web","operation":"search"}'
@@ -79,7 +79,7 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
 
 def test_agent_name_cannot_substitute_for_launch_identity(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("research")
-    logs = sandbox.project_logs_dir() / "agent/2026/12/21"
+    logs = sandbox.logs / "agent/2026/12/21"
     logs.mkdir(parents=True)
     (logs / "unlabelled.json").write_text(json.dumps({
         "agent_name": "orchestrator", "conversation_id": "unlabelled", "schema_version": 6,
