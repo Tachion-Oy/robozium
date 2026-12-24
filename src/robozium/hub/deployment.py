@@ -10,22 +10,15 @@ from roboz.deployment import (
     SkillLoading,
 )
 from roboz.llm import EndpointLike, LLMEndpoint, LLMEndpointRoute
-from roboz.models import AgentMode
 from roboz.runtime import EventPipe
-from roboz.shed.agents import orchestrator, startup_memory
-from roboz.shed.agents.librarian import LIBRARIAN_AGENT_DESCRIPTION
+from roboz.shed.agents import librarian, orchestrator, startup_memory
 from roboz.shed.capabilities import (
-    ArtifactRetention,
     Compactification,
     ContextMaintenance,
-    ConversationSnapshots,
-    MaintenanceCadence,
-    MemoryConsolidation,
     SafeScripts,
     ShellCommands,
     Sleep,
 )
-from roboz.shed.identifiers import LIBRARIAN_AGENT_NAME
 from roboz.shed.sandbox import Sandbox
 from roboz.skill import Skill
 
@@ -92,27 +85,15 @@ def robozium(
             env_allowlist=("HOME",),
         ),
     )
-    librarian = DeployableAgent(
-        name=LIBRARIAN_AGENT_NAME,
-        description=LIBRARIAN_AGENT_DESCRIPTION,
-        mode=AgentMode.DETERMINISTIC,
-        automatic_tool_prompt=False,
-        capabilities=(
-            ConversationMaintenance(),
-            ConversationSnapshots(),
-            MemoryConsolidation(),
-            ArtifactRetention(max_log_files=2_000),
-            MaintenanceCadence(),
-        ),
+    maintenance = librarian(
+        sandbox,
+        root.agent_names(include_background=False),
+        agent_endpoint=memory_endpoint,
+        additional_capabilities=(ConversationMaintenance(),),
+        max_log_files=2_000,
     )
-    librarian.set_agent_endpoint(memory_endpoint)
-    librarian.set_attributes(
-        sandbox=sandbox,
-        watched_agent_names=root.agent_names(include_background=False),
-        tool_data_dir=tool_data_dir,
-        analytics_lock=analytics_lock,
-    )
-    root.add_background_agents(librarian)
+    maintenance.set_attributes(tool_data_dir=tool_data_dir, analytics_lock=analytics_lock)
+    root.add_background_agents(maintenance)
     context = (
         "## Project context\n"
         f"File tool base: {sandbox.root}\n"
