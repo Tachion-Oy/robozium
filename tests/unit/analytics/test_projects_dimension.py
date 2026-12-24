@@ -2,8 +2,10 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
+from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
+from robozium.analytics.context import AnalyticsContext, AnalyticsSharedState
 from robozium.analytics.database.connection import archive
 from robozium.analytics.pipeline import update_analytics
 from robozium.api.projects import Project
@@ -29,15 +31,16 @@ def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
     renamed = sandbox.for_project("new")
     old.project_dir().rename(renamed.project_dir())
     data = tmp_path / "tool-data"
-    report, totals = update_analytics(sandbox, data, lambda: None)
+    ctx = AnalyticsContext(sandbox, data, EventPipe(), AnalyticsSharedState())
+    report, totals = update_analytics(ctx)
     assert report.errors == 0 and totals.conversations == 1
     marker = renamed.project_dir() / ".robozium/archived"
     marker.touch()
     _write(old, "two")
-    report, totals = update_analytics(sandbox, data, lambda: None)
+    report, totals = update_analytics(ctx)
     assert report.unchanged == 1 and totals.conversations == 2
     renamed.project_dir().rename(tmp_path / "removed")
-    update_analytics(sandbox, data, lambda: None)
+    update_analytics(ctx)
     with archive(data) as db:
         assert db.execute(
             """SELECT name, archived, first_conversation_at FROM dim_project
@@ -59,7 +62,8 @@ def test_duplicate_project_id_is_reported(tmp_path):
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"project_id": key}))
         _write(project, name)
-    report, totals = update_analytics(sandbox, tmp_path / "data", lambda: None)
+    ctx = AnalyticsContext(sandbox, tmp_path / "data", EventPipe(), AnalyticsSharedState())
+    report, totals = update_analytics(ctx)
     assert report.errors == 2
     assert totals.conversations == 0
     assert "duplicate project ID" in report.issues[0]

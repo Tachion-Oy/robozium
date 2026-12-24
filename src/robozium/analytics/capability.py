@@ -8,7 +8,8 @@ from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 from roboz.tooling import Tool
 
-from .tool import AnalyticsContext, update_conversation_analytics
+from .context import AnalyticsContext, AnalyticsSharedState
+from .tool import update_conversation_analytics
 
 
 class ConversationAnalytics(Capability):
@@ -17,10 +18,17 @@ class ConversationAnalytics(Capability):
 
     @property
     def required_attributes(self) -> RequiredAttributes:
-        return {"sandbox": Sandbox, "tool_data_dir": Path}
+        return {
+            "sandbox": Sandbox,
+            "tool_data_dir": Path,
+            "analytics_shared": AnalyticsSharedState,
+        }
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
         ctx = AnalyticsContext(
-            cast(Sandbox, agent.sandbox), cast(Path, agent.tool_data_dir), pipe
+            cast(Sandbox, agent.sandbox),
+            cast(Path, agent.tool_data_dir),
+            pipe,
+            cast(AnalyticsSharedState, agent.analytics_shared),
         )
         return (update_conversation_analytics(ctx),)

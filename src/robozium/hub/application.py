@@ -22,6 +22,7 @@ from roboz.llm import (
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.capability import ConversationAnalytics
+from robozium.analytics.context import AnalyticsSharedState
 from robozium.api.projects import Project
 from robozium.hub import environment as env
 from robozium.hub.deployment import robozium
@@ -127,6 +128,7 @@ class Hub:
             ),
         )
         self._validate_labels(settings)
+        self.analytics_shared = AnalyticsSharedState()
         self.model_selector = ModelSelector(
             self.settings.models, default=settings.default_model
         )
@@ -190,6 +192,7 @@ class Hub:
         root.set_attributes(
             downloads_dir=downloads_dir,
             tool_data_dir=self.tool_data_dir(sandbox),
+            analytics_shared=self.analytics_shared,
         )
         return root
 
