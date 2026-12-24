@@ -1,8 +1,12 @@
 """Resolve natural identities in the destination and write a conversation's facts."""
 
-import sqlite3
+from __future__ import annotations
 
-from ..transform.prepare import PreparedConversation
+import sqlite3
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..transform.prepare import PreparedConversation
 from . import dimensions
 
 

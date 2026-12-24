@@ -1,10 +1,14 @@
 """Register agent, tool and model identities as they appear."""
 
+from __future__ import annotations
+
 import sqlite3
+from typing import TYPE_CHECKING
 
 from roboz.models import ToolType
 
-from ..transform.prepare import PreparedConversation
+if TYPE_CHECKING:
+    from ..transform.prepare import PreparedConversation
 
 
 def conversation(db: sqlite3.Connection, run: PreparedConversation) -> None:
