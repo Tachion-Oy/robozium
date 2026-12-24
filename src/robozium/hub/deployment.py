@@ -13,6 +13,7 @@ from roboz.llm import EndpointLike, LLMEndpoint, LLMEndpointRoute
 from roboz.runtime import EventPipe
 from roboz.shed.agents import librarian, orchestrator, startup_memory
 from roboz.shed.capabilities import (
+    ArtifactRetention,
     Compactification,
     ContextMaintenance,
     SafeScripts,
@@ -22,6 +23,8 @@ from roboz.shed.capabilities import (
 from roboz.shed.sandbox import Sandbox
 from roboz.skill import Skill
 
+from robozium.analytics.capability import LibrarianAnalytics
+from robozium.analytics.context import AnalyticsSharedState
 from robozium.hub.skills import robozium as robozium_skill
 
 
@@ -37,6 +40,29 @@ class Robozium(Capability):
         return (robozium_skill,)
 
 
+def _with_analytics(
+    preset: DeployableAgent, tool_data_dir: Path, shared: AnalyticsSharedState
+) -> DeployableAgent:
+    agent = DeployableAgent(
+        name=preset.name,
+        description=preset.description,
+        mode=preset.mode,
+        automatic_tool_prompt=preset.automatic_tool_prompt,
+        capabilities=tuple(
+            LibrarianAnalytics(cap) if isinstance(cap, ArtifactRetention) else cap
+            for cap in preset.capabilities
+        ),
+    )
+    agent.set_agent_endpoint(preset.agent_endpoint)
+    agent.set_attributes(
+        sandbox=preset.sandbox,
+        watched_agent_names=preset.watched_agent_names,
+        tool_data_dir=tool_data_dir,
+        analytics_shared=shared,
+    )
+    return agent
+
+
 def robozium(
     sandbox: Sandbox,
     /,
@@ -46,6 +72,7 @@ def robozium(
     specialists: Sequence[DeployableAgent] = (),
     scripts_dir: Path | None = None,
     script_socket: Path | None = None,
+    analytics: tuple[Path, AnalyticsSharedState] | None = None,
 ) -> DeployableAgent:
     """Define the persistent orchestrator and its fixed Librarian maintenance.
 
@@ -84,9 +111,10 @@ def robozium(
         ),
     )
     watched_agent_names = root.agent_names(include_background=False)
-    root.add_background_agents(
-        librarian(sandbox, watched_agent_names, agent_endpoint=memory_endpoint)
-    )
+    maintenance = librarian(sandbox, watched_agent_names, agent_endpoint=memory_endpoint)
+    if analytics is not None:
+        maintenance = _with_analytics(maintenance, *analytics)
+    root.add_background_agents(maintenance)
     context = (
         "## Project context\n"
         f"File tool base: {sandbox.resolved_root}\n"

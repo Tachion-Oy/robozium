@@ -65,8 +65,11 @@ def _retire(ctx: AnalyticsContext, logs: Path, candidate: Candidate) -> bool:
         ctx.check_stop()
         with ctx.shared.writer(timeout=0.25), archive(ctx.tool_data_dir) as db:
             stored = db.execute(
-                """SELECT 1 FROM raw_conversations LEFT JOIN conversation_metadata USING (raw_id)
-                   WHERE sha256 = ? AND (status IS NULL OR status <> 'running' OR interrupted = 1)""",
+                """SELECT 1 FROM raw_conversations
+                   JOIN conversation_metadata USING (raw_id)
+                   JOIN dim_conversation USING (conversation_id)
+                   WHERE sha256 = ? AND (dim_conversation.status <> 'running'
+                                          OR dim_conversation.interrupted = 1)""",
                 (digest,),
             ).fetchone()
         if not stored:

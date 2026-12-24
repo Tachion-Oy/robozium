@@ -59,3 +59,16 @@ def test_pruning_respects_active_markers_and_links(project):
     marker.unlink()
     assert prune_logs(ctx, 2) == 1
     assert alias.is_symlink() and not logs[0].exists()
+
+
+def test_retention_protects_raw_only_logs_and_failed_transformations(project):
+    ctx, logs = project
+    logs[0].write_bytes(b"invalid")
+    data = json.loads(logs[1].read_bytes())
+    del data["metadata"]
+    logs[1].write_text(json.dumps(data))
+    assert sync_project(ctx).errors == 2
+    with archive(ctx.tool_data_dir) as db:
+        assert db.execute("SELECT COUNT(*) FROM raw_conversations").fetchone() == (3,)
+    assert prune_logs(ctx, 0) == 1
+    assert [p.exists() for p in logs] == [True, True, False]
