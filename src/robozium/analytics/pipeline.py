@@ -3,8 +3,8 @@
 from .context import AnalyticsContext
 from .database.connection import archive
 from .load.conversations import ingest
+from .maintenance.rebuild import rebuild
 from .models import Ingestion, Totals
-from .transform import rebuild
 
 
 def update_analytics(ctx: AnalyticsContext) -> tuple[Ingestion, Totals]:

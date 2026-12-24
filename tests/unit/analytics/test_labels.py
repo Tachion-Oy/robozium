@@ -4,8 +4,8 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.database.connection import archive
 from robozium.analytics.load.conversations import ingest
+from robozium.analytics.maintenance.rebuild import rebuild
 from robozium.analytics.models import Totals
-from robozium.analytics.transform import rebuild
 
 
 def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
