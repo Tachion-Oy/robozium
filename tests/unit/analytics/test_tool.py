@@ -10,7 +10,10 @@ from roboz.shed.sandbox import Sandbox
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
 from robozium.analytics.models import Totals
-from robozium.analytics.tool import update_conversation_analytics
+from robozium.analytics.tool import (
+    sync_project_analytics,
+    update_conversation_analytics,
+)
 
 
 def test_repeated_updates_report_issues_and_retry_after_another_writer(tmp_path):
@@ -53,3 +56,18 @@ def test_cancellation_and_invalid_storage_do_not_start_an_update(tmp_path):
     update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe(), Lock()))
     assert update(Empty(), []).status == "failed"
     assert not (tmp_path / "conversations.sqlite3").exists()
+
+
+def test_automatic_sync_sanitizes_issues_and_respects_cancellation(tmp_path, caplog):
+    sandbox = Sandbox(tmp_path).for_project("review")
+    folder = sandbox.project_logs_dir() / "agent/2026/12/21"
+    folder.mkdir(parents=True)
+    (folder / "private-name.json").write_text("private-content")
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    sync = sync_project_analytics(ctx)
+    result = sync(Empty(), [])
+    assert "Project analytics sync incomplete (errors=1)" in caplog.text
+    assert "private" not in caplog.text + result.model_dump_json()
+    ctx.pipe.cancel()
+    with pytest.raises(ExternalCallCancelledError):
+        sync(Empty(), [])

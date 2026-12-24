@@ -184,19 +184,21 @@ class Hub:
         if sandbox.scope is not None and sandbox.scope != project_slug:
             raise ValueError("deployment project must match the sandbox scope")
         sandbox = sandbox.for_project(project_slug)
-        root = self._root(sandbox, project_slug, endpoint_getter)
+        tool_data_dir = self.tool_data_dir(sandbox)
+        root = self._root(sandbox, project_slug, endpoint_getter, tool_data_dir)
         self._validate_local_capability_names(
             root.capabilities, self.additional_capabilities
         )
         root.add_capabilities(*self.additional_capabilities)
         root.set_attributes(
             downloads_dir=downloads_dir,
-            tool_data_dir=self.tool_data_dir(sandbox),
+            tool_data_dir=tool_data_dir,
         )
         return root
 
     def _root(
-        self, sandbox: Sandbox, project_slug: str, endpoint_getter: Callable[[], LLMEndpoint]
+        self, sandbox: Sandbox, project_slug: str, endpoint_getter: Callable[[], LLMEndpoint],
+        tool_data_dir: Path | None = None,
     ) -> DeployableAgent:
         """The orchestrator with its built-in capabilities, before local ones are added."""
         if self.deployment is not None:
@@ -206,6 +208,8 @@ class Hub:
             sandbox,
             endpoint_getter=endpoint_getter,
             memory_endpoint=self.settings.memory_endpoint,
+            tool_data_dir=tool_data_dir,
+            analytics_lock=self.analytics_lock,
             specialists=self.settings.subagents,
             script_socket=Path(script_socket) if script_socket else None,
         )

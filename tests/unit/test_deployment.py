@@ -123,6 +123,7 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
     assert background.pipe.data_path == project.logs / "librarian"
     assert background.mode is AgentMode.DETERMINISTIC
     assert [tool.name for tool in background.default_tools] == [
+        "sync_project_analytics",
         "snapshot_conversations",
         "consolidate_memory",
         "purge_logs",
@@ -135,7 +136,8 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
         t for t in agent.default_tools if t.name == COMPACTIFY_MESSAGES_TOOL_NAME
     )
     assert compactifier.external_dependencies() == (root_endpoint,)
-    for tool in background.default_tools[:2]:
+    assert not background.default_tools[0].external_dependencies()
+    for tool in background.default_tools[1:3]:
         assert tool.external_dependencies() == (memory_endpoint,)
 
 

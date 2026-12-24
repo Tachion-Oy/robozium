@@ -1,5 +1,6 @@
 """Application-owned recipe contracts using shared RoboZ components."""
 
+from threading import Lock
 from types import SimpleNamespace
 
 import pytest
@@ -97,6 +98,8 @@ def _endpoint(name):
 def _define_recipe(sandbox, **choices):
     return robozium(
         sandbox,
+        tool_data_dir=sandbox.resolved_root / "tool-data",
+        analytics_lock=Lock(),
         endpoint_getter=choices.pop("endpoint_getter", lambda: _endpoint("selected")),
         memory_endpoint=choices.pop("memory_endpoint", _endpoint("memory")),
         **choices,
@@ -171,7 +174,8 @@ def test_librarian_watches_only_recursive_foreground_names(tmp_path):
             )
         )[0].invoke()
 
-    maintenance.default_tools[0](input=Empty(), messages=[])
+    snapshot = next(t for t in maintenance.default_tools if t.name == "snapshot_conversations")
+    snapshot(input=Empty(), messages=[])
 
     snapshots = list(sandbox.project_snapshots_dir().rglob("*.md"))
     assert len(snapshots) == 3
@@ -293,3 +297,52 @@ def test_recipe_owns_builtins_and_only_script_and_shell_tools_are_selectable(tmp
         tool.name for tool in selected_maintenance.default_tools
     ]
     assert not list(tmp_path.iterdir())
+
+
+def test_librarian_keeps_native_maintenance_running_when_archive_is_busy(tmp_path, caplog):
+    from roboz.shed.tools.consolidate_memory_prompts import MemorySection
+
+    from robozium.analytics.database.connection import archive
+
+    sandbox = Sandbox(tmp_path).for_project("project")
+    data = tmp_path / "tool-data"
+    logs = sandbox.project_logs_dir()
+    snapshots = sandbox.project_snapshots_dir()
+    memory = sandbox.project_memory_dir()
+    for folder, count, suffix in ((logs, 2000, "json"), (snapshots, 100, "md"), (memory, 10, "md")):
+        folder.mkdir(parents=True)
+        for i in range(count):
+            (folder / f"old-{i}.{suffix}").touch()
+
+    recorder = _specialist("orchestrator")
+    recorder.set_agent_endpoint(MockLLMEndpoint([
+        {"action": "stop", "rationale": "record", "value": "recorded work"}
+    ]))
+    recorder.build(
+        event_sinks=default_event_sinks(data_path=logs / "orchestrator", include_cli=False)
+    )[0].invoke()
+    original, = (logs / "orchestrator").rglob("*.json")
+    endpoint = MockLLMEndpoint([
+        {"value": "\n".join(f"{h}\n- Recorded work." for h in sections)}
+        for sections in (SnapshotSection, MemorySection)
+    ])
+    _, (maintenance,) = _build_recipe(sandbox, memory_endpoint=endpoint)
+    with archive(data):
+        maintenance.invoke()
+    warnings = [
+        record.getMessage() for record in caplog.records
+        if record.name == "robozium.analytics.tool"
+    ]
+    assert warnings and set(warnings) == {"Project analytics sync failed (BlockingIOError)"}
+    assert len(list(logs.rglob("*.json"))) == 2000
+    assert len(list(snapshots.rglob("*.md"))) == 100
+    assert len(list(memory.rglob("*.md"))) == 10
+    snapshot, = (snapshots / original.stem).glob("*.md")
+    assert "Recorded work." in snapshot.read_text()
+    assert any(original.stem in path.read_text() for path in memory.glob("*.md"))
+
+    maintenance.invoke()
+    with archive(data) as db:
+        assert db.execute(
+            "SELECT status FROM dim_conversation WHERE conversation_id = ?", (original.stem,)
+        ).fetchone() == ("completed",)
