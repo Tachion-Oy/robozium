@@ -129,6 +129,7 @@ class Document:
     content: bytes
     sha256: str
     header: Header | None
+    active: bool = False
 
 
 @dataclass
