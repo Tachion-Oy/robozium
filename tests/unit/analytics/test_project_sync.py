@@ -81,3 +81,29 @@ def test_concurrent_librarians_and_cancelled_or_busy_writes(tmp_path):
     contexts[0].pipe.cancel()
     with pytest.raises(ExternalCallCancelledError):
         sync_project(contexts[0])
+
+
+def test_startup_reconciles_crash_and_log_finalized_before_cleanup():
+    from types import SimpleNamespace
+
+    from robozium.api.credentials import LoadedCredentials
+    from robozium.api.project_service import ProjectService
+    from robozium.hub.utils import load_hub
+
+    hub = load_hub()
+    project = hub.project("recovery")
+    storage = hub.tool_data_dir(project.sandbox)
+    ctx = AnalyticsContext(project.sandbox, storage, EventPipe(), hub.analytics_shared)
+    _, crashed, _ = start(ctx, "interrupted")
+    log, marker, data = start(ctx, "finished")
+    assert sync_project(ctx).imported == 2
+    log.write_text(json.dumps({**data, "status": "cancelled"}))
+    marker.unlink()
+    _, unrelated, _ = start(ctx, "unrelated")
+    unrelated.unlink()
+    ProjectService(hub, SimpleNamespace(), LoadedCredentials()).recover()
+    assert not crashed.exists()
+    with archive(storage) as db:
+        assert db.execute(
+            "SELECT conversation_id, status, interrupted FROM dim_conversation ORDER BY 1"
+        ).fetchall() == [("finished", "cancelled", 0), ("interrupted", "running", 1)]

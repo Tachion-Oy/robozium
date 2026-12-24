@@ -46,12 +46,12 @@ def _versions(ctx: AnalyticsContext, project: ProjectSource) -> dict[str, tuple[
         }
 
 
-def sync_project(ctx: AnalyticsContext) -> Ingestion:
+def sync_project(ctx: AnalyticsContext, *, only: frozenset[str] | None = None) -> Ingestion:
     """Prepare changes one file at a time, serializing only the individual merges."""
     report = Ingestion()
     versions: dict[str, tuple[str, bool]] = {}
     for item in discover(
-        ctx.sandbox, report, ctx.check_stop, project_only=True, include_active=True
+        ctx.sandbox, report, ctx.check_stop, project_only=True, include_active=True, only=only
     ):
         if isinstance(item, ProjectSource):
             versions = _versions(ctx, item)

@@ -23,6 +23,7 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.capability import ConversationAnalytics
 from robozium.analytics.context import AnalyticsSharedState
+from robozium.analytics.lifecycle import finalize
 from robozium.api.projects import Project
 from robozium.hub import environment as env
 from robozium.hub.deployment import robozium
@@ -149,6 +150,9 @@ class Hub:
         """Derive a shared project without creating directories."""
         slug = slugify_project_name(name)
         return Project(sandbox=self.settings.sandbox.for_project(slug), slug=slug)
+
+    def finalize_analytics(self, project: Project, ids: frozenset[str]) -> None:
+        finalize(project.sandbox, self.tool_data_dir(project.sandbox), self.analytics_shared, ids)
 
     def capabilities(self) -> list[Capability]:
         """Return the capabilities declared for this Hub's orchestrator."""

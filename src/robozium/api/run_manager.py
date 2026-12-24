@@ -21,7 +21,7 @@ from roboz.runtime import (
     bind_api_user_io,
     reset_api_user_io,
 )
-from roboz.runtime.events import EventSink
+from roboz.runtime.events import EventSink, PipeEvent, RunLifecycleEvent
 from roboz.shed.identifiers import LIBRARIAN_AGENT_NAME
 
 from robozium.api.attachments import AttachmentInfo, UploadedFile
@@ -53,14 +53,25 @@ def _kept_in_chat_log(agent_name: str, detail: MessageEvent | RuntimeEvent) -> b
 
 
 def chat_log_sinks(
-    logs: Path, agent_name: str, *, project_labels: Mapping[str, str] | None = None
+    logs: Path, agent_name: str, *, project_labels: Mapping[str, str] | None = None,
+    on_log: Callable[[str], None] | None = None,
 ) -> tuple[EventSink, ...]:
     """Return the sink that writes one agent's chat log under the project's logs."""
-    return (PersistenceSink(
+    persistence = PersistenceSink(
         data_path=logs / agent_name,
         detail_predicate=partial(_kept_in_chat_log, agent_name),
         custom_metadata=project_labels,
-    ),)
+    )
+    if on_log is None:
+        return (persistence,)
+
+    def record(event: PipeEvent) -> None:
+        if isinstance(event, RunLifecycleEvent) and event.kind == "started":
+            path = persistence.conversations_location
+            if path is not None:
+                on_log(path.stem)
+
+    return persistence, record
 
 
 class RunManager:
@@ -71,12 +82,14 @@ class RunManager:
         definition: DeployableAgent,
         hub_name: str,
         default_orchestrator_endpoint: Callable[[], LLMEndpoint],
+        on_logs_closed: Callable[[Project, frozenset[str]], None] | None = None,
         message_history_limit: int | None = None,
         completed_ttl_s: float | None = None,
         attachment_settings: AttachmentSettings = AttachmentSettings(),
     ) -> None:
         if not hub_name.strip():
             raise ValueError("hub_name must be non-empty")
+        self._on_logs_closed = on_logs_closed
         self._history_limit = (
             MESSAGE_HISTORY_LIMIT
             if message_history_limit is None
@@ -137,6 +150,7 @@ class RunManager:
                 project,
                 self._default_endpoint(),
                 history_limit=self._history_limit,
+                on_logs_closed=self._on_logs_closed,
                 capabilities=selected,
                 run_id=run_id,
                 attachment_settings=self._attachment_settings,
@@ -201,7 +215,9 @@ class RunManager:
             labels["project_id"] = project.ensure_id()
         return definition, definition.build(
             event_sinks=(control.dispatch,),
-            event_sink_factory=partial(chat_log_sinks, project.logs, project_labels=labels),
+            event_sink_factory=partial(
+                chat_log_sinks, project.logs, project_labels=labels, on_log=control.record_log
+            ),
         )
 
     @staticmethod

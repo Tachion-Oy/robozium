@@ -51,11 +51,14 @@ class RunControl:
         endpoint: LLMEndpoint,
         *,
         history_limit: int,
+        on_logs_closed: Callable[[Project, frozenset[str]], None] | None = None,
         capabilities: CapabilitySelection | None = None,
         run_id: str | None = None,
         attachment_settings: AttachmentSettings = AttachmentSettings(),
     ) -> None:
         self._project = project
+        self._on_logs_closed = on_logs_closed
+        self._log_ids: set[str] = set()
         self._capabilities: CapabilitySelection = MappingProxyType(
             dict(capabilities or {})
         )
@@ -250,6 +253,10 @@ class RunControl:
             raise failure
         return True
 
+    def record_log(self, conversation_id: str) -> None:
+        with self._lock:
+            self._log_ids.add(conversation_id)
+
     def _cleanup_after_workers(self) -> None:
         with self._lock:
             foreground = self._thread
@@ -262,9 +269,12 @@ class RunControl:
                 ]
                 if not background:
                     self._attachments.cleanup()
-                    return
+                    log_ids = frozenset(self._log_ids)
+                    break
             for thread in background:
                 thread.join()
+        if log_ids and self._on_logs_closed is not None:
+            self._on_logs_closed(self.project, log_ids)
 
     def attach(
         self, deployable_agent: DeployableAgent, agents: tuple[Agent, tuple[Agent, ...]]

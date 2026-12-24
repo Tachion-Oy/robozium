@@ -7,6 +7,7 @@ from threading import RLock
 
 from roboz.runtime.persistence import active_marker_paths, clear_active_markers
 
+from robozium.analytics.lifecycle import recover_analytics
 from robozium.api.attachments import remove_attachments
 from robozium.api.credentials import LoadedCredentials
 from robozium.api.errors import ProjectBusyError, RestartRequiredError
@@ -53,10 +54,17 @@ class ProjectService:
                 raise ValueError(
                     f"Unexpected folders in sandbox root {root}: {', '.join(unexpected)}"
                 )
+        interrupted: list[tuple[Project, set[str]]] = []
         with self._lock:
             for project in self._projects():
                 remove_attachments(project.attachments_dir)
+                if self._hub.deployment is None and project.logs.is_dir():
+                    agents = {path.name for path in project.logs.iterdir() if path.is_dir()}
+                    ids = {p.stem for p in active_marker_paths(project.logs, agents)}
+                    interrupted.append((project, ids))
                 clear_active_markers(project.logs)
+        if interrupted:
+            recover_analytics(tool_data, self._hub.analytics_shared, interrupted)
 
     def _existing(self, name: str) -> Project:
         project = self._hub.project(name)

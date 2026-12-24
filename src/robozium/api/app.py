@@ -136,6 +136,7 @@ def create_app(*, deployment: Hub, require_credentials: bool = False) -> FastAPI
     manager = RunManager(
         deployment.configure_deployment,
         definition=deployment.definition,
+        on_logs_closed=deployment.finalize_analytics if deployment.deployment is None else None,
         hub_name=deployment.settings.name,
         default_orchestrator_endpoint=lambda: (
             deployment.model_selector.selected_endpoint

@@ -18,6 +18,7 @@ from .reader import read_document
 def discover(
     sandbox: Sandbox, report: Ingestion, check_stop: Callable[[], None],
     *, project_only: bool = False, include_active: bool = False,
+    only: frozenset[str] | None = None,
 ) -> Iterator[ProjectSource | Document]:
     if project_only and sandbox.scope is None:
         raise ValueError("project synchronization requires a scope")
@@ -78,6 +79,8 @@ def discover(
                     continue
                 check_stop()
                 relative = (path / name).relative_to(root)
+                if only is not None and relative.stem not in only:
+                    continue
                 running = relative.stem in active
                 if running and not include_active:
                     report.skipped_active += 1
