@@ -1,4 +1,4 @@
-CREATE TABLE fact_tool_calls (
+CREATE TABLE IF NOT EXISTS fact_tool_calls (
     conversation_id TEXT NOT NULL REFERENCES dim_conversation,
     event_id TEXT NOT NULL,
     tool_call_id TEXT NOT NULL,
@@ -11,7 +11,7 @@ CREATE TABLE fact_tool_calls (
     PRIMARY KEY (conversation_id, tool_call_id)
 ) STRICT;
 
-CREATE TABLE fact_messages (
+CREATE TABLE IF NOT EXISTS fact_messages (
     conversation_id TEXT NOT NULL REFERENCES dim_conversation,
     message_id TEXT NOT NULL,
     sequence INTEGER NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE fact_messages (
         REFERENCES fact_tool_calls (conversation_id, tool_call_id)
 ) STRICT;
 
-CREATE TABLE fact_llm_calls (
+CREATE TABLE IF NOT EXISTS fact_llm_calls (
     conversation_id TEXT NOT NULL REFERENCES dim_conversation,
     call_id TEXT NOT NULL,
     tool_call_id TEXT NOT NULL,

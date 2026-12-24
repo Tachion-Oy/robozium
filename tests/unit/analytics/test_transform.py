@@ -319,3 +319,17 @@ def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, statu
         ).fetchall() == [(interrupted, outcome, outcome, None if interrupted else "ModelError",
                           1, None, "same", 1)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_prepare_retains_natural_keys_without_a_database(tmp_path):
+    from robozium.analytics.transform.prepare import prepare
+
+    content = _write_run(Sandbox(tmp_path).for_project("reviews"), "model-route").read_bytes()
+    prepared = prepare(content)
+    assert prepared == prepare(content)
+    assert prepared.agent == ("agent", "root", "agent")
+    tool, = prepared.tools
+    call, = prepared.calls
+    assert (tool.name, tool.tool_type) == ("generate", "active")
+    assert (call.endpoint, call.model, call.retries) == ("model-route", "same", 1)
+    assert call.invocation == tool.invocation == prepared.messages[0].invocation

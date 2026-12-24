@@ -4,14 +4,11 @@ import sqlite3
 
 from roboz.models import ToolType
 
-from ..models import Conversation, InvalidConversation
+from .prepare import PreparedConversation
 
 
-def conversation(db: sqlite3.Connection, run: Conversation) -> None:
-    labels = run.metadata.custom
-    if labels.agent_type is None or labels.agent_family is None:
-        raise InvalidConversation("missing agent_type or agent_family")
-    identity = (run.agent_name, labels.agent_type, labels.agent_family)
+def conversation(db: sqlite3.Connection, run: PreparedConversation) -> None:
+    identity = run.agent
     db.execute(
         "INSERT OR IGNORE INTO dim_agent (name, agent_type, agent_family) VALUES (?, ?, ?)",
         identity,

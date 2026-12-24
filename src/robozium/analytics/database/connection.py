@@ -14,6 +14,15 @@ def schema(name: str) -> str:
     return files("robozium.analytics.database").joinpath("sql", name).read_text(encoding="utf-8")
 
 
+def create_tables(db: sqlite3.Connection) -> None:
+    db.executescript(schema("dimensions.sql"))
+    db.executescript(schema("facts.sql"))
+
+
+def create_indexes(db: sqlite3.Connection) -> None:
+    db.executescript(schema("indexes.sql"))
+
+
 @contextmanager
 def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
     directory = tool_data_dir / "conversation_analytics"
@@ -31,5 +40,7 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
             db.execute("PRAGMA foreign_keys = ON")
             db.autocommit = False
             db.executescript(schema("raw.sql"))
+            create_tables(db)
+            create_indexes(db)
             db.commit()
             yield db
