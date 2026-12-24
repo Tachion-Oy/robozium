@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.7.5 - 2026-12-25
+
+- The background Librarian updates each project's conversation analytics
+  before snapshotting, memory consolidation, and log cleanup.
+- Collect new and changed conversations in batches. The on-demand analytics
+  tool can still rebuild analytics across the hub from the retained archive.
+- Update to RoboZ 0.37.1 and use its shared Librarian preset. Custom hub
+  configurations must anchor relative sandbox roots to the configuration file.
+
 ## 0.7.4 - 2026-12-22
 
 - Conversation analytics requires a fresh database. Back up the old database
