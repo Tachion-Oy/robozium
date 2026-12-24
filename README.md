@@ -216,31 +216,49 @@ behind. Duplicate IDs in a hub are reported during analytics discovery.
 
 ### Conversation analytics
 
-In a live project such as **Evals Maintenance**, open **Details**, enable
+Every live project's Librarian updates the shared SQLite database automatically,
+even when the optional analytics tool is disabled. On each maintenance cycle
+it reads its project's conversation logs, prepares changes and writes them one
+conversation at a time. The Librarian normally waits up to 120 seconds between
+cycles and wakes early when a watched conversation ends. Both the orchestrator
+and Librarian can appear while running. After the workers exit, the backend
+collects their final logs, including the Librarian's last events.
+
+The database lives at `tool-data/conversation_analytics/conversations.sqlite3`
+in the hub. Project file tools can read the database, including conversation
+text from other projects. **Deleting a project does not erase its archived
+conversations.** The Librarian keeps up to 2,000 JSON log files per project.
+Active files and files whose current bytes have not been archived are protected,
+so a project can exceed that limit until a later sweep. Log cleanup leaves the
+database intact.
+
+Each conversation has one current record. While `status = 'running'` and
+`interrupted = 0`, later updates can replace its provisional data. Calls in
+progress appear as `incomplete`. Startup recovery checks conversations left
+open by the previous process. An interrupted log retains its original
+`running` status with `interrupted = 1`. To query only finalized history, use
+`WHERE status <> 'running' OR interrupted = 1`.
+
+For an explicit hub-wide backfill and rebuild, open **Details**, enable
 `conversation_analytics`, and launch the project or update its running agent.
 Ask “Update the conversation database and tell me what changed.” The agent
-calls `update_conversation_analytics` and reports the import counts, totals,
-and any issues. Each call checks all projects in the selected hub, including
-archived projects. Active conversations, including this one, can be collected
-by the next update after they finish.
+calls `update_conversation_analytics` and reports the import counts, totals
+and any issues. It scans finished logs across the hub, including archived
+projects, and rebuilds the derived tables from the archive in one transaction.
+Active logs continue to refresh through their own Librarians. If another writer
+is busy, retry later. Finalized logs with the same ID and different content
+are reported as conflicts and the original bytes are preserved.
 
-The shared SQLite database lives at
-`tool-data/conversation_analytics/conversations.sqlite3` in the hub. Project
-file tools can read it. It keeps original conversation logs even after the
-Librarian prunes them or you remove a project. Repeat imports skip identical
-logs and flag changed content for the same conversation ID. Run updates often
-enough to collect logs before the Librarian's retention limit takes effect.
-
-Start with a fresh analytics database. There is no migration for older archives.
+Current v6 analytics databases can be reused. There is no migration for older archives.
 If you have one, keep a separate backup with the app closed before starting
 fresh. Only logs still present in the hub can be collected again.
 
 Analytics uses current RoboZ **schema v6** logs. Unsupported versions and
-unreadable headers stay in `raw_conversations` as original bytes. Each update
-rebuilds the derived tables in one transaction. If a conversation has missing
-or inconsistent references, the update reports the reason, keeps the archived
-bytes and excludes that conversation from the results. Other conversations
-remain queryable.
+unreadable headers stay in `raw_conversations` as original bytes. If a finalized
+conversation has missing or inconsistent references, the update reports the
+reason, keeps the archived bytes and excludes that conversation from the
+results. A failed live refresh preserves the last valid version. Other
+conversations remain queryable.
 
 Join `dim_conversation` to `dim_project` using `project_id` for the latest observed
 name and archive flag. The name at launch is in `conversation_metadata.project`.

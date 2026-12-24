@@ -226,17 +226,14 @@ or reaching a private repository does not work.
 
 ## Librarian maintenance
 
-The Librarian is a deterministic background pipeline. It snapshots conversations,
-consolidates memory, applies retention limits, and waits between maintenance cycles.
-After watched work becomes idle, it performs one complete final sweep without
-sleeping and stops only after confirming that the project remains idle. The root
-starts it through its background-start tool; the host owns cancellation and
-shutdown. Maintenance is asynchronous, so a new conversation may not yet have
-appeared in memory. Conversation logs are written by the runtime.
+The root starts the deterministic Librarian in the background. It snapshots
+conversations, consolidates memory, syncs shared analytics and applies retention
+limits. It waits between cycles and runs a final sweep when idle. The host
+handles cancellation and shutdown. Memory can lag behind runtime logs.
 
-Do not duplicate that maintenance by writing your own session summaries or memory
-files. Work in the conversation and let the Librarian maintain persistence. This
-does not prevent creating documents the user has requested.
+Let the Librarian maintain memory. Do not write session summaries or memory
+files unless requested. Analytics survives project deletion. The optional
+analytics tool backfills and rebuilds the hub database.
 
 ## HUD file links (`<file src="...">label</file>`)
 

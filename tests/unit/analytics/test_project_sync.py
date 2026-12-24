@@ -107,3 +107,49 @@ def test_startup_reconciles_crash_and_log_finalized_before_cleanup():
         assert db.execute(
             "SELECT conversation_id, status, interrupted FROM dim_conversation ORDER BY 1"
         ).fetchall() == [("finished", "cancelled", 0), ("interrupted", "running", 1)]
+
+
+def test_overlapping_projects_refresh_shared_tool_usage_without_double_counting(tmp_path):
+    from robozium.analytics.maintenance.aggregates import totals
+
+    shared = AnalyticsSharedState()
+    storage = tmp_path / "data"
+    contexts = [
+        AnalyticsContext(Sandbox(tmp_path).for_project(name), storage, EventPipe(), shared)
+        for name in ("alpha", "beta")
+    ]
+    logs = [start(ctx, ctx.sandbox.scope) for ctx in contexts]
+    tool = dict(tool_call_id="t", tool="prompt_llm", tool_type="default")
+    model = dict(tool_call_id="t", call_id="m", endpoint="shared", model="writer")
+    events = [
+        ("tool", "started", tool),
+        ("llm", "started", model),
+        ("llm", "retrying", model),
+        ("llm", "succeeded", {**model, "token_output": 8}),
+        ("tool", "succeeded", tool),
+    ]
+    for count in (2, 3, 5):
+        for log, marker, data in logs:
+            data["runtime_events"] = [
+                dict(event_id=str(i), sequence=i, created_at="now",
+                     category=category, kind=kind, data=values)
+                for i, (category, kind, values) in enumerate(events[:count])
+            ]
+            if count == 5:
+                data["status"] = "completed"
+            log.write_text(json.dumps(data))
+            if count == 5:
+                marker.unlink()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reports = list(pool.map(sync_project, contexts))
+        assert all(r.errors == 0 and r.imported == 1 for r in reports)
+        with archive(storage) as db:
+            assert db.execute("SELECT observed_llm_calls FROM dim_tool").fetchall() == [(2,)]
+            assert db.execute("SELECT COUNT(*) FROM dim_model").fetchone() == (1,)
+            assert db.execute("SELECT status, retries, token_output FROM fact_llm_calls").fetchall() == [
+                ("succeeded" if count == 5 else "incomplete", int(count >= 3), 8 if count == 5 else None)
+            ] * 2
+            before = totals(db)
+            assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        report, rebuilt = update_analytics(contexts[0])
+        assert report.errors == 0 and rebuilt == before

@@ -22,7 +22,7 @@ class UpdateResult(Empty):
 def update_conversation_analytics(
     input: Empty, messages: list[Message], ctx: AnalyticsContext
 ) -> UpdateResult:
-    """Refresh the hub's evaluation database from all projects' finished conversations."""
+    """Backfill finished conversations across the hub and rebuild the analytics tables."""
     try:
         report, totals = update_analytics(ctx)
     except BlockingIOError:
