@@ -1,7 +1,8 @@
 """Classify persisted messages without changing their role or payload."""
 
 import json
-import sqlite3
+from collections.abc import Iterator
+from typing import NamedTuple
 
 from ..models import Conversation, InvalidConversation, MessageRow
 
@@ -41,9 +42,21 @@ def _kind(row: MessageRow, action: str | None, outcome: str | None) -> str:
             return "unknown"
 
 
-def insert_messages(
-    db: sqlite3.Connection, run: Conversation, tool_outcomes: dict[str, str | None]
-) -> None:
+class MessageFact(NamedTuple):
+    message_id: str
+    sequence: int
+    created_at: str
+    role: str
+    kind: str
+    caller: str | None
+    content: str
+    invocation: str | None
+    action: str | None
+
+
+def messages_for(
+    run: Conversation, tool_outcomes: dict[str, str | None]
+) -> Iterator[MessageFact]:
     for row in run.messages:
         invocation = row.tool_call_id
         outcome = None
@@ -53,13 +66,7 @@ def insert_messages(
             outcome = tool_outcomes[invocation]
         action = _action(row)
         kind = _kind(row, action, outcome)
-        db.execute(
-            """INSERT INTO fact_messages
-               (conversation_id, message_id, sequence, created_at, role, message_kind,
-                caller, content, tool_call_id, action)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                run.conversation_id, row.message_id, row.sequence, row.created_at,
-                row.role, kind, row.caller, row.content, invocation, action,
-            ),
+        yield MessageFact(
+            row.message_id, row.sequence, row.created_at, row.role,
+            kind, row.caller, row.content, invocation, action,
         )
