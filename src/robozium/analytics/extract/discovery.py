@@ -17,8 +17,10 @@ from .reader import read_document
 
 def discover(
     sandbox: Sandbox, report: Ingestion, check_stop: Callable[[], None],
-    *, include_active: bool = False,
+    *, project_only: bool = False, include_active: bool = False,
 ) -> Iterator[ProjectSource | Document]:
+    if project_only and sandbox.scope is None:
+        raise ValueError("project synchronization requires a scope")
     cutoff_ns = time_ns()
     root = sandbox.resolved_root
     projects: dict[str, list[ProjectSource]] = {}
@@ -26,18 +28,25 @@ def discover(
         check_stop()
         if project.is_symlink() or not project.is_dir():
             continue
-        report.projects += 1
+        selected = not project_only or project.name == sandbox.scope
+        if not selected and not (project / ".robozium/project.json").is_file():
+            continue
+        if selected:
+            report.projects += 1
         try:
             scope = Project(sandbox.for_project(project.name), project.name)
             identity = scope.ensure_id()
             archived = scope.archived_file.exists()
         except (OSError, ValueError, RuntimeError):
-            report.report(project.name, "cannot read project metadata safely")
+            if selected:
+                report.report(project.name, "cannot read project metadata safely")
             continue
         projects.setdefault(identity, []).append(ProjectSource(identity, project.name, archived))
 
     for matches in projects.values():
         check_stop()
+        if project_only and not any(m.name == sandbox.scope for m in matches):
+            continue
         if len(matches) > 1:
             for match in matches:
                 report.report(match.name, "duplicate project ID")

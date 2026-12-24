@@ -15,8 +15,8 @@ class AnalyticsSharedState:
     write_lock: Lock = field(default_factory=Lock)
 
     @contextmanager
-    def writer(self) -> Iterator[None]:
-        if not self.write_lock.acquire(blocking=False):
+    def writer(self, *, timeout: float = 0) -> Iterator[None]:
+        if not self.write_lock.acquire(timeout=timeout):
             raise BlockingIOError("Another analytics update is running")
         try:
             yield
