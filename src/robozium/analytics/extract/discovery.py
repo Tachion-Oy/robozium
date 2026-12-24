@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from time import time_ns
 
@@ -15,7 +16,8 @@ from .reader import read_document
 
 
 def discover(
-    sandbox: Sandbox, report: Ingestion, check_stop: Callable[[], None]
+    sandbox: Sandbox, report: Ingestion, check_stop: Callable[[], None],
+    *, include_active: bool = False,
 ) -> Iterator[ProjectSource | Document]:
     cutoff_ns = time_ns()
     root = sandbox.resolved_root
@@ -67,7 +69,8 @@ def discover(
                     continue
                 check_stop()
                 relative = (path / name).relative_to(root)
-                if relative.stem in active:
+                running = relative.stem in active
+                if running and not include_active:
                     report.skipped_active += 1
                     continue
                 try:
@@ -78,4 +81,11 @@ def discover(
                 if document is None:
                     report.skipped_active += 1
                 else:
-                    yield document
+                    if running and (
+                        document.header is None
+                        or document.header.conversation_id != relative.stem
+                        or document.header.status != "running"
+                    ):
+                        report.skipped_active += 1
+                        continue
+                    yield replace(document, active=running)

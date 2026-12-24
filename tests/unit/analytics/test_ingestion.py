@@ -103,3 +103,20 @@ def test_archive_has_one_writer_and_releases_it_after_failure(tmp_path):
     with archive(tmp_path) as db:
         assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert (tmp_path / "conversation_analytics/conversations.sqlite3").stat().st_mode & 0o777 == 0o600
+
+
+def test_live_ingestion_refreshes_a_marked_log(tmp_path):
+    sandbox = Sandbox(tmp_path)
+    log = _write(sandbox, "live", "running")
+    marker = mark_conversation_active(agent_dir=log.parents[3], conversation_id="live")
+    with archive(tmp_path / "data") as db:
+        assert ingest(db, sandbox, lambda: None, include_active=True).imported == 1
+        data = json.loads(log.read_bytes())
+        data["messages"] = [dict(message_id="m", role="system", sequence=1,
+                                 created_at="now", content="new")]
+        log.write_text(json.dumps(data))
+        assert ingest(db, sandbox, lambda: None, include_active=True).imported == 1
+        assert db.execute("SELECT content FROM fact_messages").fetchall() == [("new",)]
+        assert db.execute("SELECT interrupted FROM dim_conversation").fetchall() == [(0,)]
+        marker.unlink()
+        assert ingest(db, sandbox, lambda: None).interrupted == 1
