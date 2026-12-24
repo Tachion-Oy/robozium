@@ -123,6 +123,7 @@ def test_composition_uses_persistent_preset_and_has_no_construction_side_effects
     assert background.pipe.data_path == project.logs / "librarian"
     assert background.mode is AgentMode.DETERMINISTIC
     assert [tool.name for tool in background.default_tools] == [
+        "sync_project_analytics",
         "snapshot_conversations",
         "consolidate_memory",
         "purge_logs",

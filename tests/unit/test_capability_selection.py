@@ -627,9 +627,9 @@ def test_conversation_analytics_enabled_in_details_updates_shared_database(launc
         assert "skipped_active" in requests[3] and "private-history" not in requests[3]
         with closing(sqlite3.connect(database)) as db:
             assert db.execute(
-                "SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id)"
+                "SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id) WHERE conversation_id = 'old'"
             ).fetchall() == [("history", 1)]
-            assert db.execute("SELECT content FROM fact_messages").fetchall() == [("private-history",)]
+            assert db.execute("SELECT content FROM fact_messages WHERE conversation_id = 'old'").fetchall() == [("private-history",)]
     finally:
         manager.shutdown()
 

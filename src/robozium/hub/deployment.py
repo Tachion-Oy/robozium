@@ -23,7 +23,7 @@ from roboz.shed.capabilities import (
 from roboz.shed.sandbox import Sandbox
 from roboz.skill import Skill
 
-from robozium.analytics.capability import LibrarianAnalytics
+from robozium.analytics.capability import LibrarianAnalytics, ProjectSync
 from robozium.analytics.context import AnalyticsSharedState
 from robozium.hub.skills import robozium as robozium_skill
 
@@ -48,9 +48,12 @@ def _with_analytics(
         description=preset.description,
         mode=preset.mode,
         automatic_tool_prompt=preset.automatic_tool_prompt,
-        capabilities=tuple(
-            LibrarianAnalytics(cap) if isinstance(cap, ArtifactRetention) else cap
-            for cap in preset.capabilities
+        capabilities=(
+            ProjectSync(),
+            *(
+                LibrarianAnalytics(cap) if isinstance(cap, ArtifactRetention) else cap
+                for cap in preset.capabilities
+            ),
         ),
     )
     agent.set_agent_endpoint(preset.agent_endpoint)

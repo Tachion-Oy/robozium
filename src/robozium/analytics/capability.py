@@ -10,7 +10,7 @@ from roboz.shed.identifiers import PURGE_LOGS_TOOL_NAME
 from roboz.shed.sandbox import Sandbox
 from roboz.tooling import Tool
 
-from .automatic import purge_logs
+from .automatic import purge_logs, sync_project_analytics
 from .context import AnalyticsContext, AnalyticsSharedState
 from .tool import update_conversation_analytics
 
@@ -39,6 +39,16 @@ class ConversationAnalytics(_AnalyticsCapability):
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
         return (update_conversation_analytics(self.context(agent, pipe)),)
+
+
+class ProjectSync(_AnalyticsCapability):
+    """Refresh active conversations before model-backed maintenance starts."""
+
+    def __init__(self) -> None:
+        super().__init__(name="project_sync")
+
+    def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
+        return (sync_project_analytics(self.context(agent, pipe)),)
 
 
 class LibrarianAnalytics(_AnalyticsCapability):
