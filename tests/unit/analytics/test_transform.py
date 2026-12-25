@@ -162,7 +162,7 @@ def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_pa
         assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
         assert report.errors == report.imported == 1
         assert "v5.json" in report.issues[0]
-        assert db.execute("SELECT schema_version FROM conversation_metadata").fetchall() == [(6,)]
+        assert db.execute("SELECT schema_version FROM raw_conversation_metadata").fetchall() == [(6,)]
         assert db.execute(
             "SELECT content FROM raw_conversations WHERE source_path LIKE '%/v5.json'"
         ).fetchone() == (historical,)

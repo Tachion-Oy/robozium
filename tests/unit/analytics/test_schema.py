@@ -17,10 +17,11 @@ def database(tmp_path):
     with archive(tmp_path) as db:
         rebuild(db, Ingestion(), lambda: None)
         db.executescript("""
+            INSERT INTO raw_projects (project_id, name) VALUES ('project', 'Review');
             INSERT INTO dim_project (project_id, name) VALUES ('project', 'Review');
             INSERT INTO raw_conversations (content, sha256, source_path)
                 VALUES (X'01', 'first', 'a.json'), (X'02', 'second', 'b.json');
-            INSERT INTO conversation_metadata
+            INSERT INTO raw_conversation_metadata
                 VALUES ('project', 'a', 1, 6, 'Review', 'agent', 'now', NULL, 'running', 1),
                        ('project', 'b', 2, 6, 'Review', 'agent', 'now', NULL, 'running', 1);
             INSERT INTO dim_agent VALUES (1, 'agent', 'root', 'agent');
@@ -37,8 +38,8 @@ def database(tmp_path):
 
 
 @pytest.mark.parametrize(("table", "column", "absent"), [
-    ("conversation_metadata", "project_id", "missing"),
-    ("conversation_metadata", "raw_id", 99),
+    ("raw_conversation_metadata", "project_id", "missing"),
+    ("raw_conversation_metadata", "raw_id", 99),
     ("dim_conversation", "conversation_id", "missing"),
     ("dim_conversation", "agent_id", 99),
     ("dim_conversation", "project_id", "missing"),
@@ -106,6 +107,7 @@ def test_message_and_model_cannot_use_another_conversations_invocation(database)
 def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_path):
     with archive(tmp_path) as db, db:
         db.execute("INSERT INTO dim_tool VALUES (44, 'generate', 'active', 12)")
+        db.execute("INSERT INTO raw_projects VALUES ('p', 'Demo', 0)")
         db.execute("INSERT INTO dim_project VALUES ('p', 'Demo', 0, 'start')")
     with archive(tmp_path) as db:
         assert db.execute("SELECT * FROM dim_tool").fetchall() == [(44, "generate", "active", 12)]
@@ -115,6 +117,7 @@ def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_pa
 
 def test_targeted_maintenance_preserves_unrelated_totals(database):
     database.execute("INSERT INTO dim_tool VALUES (2, 'other', 'active', 4)")
+    database.execute("INSERT INTO raw_projects VALUES ('other', 'Other', 1)")
     database.execute("INSERT INTO dim_project VALUES ('other', 'Other', 1, 'earlier')")
     database.execute("UPDATE dim_tool SET observed_llm_calls = 5 WHERE tool_id = 1")
     assert tool_counts(database, "a") == {1: 0}

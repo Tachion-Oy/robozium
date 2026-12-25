@@ -16,7 +16,7 @@ def conversation(db: sqlite3.Connection, run: PreparedConversation) -> None:
     db.execute(
         """INSERT INTO dim_conversation
            SELECT conversation_id, agent_id, project_id, started_at, ended_at, status, interrupted
-           FROM conversation_metadata JOIN dim_agent ON name = agent
+           FROM raw_conversation_metadata JOIN dim_agent ON name = agent
            WHERE name = ? AND agent_type = ? AND agent_family = ? AND conversation_id = ?""",
         (*identity, run.conversation_id),
     )

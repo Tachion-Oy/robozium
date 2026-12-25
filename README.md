@@ -245,13 +245,16 @@ SQLite history has no retention limit. If a sync fails, maintenance continues
 and the next cycle retries surviving files. Retention can remove a log
 before its final version reaches SQLite.
 
-Existing schema-v6 databases work in place. Unsupported logs and unreadable
-headers are preserved as raw bytes. A malformed replacement leaves the previous
-valid version intact. Rebuilding reports inconsistent references and excludes
-those conversations from derived results while keeping their archived bytes.
+The three `raw_*` tables persist across rebuilds. `raw_conversations` preserves
+log bytes, including unsupported logs and unreadable headers.
+`raw_conversation_metadata` indexes readable v6 headers. `raw_projects` keeps
+each project's last observed name and archive flag, even after folder removal.
+A rebuild recreates every `dim_*` and `fact_*` table from these three tables.
+A malformed replacement leaves the previous valid version intact. Rebuilding
+reports inconsistent references and excludes those conversations from derived results.
 
 Join `dim_conversation` to `dim_project` using `project_id` for the latest observed
-name and archive flag. The name at launch is in `conversation_metadata.project`.
+name and archive flag. The name at launch is in `raw_conversation_metadata.project`.
 The earliest recorded conversation is `first_conversation_at`. `dim_agent` uses
 the recorded agent name, launch type and family.
 
@@ -290,9 +293,10 @@ excluded. `observed_llm_calls` counts calls per tool name and type.
 
 ```mermaid
 erDiagram
-    raw_conversations ||--o| conversation_metadata : raw_id
-    dim_project ||--o{ conversation_metadata : project_id
-    conversation_metadata ||--o| dim_conversation : conversation_id
+    raw_conversations ||--o| raw_conversation_metadata : raw_id
+    raw_projects ||--o{ raw_conversation_metadata : project_id
+    raw_projects ||--|| dim_project : project_id
+    raw_conversation_metadata ||--o| dim_conversation : conversation_id
     dim_project ||--o{ dim_conversation : project_id
     dim_agent ||--o{ dim_conversation : agent_id
     dim_conversation ||--o{ fact_tool_calls : conversation_id

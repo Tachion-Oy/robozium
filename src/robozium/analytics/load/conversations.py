@@ -39,7 +39,7 @@ def replace_conversation(db: sqlite3.Connection, change: ConversationChange) -> 
     assert header is not None and change.facts is not None
     cid = header.conversation_id
     row = db.execute(
-        """SELECT raw_id FROM conversation_metadata AS m JOIN raw_conversations USING (raw_id)
+        """SELECT raw_id FROM raw_conversation_metadata AS m JOIN raw_conversations USING (raw_id)
            JOIN dim_conversation USING (conversation_id) JOIN dim_agent USING (agent_id)
            WHERE conversation_id = ? AND m.project_id = ? AND m.started_at = ?
            AND name = ? AND agent_type = ? AND agent_family = ?
@@ -59,7 +59,7 @@ def replace_conversation(db: sqlite3.Connection, change: ConversationChange) -> 
         (doc.content, doc.sha256, doc.source_path, row[0]),
     )
     db.execute(
-        """UPDATE conversation_metadata SET status = ?, ended_at = ?, interrupted = ?
+        """UPDATE raw_conversation_metadata SET status = ?, ended_at = ?, interrupted = ?
            WHERE conversation_id = ?""",
         (header.status, header.ended_at, doc.interrupted, cid),
     )

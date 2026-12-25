@@ -8,7 +8,7 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.pipeline import update_analytics
+from robozium.analytics.pipeline import sync_project, update_analytics
 from robozium.api.projects import Project
 
 
@@ -47,11 +47,30 @@ def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
             """SELECT name, archived, first_conversation_at FROM dim_project
                WHERE project_id = ?""", (identity,)
         ).fetchone() == ("new", 1, "2026-12-21T11:00:00Z")
-        assert db.execute("SELECT DISTINCT project FROM conversation_metadata").fetchall() == [
+        assert db.execute("SELECT DISTINCT project FROM raw_conversation_metadata").fetchall() == [
             ("old",)
         ]
         assert db.execute("SELECT count(DISTINCT project_id) FROM dim_conversation").fetchone() == (2,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_empty_project_changes_sync_and_survive_rebuild_without_folder(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("empty")
+    sandbox.project.mkdir(parents=True)
+    ctx = AnalyticsContext(sandbox, tmp_path / "data", EventPipe(), Lock())
+    assert sync_project(ctx).errors == 0
+    (sandbox.project / ".robozium/archived").touch()
+    assert sync_project(ctx).errors == 0
+    with archive(ctx.tool_data_dir) as db, db:
+        assert db.execute("SELECT name, archived FROM raw_projects").fetchall() == [("empty", 1)]
+        expected = db.execute("SELECT * FROM dim_project").fetchall()
+        assert expected[0][1:] == ("empty", 1, None)
+        db.execute("DELETE FROM dim_project")
+
+    sandbox.project.rename(tmp_path / "removed")
+    update_analytics(ctx)
+    with archive(ctx.tool_data_dir) as db:
+        assert db.execute("SELECT * FROM dim_project").fetchall() == expected
 
 
 def test_duplicate_project_id_is_reported(tmp_path):

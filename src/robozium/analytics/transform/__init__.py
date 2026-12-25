@@ -17,7 +17,8 @@ def rebuild(
     with db:
         db.executescript(schema("reset.sql"))
         create_tables(db)
-        rows = db.execute("SELECT raw_id FROM conversation_metadata ORDER BY raw_id").fetchall()
+        refresh_project(db)
+        rows = db.execute("SELECT raw_id FROM raw_conversation_metadata ORDER BY raw_id").fetchall()
         for (raw_id,) in rows:
             check_stop()
             source, content = db.execute(
@@ -30,6 +31,5 @@ def rebuild(
 
         check_stop()
         create_indexes(db)
-        refresh_project(db)
         refresh_tools(db)
         return totals(db)
