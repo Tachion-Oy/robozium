@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.7.6 - 2026-12-25
+
+- Require imported tools and skills to declare their version and supported
+  RoboZ range. Robozium starts with compatible imports and shows why each
+  disabled folder failed in Environment. Remove the old folder there, import
+  a compatible version, and restart.
+- Retry startup once with imports off for the session if loading them crashes
+  or freezes the backend. Save available diagnostics to a private log.
+
 ## 0.7.5 - 2026-12-25
 
 - The background Librarian updates each project's conversation analytics
