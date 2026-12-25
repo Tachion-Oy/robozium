@@ -32,6 +32,10 @@ CATALOG_FILE = "robozium.json"
 type Kind = Literal["tool", "skill"]
 _PACKAGE_LISTS: dict[str, Kind] = {"tools": "tool", "skills": "skill"}
 _ENV_EXAMPLE_NAMES = ("env.example", ".env.example")
+_ROBOZIFY_021 = (
+    "f15ee10e4a415f79eea8b611ddcd429d86d7389ba837de0d9850b7bdd58b1534",
+    "5e30eba20bb53bd1e04e3b27c99999cc5e2418e8b5a283f83b1421e8e1c5986f",
+)
 
 
 @dataclass(frozen=True)
@@ -64,8 +68,8 @@ def read_catalog(folder: Path) -> Catalog:
 
 def _legacy_robozify(folder: Path) -> bool:
     """Recognize the exact unversioned RoboZify 0.2.1 upload, regardless of folder name."""
-    manifest = sha256((folder / CATALOG_FILE).read_bytes()).hexdigest()
-    if manifest != "f15ee10e4a415f79eea8b611ddcd429d86d7389ba837de0d9850b7bdd58b1534":
+    manifest, upload = _ROBOZIFY_021
+    if sha256((folder / CATALOG_FILE).read_bytes()).hexdigest() != manifest:
         return False
     digest = sha256()
     for path in sorted(folder.rglob("*")):
@@ -74,7 +78,7 @@ def _legacy_robozify(folder: Path) -> bool:
         if path.is_file():
             with path.open("rb") as source:
                 digest.update(path.relative_to(folder).as_posix().encode() + b"\0" + file_digest(source, "sha256").digest())
-    return digest.hexdigest() == "5e30eba20bb53bd1e04e3b27c99999cc5e2418e8b5a283f83b1421e8e1c5986f"
+    return digest.hexdigest() == upload
 
 
 def _read_lists(file: Path) -> tuple[dict[str, list[PurePosixPath]], str | None, str | None]:
