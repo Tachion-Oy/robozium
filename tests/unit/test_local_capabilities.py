@@ -21,6 +21,8 @@ from robozium.hub import environment as env
 from robozium.hub.local import LocalPackages, load_local_packages
 from robozium.hub.utils import load_hub
 
+_CATALOG = '{"version":"1","requires_roboz":">=0.37","tools": ["tools/inner"]}'
+
 
 def _load(config_dir):
     return load_local_packages(config_dir).capabilities
@@ -170,7 +172,7 @@ def test_config_relative_discovery_order_and_relative_imports_ignore_parent_code
     ):
         package = _package(root, path, "from .implementation import CAPABILITY\n")
         (package / "implementation.py").write_text(_source(label))
-    (root / "local/imports/copied/robozium.json").write_text('{"tools": ["tools/inner"]}')
+    (root / "local/imports/copied/robozium.json").write_text(_CATALOG)
     (root / "local/imports/copied/__init__.py").write_text("raise AssertionError('folder')\n")
     (root / "local/imports/copied/tools/__init__.py").write_text("raise AssertionError('parent')\n")
     for parent in ("local", "local/tools", "local/skills"):
@@ -416,7 +418,7 @@ def test_fresh_api_processes_rediscover_packages_and_preserve_saved_selections(t
     assert {"mock_information", "mock_guidance"} <= mock["effective"].keys()
 
 
-def _imported(root, name, source=None, catalog='{"tools": ["tools/inner"]}', requirements=""):
+def _imported(root, name, source=None, catalog=_CATALOG, requirements=""):
     folder = root / "local/imports" / name
     _package(root, f"imports/{name}/tools/inner", source=source, requirements=requirements)
     (folder / "robozium.json").write_text(catalog)
@@ -427,11 +429,13 @@ def _imported(root, name, source=None, catalog='{"tools": ["tools/inner"]}', req
     "name, catalog, source, reason",
     [
         ("legacy", None, None, "legacy: robozium.json is missing"),
+        ("unversioned", '{"tools":["tools/inner"]}', "raise AssertionError()", "requires_roboz"),
+        ("too_old", '{"version":"1","requires_roboz":"<0.34","tools":["tools/inner"]}', "raise AssertionError()", "requires RoboZ <0.34"),
         ("broken_json", "{", None, "not valid JSON"),
-        ("missing_package", '{"tools": ["tools/absent"]}', None, "listed in robozium.json but not in the folder: tools/absent/__init__.py"),
-        ("bad_code", '{"tools": ["tools/inner"]}', "raise ValueError('broken')", "broken"),
-        ("wrong_kind", '{"skills": ["tools/inner"]}', None, "listed under skills"),
-        ("duplicate", '{"tools": ["tools/inner"]}', _source("good"), "duplicate capability name 'good'"),
+        ("missing_package", _CATALOG.replace("inner", "absent"), None, "listed in robozium.json but not in the folder: tools/absent/__init__.py"),
+        ("bad_code", _CATALOG, "raise ValueError('broken')", "broken"),
+        ("wrong_kind", _CATALOG.replace('"tools"', '"skills"'), None, "listed under skills"),
+        ("duplicate", _CATALOG, _source("good"), "duplicate capability name 'good'"),
     ],
 )
 def test_a_broken_imported_folder_is_skipped_and_reported(tmp_path, name, catalog, source, reason):
@@ -478,7 +482,7 @@ def test_hidden_staging_folders_under_imports_are_not_loaded(tmp_path):
 
 def test_an_imported_folder_linked_from_elsewhere_is_reported(tmp_path):
     outside = _package(tmp_path / "outside", "imports/linked/tools/inner").parents[2]
-    (outside / "robozium.json").write_text('{"tools": ["tools/inner"]}')
+    (outside / "robozium.json").write_text(_CATALOG)
     (tmp_path / "local/imports").mkdir(parents=True)
     (tmp_path / "local/imports/linked").symlink_to(outside)
     assert "must stay inside" in load_local_packages(tmp_path).broken["linked"]
@@ -492,3 +496,16 @@ def test_an_imported_folder_that_names_a_built_in_is_skipped_at_startup(tmp_path
     assert [cap.name for cap in hub.additional_capabilities] == ["good"]
     names = {row["name"] for row in TestClient(create_app(deployment=hub)).get("/capabilities").json()}
     assert "good" in names
+
+
+def test_broken_builder_disables_whole_import_before_readiness(tmp_path):
+    _imported(tmp_path, "working", source=_source("working"))
+    _imported(tmp_path, "broken", source=_source().replace("return (stop,)", "return (agent.sandbox.resolved_root,)") +
+              "OTHER = Private(name='sibling', selectable=True)\n")
+    with TestClient(create_app(deployment=load_hub(config_file=write_config(tmp_path)))) as client:
+        ready = client.get("/ready")
+        assert ready.status_code == 200 and "broken" in ready.json()["warning"]
+        names = {item["name"] for item in client.get("/capabilities").json()}
+        assert "working" in names and not {"private", "sibling"} & names
+        imports = client.get("/credentials/environment").json()["imports"]
+        assert "missing attribute resolved_root" in next(item["error"] for item in imports if item["name"] == "broken")

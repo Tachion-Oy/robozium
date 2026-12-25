@@ -32,12 +32,13 @@ class Guide(Capability):
     def __init__(self):
         super().__init__(name='actual_guide', selectable=True, loading=SkillLoading.ON_DEMAND)
     def build(self, agent, pipe):
-        raise AssertionError('discovery must not build capabilities')
+        assert '.upload-' not in __file__, 'discovery must not build capabilities'
+        return ()
 """
 
 
 def catalog(tools=("tools/actual",), skills=("skills/guide",), env=("env.example",)):
-    return json.dumps({"tools": list(tools), "skills": list(skills), "env": list(env)})
+    return json.dumps({"version": "1", "requires_roboz": ">=0.37", "tools": list(tools), "skills": list(skills), "env": list(env)})
 
 
 FOLDER = {
@@ -145,8 +146,9 @@ def test_restart_loads_copied_capabilities_and_recovers_confirmation(
             "-c",
             "import json; from fastapi.testclient import TestClient; "
             f"from robozium.api.app import {mode}_app; "
-            f"client=TestClient({mode}_app()); "
-            "print(json.dumps([client.get('/capabilities').json(), client.get('/credentials/environment').json()['imports']]))",
+            f"\nwith TestClient({mode}_app()) as client:\n"
+            " assert client.get('/ready').json() == {'status': 'ready'}\n"
+            " print(json.dumps([client.get('/capabilities').json(), client.get('/credentials/environment').json()['imports']]))",
         ],
         cwd=tmp_path,
         env=os.environ | {"ROBOZIUM_CONFIG": str(tmp_path / "hub.config.py")},
@@ -175,7 +177,9 @@ def test_restart_loads_copied_capabilities_and_recovers_confirmation(
         ({"robozium.json": '{"tools": ["my-pkg"]}', "my-pkg/__init__.py": ""}, "valid Python package path"),
         ({"robozium.json": '{"tools": ["pkg"], "skills": ["pkg"]}', "pkg/__init__.py": ""}, "listed twice"),
         ({"robozium.json": '{"tools": ["pkg", "pkg/inner"]}', "pkg/__init__.py": "", "pkg/inner/__init__.py": ""}, "inside another listed package"),
-        ({"robozium.json": '{"tools": ["pkg"]}', "pkg/helper.py": ""}, "listed in robozium.json but not in the folder: pkg/__init__.py"),
+        ({"robozium.json": '{"tools": ["pkg"]}', "pkg/__init__.py": ""}, "requires_roboz"),
+        (FOLDER | {"robozium.json": catalog().replace(">=0.37", "<0.34")}, "requires RoboZ <0.34"),
+        ({"robozium.json": catalog(tools=["pkg"], skills=[], env=[]), "pkg/helper.py": ""}, "listed in robozium.json but not in the folder: pkg/__init__.py"),
         (tool(TOOL) | {"robozium.json": catalog(tools=["pkg"], skills=[], env=["missing.example"])}, "missing.example"),
         (
             tool(TOOL) | {"robozium.json": catalog(tools=["pkg"], skills=[], env=["a/env.example", "b/.env.example"])},

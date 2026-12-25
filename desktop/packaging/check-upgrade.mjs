@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process"
 import console from "node:console"
-import { existsSync, mkdtempSync, openSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import process from "node:process"
@@ -71,6 +71,10 @@ try {
 	const { slug } = await request("/projects", { name: "Upgrade check" })
 	await stopApp()
 	const identity = readFileSync(path.join(profile, locations.installationId), "utf8")
+	const example = path.join(profile, "live/local/imports/upgrade_check")
+	mkdirSync(path.join(example, "skill"), { recursive: true })
+	writeFileSync(path.join(example, "robozium.json"), JSON.stringify({ tools: ["skill"] }))
+	writeFileSync(path.join(example, "skill/__init__.py"), "raise SystemExit(1)")
 
 	install(newDeb)
 	await startApp()
@@ -78,6 +82,8 @@ try {
 	check(projects.some(project => project.slug === slug), "The project was lost in the upgrade.")
 	check(existsSync(path.join(hub, locations.hubProjects, slug)), `The project is not in ${locations.defaultHub}.`)
 	const environment = await request("/credentials/environment")
+	check(environment.imports.some(item => item.name === "upgrade_check" && !item.active && item.error?.includes("requires_roboz")),
+		"An unversioned import should be disabled with a reason after upgrade.")
 	check(environment.entries.some(entry => entry.name === secretName && entry.secret), "The encrypted secret was lost in the upgrade.")
 	const credentials = await request("/credentials/unlock", { password })
 	check(!credentials.locked, "The encrypted secret no longer unlocks with its password.")

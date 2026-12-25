@@ -314,11 +314,17 @@ what to import:
 
 ```json
 {
+  "version": "1.0.0",
+  "requires_roboz": ">=0.37.1,<0.38",
   "tools": ["tools/search"],
   "skills": ["skills/email"],
   "env": ["skills/email/.env.example"]
 }
 ```
+
+Declare the package version and a tested Python version specifier for RoboZ in
+`requires_roboz`. Robozium checks both before importing or starting a saved copy.
+Unversioned or incompatible imports stay disabled until you replace them in **Environment**.
 
 Each `tools` or `skills` path is a self-contained Python package inside the
 folder: it may import only its own modules and its requirements. `env` lists
@@ -349,7 +355,8 @@ invalid exports or duplicate capability names are rejected.
 An imported folder that fails to load at startup, for example an old folder
 without `robozium.json`, code that raises, or a capability named like a
 built-in after an update, is skipped and marked **Not loaded** with the
-reason; the app and other imports still start. Remove it in **Environment**. Packages in `local/tools/` and `local/skills/` are not
+reason. Other imports still start. Open **Environment** to replace
+the failing folder and restart. Packages in `local/tools/` and `local/skills/` are not
 imports: a broken one still stops startup.
 
 To update an import, select **Remove** next to it, import the new version,

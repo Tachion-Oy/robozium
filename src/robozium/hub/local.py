@@ -10,7 +10,7 @@ from functools import cache
 from hashlib import sha256
 from importlib import import_module, invalidate_caches
 from importlib.machinery import ModuleSpec
-from importlib.metadata import distributions
+from importlib.metadata import distributions, version
 from keyword import iskeyword
 from pathlib import Path, PurePosixPath
 from shutil import which
@@ -21,6 +21,8 @@ from types import ModuleType
 from typing import Literal, cast
 from uuid import uuid4
 
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
 from roboz.deployment import Capability
 
 _IMPORT_LOCK = RLock()
@@ -47,18 +49,27 @@ def read_catalog(folder: Path) -> Catalog:
     hides the folder's example settings. Nothing in the folder is executed.
     """
     try:
-        lists = _read_lists(folder / CATALOG_FILE)
+        lists, release, requires = _read_lists(folder / CATALOG_FILE)
         packages: dict[PurePosixPath, Kind] = {
             path: kind for key, kind in _PACKAGE_LISTS.items() for path in lists[key]
         }
         _check_packages(packages)
         _check_examples(folder, lists["env"])
+        if not release or not requires or not (spec := SpecifierSet(requires)):
+            raise ValueError("Missing version or requires_roboz range. Import an updated package.")
+        release = Version(release)
+        installed = version("roboz")
+        if installed not in spec:
+            raise ValueError(
+                f"Version {release} requires RoboZ {requires}. This app has {installed}. "
+                "Import a compatible version."
+            )
     except ValueError as exc:
         raise ValueError(f"{folder.name}: {exc}") from None
     return Catalog(packages, tuple(lists["env"]))
 
 
-def _read_lists(file: Path) -> dict[str, list[PurePosixPath]]:
+def _read_lists(file: Path) -> tuple[dict[str, list[PurePosixPath]], str | None, str | None]:
     """robozium.json as its "tools", "skills" and "env" lists, each path listed once."""
     if file.is_symlink() or not file.is_file():
         raise ValueError(f"{CATALOG_FILE} is missing at the folder root")
@@ -67,8 +78,8 @@ def _read_lists(file: Path) -> dict[str, list[PurePosixPath]]:
     except (UnicodeError, ValueError):
         raise ValueError(f"{CATALOG_FILE} is not valid JSON") from None
     keys = (*_PACKAGE_LISTS, "env")
-    if not isinstance(data, dict) or not set(data) <= set(keys):
-        raise ValueError(f'{CATALOG_FILE} must be an object with only "tools", "skills" and "env"')
+    if not isinstance(data, dict) or not set(data) <= {*keys, "version", "requires_roboz"}:
+        raise ValueError(f"{CATALOG_FILE} accepts only version, requires_roboz, tools, skills and env")
     lists: dict[str, list[PurePosixPath]] = {}
     for key in keys:
         values = data.get(key, [])
@@ -79,7 +90,10 @@ def _read_lists(file: Path) -> dict[str, list[PurePosixPath]]:
     for path in every:
         if every.count(path) > 1:
             raise ValueError(f"{path} is listed twice in {CATALOG_FILE}")
-    return lists
+    for key in ("version", "requires_roboz"):
+        if key in data and not isinstance(data[key], str):
+            raise ValueError(f"{key} must be a string")
+    return lists, data.get("version"), data.get("requires_roboz")
 
 
 def _relative_path(value: str) -> PurePosixPath:
