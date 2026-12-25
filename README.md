@@ -355,7 +355,8 @@ invalid exports or duplicate capability names are rejected.
 An imported folder that fails to load at startup, for example an old folder
 without `robozium.json`, code that raises, or a capability named like a
 built-in after an update, is skipped and marked **Not loaded** with the
-reason. Other imports still start. Open **Environment** to replace
+reason. Other imports still start. If loading freezes or exits, the desktop
+retries once with imports off for that session. Open **Environment** to replace
 the failing folder and restart. Packages in `local/tools/` and `local/skills/` are not
 imports: a broken one still stops startup.
 

@@ -3,6 +3,7 @@
 from typing import Final
 
 MODE: Final = "ROBOZIUM_MODE"
+SKIP_IMPORTS: Final = "ROBOZIUM_SKIP_IMPORTS"
 CONFIG: Final = "ROBOZIUM_CONFIG"
 HUB_ROOT: Final = "ROBOZIUM_HUB_ROOT"
 TOOL_DATA_DIR: Final = "ROBOZIUM_TOOL_DATA_DIR"
@@ -21,6 +22,7 @@ MAX_PASSWORD_CHARS: Final = 1024
 CONTROLLED_NAMES: Final = frozenset(
     {
         MODE,
+        SKIP_IMPORTS,
         CONFIG,
         HUB_ROOT,
         TOOL_DATA_DIR,

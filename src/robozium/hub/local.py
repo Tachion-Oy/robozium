@@ -1,6 +1,7 @@
 """Discover private capability packages in the application's local directory."""
 
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -24,6 +25,8 @@ from uuid import uuid4
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 from roboz.deployment import Capability
+
+from robozium.hub import environment as env
 
 _IMPORT_LOCK = RLock()
 _LOCAL_PACKAGE_PREFIX = "_robozium_local_"
@@ -212,6 +215,9 @@ def _discover_packages(root: Path) -> tuple[_Packages, dict[str, _Packages], dic
         for child in sorted(directory.iterdir()):
             if kind == "imports":
                 if child.is_dir() and not child.name.startswith("."):
+                    if os.environ.get(env.SKIP_IMPORTS) == "1":
+                        broken[child.name] = "Startup failed while loading imports. Imports are off for this session."
+                        continue
                     try:
                         folders[child.name] = _catalog_packages(root, child, read_catalog(child))
                     except (OSError, ValueError) as exc:

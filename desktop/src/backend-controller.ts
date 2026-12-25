@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs"
 import net from "node:net"
 import path from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
@@ -29,6 +29,8 @@ interface BackendOptions {
 }
 
 const STARTUP_PROGRESS = { built: 0.9, hostServices: 0.93, backend: 0.96 }
+
+class StartupFailure extends Error {}
 
 const LABELS = {
 	project: "fi.tachion.robozium.desktop.project",
@@ -176,17 +178,31 @@ export class BackendController {
 			await this.runContainer()
 		}
 		await this.ownedContainers()
-		await this.waitUntilReady()
+		try {
+			await this.waitUntilReady()
+		} catch (error) {
+			if (!(error instanceof StartupFailure) || this.closing || !existsSync(this.importMarker)) throw error
+			this.report({ state: "starting", message: "Restarting without imports for this session…" })
+			await this.removeContainers(await this.ownedContainers())
+			await this.runContainer(true)
+			await this.ownedContainers()
+			await this.waitUntilReady()
+		}
 	}
 
-	private async runContainer(): Promise<void> {
+	private get importMarker(): string {
+		return path.join(path.dirname(this.layout.containerLog), "loading-imports")
+	}
+
+	private async runContainer(skipImports = false): Promise<void> {
+		rmSync(this.importMarker, { force: true })
 		const { project, installation, port } = this.settings
 		const container: BackendContainer = {
 			name: `${project}-api`,
 			image: `${project}-api`,
 			labels: { [LABELS.project]: project, [LABELS.installation]: installation, [LABELS.port]: String(port), [LABELS.build]: this.buildId },
 			mounts: this.layout.mounts,
-			environment: backendEnvironment(this.options.mode, port),
+			environment: { ...backendEnvironment(this.options.mode, port), ROBOZIUM_SKIP_IMPORTS: skipImports ? "1" : "0" },
 			environmentFile: this.layout.containerEnvironment,
 			idFile: this.layout.containerId,
 			command: backendCommand(this.options.mode, port),
@@ -337,16 +353,23 @@ export class BackendController {
 
 			await delay(this.options.pollInterval ?? 500, undefined, { signal: this.startupAbort.signal })
 		}
-		throw new Error("Backend readiness timed out. Check the desktop container log and retry; your data is preserved.")
+		throw new StartupFailure(`Backend readiness timed out. Check ${this.layout.containerLog} and retry.`)
 	}
 
 	private async failIfStopped(): Promise<void> {
 		const containers = await this.ownedContainers()
 		if (containers.length === 0 || containers.some(container => container.running)) return
-		const output = await this.engine.logs(containers[0].id, 40, this.call())
-		const reason = output.split("\n").map(line => line.trim()).reverse()
-			.find(line => /^[A-Za-z.]*(Error|Exception)\b/.test(line))
-		throw new Error(`The backend stopped during startup${reason ? `: ${reason}` : ". Check the desktop container log"}. Your data is preserved.`)
+		let output = ""
+		try {
+			output = await this.engine.logs(containers[0].id, 80, this.call({ timeout: 5000 }))
+		} catch {
+			this.startupAbort.signal.throwIfAborted()
+		}
+		// Arbitrary exception messages may contain credentials. Keep only known diagnostics or the exception type.
+		const reason = output.split("\n").reverse().map(line => line.trim().match(
+			/^(?:ValueError: Unexpected folders in sandbox root \/hub: [\w .,-]+$|AttributeError: '[\w.]+' object has no attribute '\w+'$|[\w.]*(?:Error|Exception)\b)/,
+		)?.[0]).find(Boolean)
+		throw new StartupFailure(`The backend stopped during startup${reason ? `: ${reason}` : ""}. Check podman logs ${containers[0].id.slice(0, 12)} and retry.`)
 	}
 
 	private async stopBackend(runsPossible: boolean): Promise<void> {

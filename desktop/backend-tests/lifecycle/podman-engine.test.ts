@@ -238,3 +238,13 @@ test("stop, remove and logs name only the given containers", async () => {
 		["stop", "--time", "30", "aaa111", "bbb222"], ["rm", "aaa111"], ["logs", "--tail", "40", "aaa111"],
 	])
 })
+
+test("the Python traceback is available when Podman writes only to stderr", async () => {
+	const { engine } = fakePodman((args, options) => {
+		if (args[0] === "info") return JSON.stringify(rootless)
+		options.log?.("AttributeError: missing sandbox property")
+		return ""
+	})
+	await engine.prepare(call())
+	assert.match(await engine.logs("aaa111", 40, call()), /AttributeError/)
+})

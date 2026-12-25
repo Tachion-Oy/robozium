@@ -220,6 +220,10 @@ class Hub:
     def _load_packages(self, directory: Path) -> None:
         """Inspect each imported folder as a unit before exposing it to the API."""
         imports = (directory / "local/imports").resolve()
+        marker = self.settings.logging.path.with_name("loading-imports")
+        loading = os.environ.get(env.SKIP_IMPORTS) == "0" and imports.is_dir()
+        if loading:
+            marker.touch(exist_ok=False)
         loaded = load_local_packages(directory)
         packages = self.local_packages.capabilities
         broken = self.local_packages.broken
@@ -252,6 +256,8 @@ class Hub:
                     continue
                 packages.update(folder)
             self.additional_capabilities = tuple(cap for values in packages.values() for cap in values)
+        if loading:
+            marker.unlink(missing_ok=True)
 
     @staticmethod
     def _validate_labels(settings: HubSettings) -> None:

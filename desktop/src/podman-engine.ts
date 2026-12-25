@@ -163,8 +163,12 @@ export class PodmanEngine implements ContainerEngine {
 		await this.command(["rm", ...ids], call)
 	}
 
-	logs(id: string, lines: number, call: EngineCall): Promise<string> {
-		return this.command(["logs", "--tail", String(lines), id], call)
+	async logs(id: string, lines: number, call: EngineCall): Promise<string> {
+		let combined = ""
+		const stdout = await this.command(["logs", "--tail", String(lines), id], {
+			...call, log: chunk => { combined = (combined + chunk).slice(-65536) },
+		})
+		return combined || stdout
 	}
 
 	private command(args: string[], call: EngineCall): Promise<string> {
