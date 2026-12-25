@@ -63,7 +63,7 @@ def test_active_interrupted_and_terminal_conversations_across_projects(tmp_path)
     with archive(ctx.tool_data_dir) as db:
         assert (report.projects, report.imported, report.skipped_active, report.interrupted) == (2, 3, 1, 1)
         assert db.execute(
-            "SELECT project, status, interrupted FROM conversation_metadata ORDER BY conversation_id"
+            "SELECT project, status, interrupted FROM raw_conversation_metadata ORDER BY conversation_id"
         ).fetchall() == [
             ("first", "running", 1), ("second", "failed", 0), ("first", "cancelled", 0)
         ]
@@ -83,7 +83,7 @@ def test_invalid_documents_are_preserved_without_inventing_metadata(tmp_path):
         assert ingest(ctx).errors == 2
     with archive(ctx.tool_data_dir) as db:
         assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (3,)
-        assert db.execute("SELECT conversation_id FROM conversation_metadata").fetchall() == [("ok",)]
+        assert db.execute("SELECT conversation_id FROM raw_conversation_metadata").fetchall() == [("ok",)]
 
 
 def test_discovery_avoids_links_and_files_replaced_during_scan(tmp_path):

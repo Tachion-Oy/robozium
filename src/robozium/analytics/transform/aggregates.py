@@ -38,14 +38,21 @@ class BatchAggregates:
 
 
 def refresh_project(db: sqlite3.Connection, project_id: str | None = None) -> None:
-    query = """UPDATE dim_project SET first_conversation_at = (
-                   SELECT min(started_at) FROM conversation_metadata m
-                   WHERE m.project_id = dim_project.project_id
-               )"""
+    query = """INSERT INTO dim_project (project_id, name, archived, first_conversation_at)
+               SELECT p.project_id, p.name, p.archived,
+                      (SELECT min(started_at) FROM raw_conversation_metadata m
+                       WHERE m.project_id = p.project_id)
+               FROM raw_projects p"""
     if project_id is None:
         db.execute(query)
     else:
-        db.execute(query + " WHERE project_id = ?", (project_id,))
+        db.execute(
+            query + """ WHERE p.project_id = ?
+                        ON CONFLICT(project_id) DO UPDATE SET
+                            name = excluded.name, archived = excluded.archived,
+                            first_conversation_at = excluded.first_conversation_at""",
+            (project_id,),
+        )
 
 
 def tool_counts(db: sqlite3.Connection, conversation_id: str) -> dict[int, int]:

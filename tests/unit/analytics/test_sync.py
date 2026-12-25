@@ -40,7 +40,8 @@ def _contents(ctx):
         return {
             table: sorted(db.execute(f"SELECT * FROM {table}"))
             for table in (
-                "raw_conversations", "conversation_metadata", "dim_project", "dim_agent",
+                "raw_conversations", "raw_conversation_metadata", "raw_projects",
+                "dim_project", "dim_agent",
                 "dim_conversation", "dim_tool", "dim_model", "fact_messages",
                 "fact_tool_calls", "fact_llm_calls",
             )
@@ -124,7 +125,7 @@ def test_interrupted_unchanged_bytes_finalize_once_even_for_archived_projects(ct
     assert report.imported == report.interrupted == 1
     before = _contents(ctx)
     assert before["dim_conversation"][0][-2:] == ("running", 1)
-    assert before["conversation_metadata"][0][-2:] == ("running", 1)
+    assert before["raw_conversation_metadata"][0][-2:] == ("running", 1)
     assert before["dim_project"][0][2] == int(manual)
     path.write_text(json.dumps({**data, "status": "completed"}))
     assert sync_project(ctx).unchanged == 1

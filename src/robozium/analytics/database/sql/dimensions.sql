@@ -1,3 +1,10 @@
+CREATE TABLE IF NOT EXISTS dim_project (
+    project_id TEXT PRIMARY KEY REFERENCES raw_projects,
+    name TEXT NOT NULL,
+    archived INTEGER CHECK (archived IN (0, 1)),
+    first_conversation_at TEXT
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS dim_agent (
     agent_id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -7,7 +14,7 @@ CREATE TABLE IF NOT EXISTS dim_agent (
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS dim_conversation (
-    conversation_id TEXT PRIMARY KEY REFERENCES conversation_metadata,
+    conversation_id TEXT PRIMARY KEY REFERENCES raw_conversation_metadata,
     agent_id INTEGER NOT NULL REFERENCES dim_agent,
     project_id TEXT NOT NULL REFERENCES dim_project,
     started_at TEXT NOT NULL,

@@ -736,7 +736,7 @@ def _observed_logs(hub):
             for cid, agent, status, interrupted, content in db.execute(
                 """SELECT conversation_id, name, d.status, d.interrupted, content
                    FROM dim_conversation d JOIN dim_agent USING (agent_id)
-                   JOIN conversation_metadata USING (conversation_id)
+                   JOIN raw_conversation_metadata USING (conversation_id)
                    JOIN raw_conversations USING (raw_id)"""
             )
         }
