@@ -509,3 +509,19 @@ def test_broken_builder_disables_whole_import_before_readiness(tmp_path):
         assert "working" in names and not {"private", "sibling"} & names
         imports = client.get("/credentials/environment").json()["imports"]
         assert "missing attribute resolved_root" in next(item["error"] for item in imports if item["name"] == "broken")
+
+
+def test_recovery_skips_imported_code_and_preserves_files(tmp_path, monkeypatch):
+    folder = _imported(tmp_path, "stuck", source="raise SystemExit(1)")
+    config = write_config(tmp_path)
+    marker = tmp_path / "technical_logs/loading-imports"
+    marker.parent.mkdir()
+    monkeypatch.setenv(env.SKIP_IMPORTS, "0")
+    with pytest.raises(SystemExit):
+        load_hub(config_file=config)
+    assert marker.exists()
+    marker.unlink()
+    monkeypatch.setenv(env.SKIP_IMPORTS, "1")
+    with TestClient(create_app(deployment=load_hub(config_file=config))) as client:
+        assert "off for this session" in client.get("/ready").json()["warning"]
+    assert folder.is_dir() and not marker.exists()

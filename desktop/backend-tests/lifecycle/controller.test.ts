@@ -417,6 +417,7 @@ test("the backend gets only the layout's own values through a private file; it r
 		ROBOZIUM_ENCRYPTED_ENV_PATH: "/configuration/.env.encrypt",
 		ROBOZIUM_HOST_SCRIPT_SOCKET: "/host-scripts/scripts.sock",
 		ROBOZIUM_MODE: "mock",
+		ROBOZIUM_SKIP_IMPORTS: "0",
 		ROBOZIUM_DESKTOP_API_PORT: "18000",
 	})
 	await controller.close()
@@ -435,6 +436,46 @@ test("a backend that exits during startup reports its own error instead of waiti
 		logs: "Traceback (most recent call last):\n  File \"x\"\nValueError: Unexpected folders in sandbox root /hub: misplaced\n\nERROR:    Application startup failed. Exiting.\n" })
 	state.intercept = async args => { if (args[0] === "run") { state.exists = true; state.running = false; return "" } }
 	await assert.rejects(controller.start(), /stopped during startup: ValueError: Unexpected folders in sandbox root \/hub: misplaced/)
+	await controller.close()
+})
+
+for (const failure of ["crash", "timeout"]) test(`an import ${failure} retries once without imports`, async t => {
+	const { controller, state, settings } = fixture(t, { ready: false, logs: "Loading test import" })
+	const marker = path.join(path.dirname(resolveBackendLayout(settings.runtime).containerLog), "loading-imports")
+	const log = path.join(path.dirname(marker), "import-failure.log")
+	let starts = 0
+	state.intercept = async args => {
+		if (args[0] === "rm") {
+			assert.equal(readFileSync(log, "utf8"), state.logs)
+			assert.equal(statSync(log).mode & 0o777, 0o600)
+		}
+		if (args[0] !== "run") return
+		if (++starts === 1) {
+			writeFileSync(marker, "")
+			state.exists = true
+			state.running = failure === "timeout"
+			return ""
+		}
+		assert.ok(!existsSync(marker))
+		state.ready = true
+	}
+	await controller.start()
+	assert.equal(starts, 2)
+	assert.match(state.environment!, /^ROBOZIUM_SKIP_IMPORTS=1$/m)
+	assert.equal(controller.snapshot().state, "ready")
+	await controller.close()
+})
+
+test("a failed retry stops and keeps arbitrary exception text private", async t => {
+	const { controller, state, settings } = fixture(t, { ready: false, logs: "RuntimeError: secret" })
+	state.intercept = async args => {
+		if (args[0] !== "run") return
+		writeFileSync(path.join(path.dirname(resolveBackendLayout(settings.runtime).containerLog), "loading-imports"), "")
+		state.exists = true
+		return ""
+	}
+	await assert.rejects(controller.start(), /stopped during startup: RuntimeError\. Check podman logs/)
+	assert.equal(commands(state).filter(args => args[0] === "run").length, 2)
 	await controller.close()
 })
 

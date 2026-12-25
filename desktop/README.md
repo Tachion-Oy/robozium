@@ -157,7 +157,10 @@ exact `robozium://app` origin and selected `127.0.0.1:port` Host, while retainin
 originless native CLI/health checks. It rejects other origins/hosts and originless
 browser requests carrying Fetch Metadata before invoking endpoints. No credentials or tokens enter the bridge.
 
-Build/start diagnostics append to the mode's `.runtime/logs/container.log`. For
+Build/start diagnostics append to the mode's `.runtime/logs/container.log`.
+Before retrying without imports, the desktop saves the last 80 lines of available
+container output (up to 65,536 characters) in the private `.runtime/logs/import-failure.log`.
+This replaces the previous failure log. Review it for sensitive data before sharing. For
 API logs, use `podman logs --tail=200 <container>` with the API container
 `robozium-desktop-<installation-id>-<mode>-api`. Ownership failures leave
 unrecognized containers alone; inspect the project and mounts before retrying.

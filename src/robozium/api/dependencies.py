@@ -1,6 +1,7 @@
 """Liveness, readiness, and cached dependency-health endpoints."""
 
 import asyncio
+import os
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
@@ -12,6 +13,7 @@ from roboz.shed.dependency_health import (
 )
 
 from robozium.api.errors import RestartRequiredError
+from robozium.hub import environment as env
 from robozium.hub.application import Hub
 
 router = APIRouter()
@@ -68,6 +70,9 @@ def ready(request: Request, response: Response) -> dict[str, str]:
         response.status_code = 503
         return {"status": "not_ready"}
     broken = request.app.state.hub.local_packages.broken
+    if os.environ.get(env.SKIP_IMPORTS) == "1":
+        return {"status": "ready", "warning": "Startup stalled or stopped while loading imports. "
+                "Imports are off for this session. Open Environment to replace them."}
     if broken:
         return {"status": "ready", "warning": f"Imports disabled: {', '.join(broken)}. See Environment for details."}
     return {"status": "ready"}
