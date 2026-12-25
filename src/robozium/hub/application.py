@@ -136,14 +136,11 @@ class Hub:
             raise TypeError("deployment override must be callable")
         self.deployment = deployment
         self._validate_storage_paths(self.settings.sandbox, self.settings.logging)
-        self.local_packages = (
-            self._skip_builtin_clashes(load_local_packages(settings.config_file.parent))
-            if additional_capabilities is None else LocalPackages({}, {})
-        )
-        self.additional_capabilities = (
-            tuple(value for values in self.local_packages.capabilities.values() for value in values)
-            if additional_capabilities is None else tuple(additional_capabilities)
-        )
+        self.local_packages = LocalPackages({}, {})
+        self.additional_capabilities = tuple(additional_capabilities or ())
+        self.inspected_dependencies: list[ExternalDependency] | None = None
+        if additional_capabilities is None:
+            self._load_packages(settings.config_file.parent)
 
     def project(self, name: str) -> Project:
         """Derive a shared project without creating directories."""
@@ -157,6 +154,9 @@ class Hub:
     @cached_property
     def definition(self) -> DeployableAgent:
         """Keep one definition for dependency and capability inspection."""
+        return self._inspection_definition()
+
+    def _inspection_definition(self) -> DeployableAgent:
         project = self.project(self.settings.name)
         return self.configure_deployment(
             project.sandbox,
@@ -186,6 +186,10 @@ class Hub:
         sandbox = sandbox.for_project(project_slug)
         tool_data_dir = self.tool_data_dir(sandbox)
         root = self._root(sandbox, project_slug, endpoint_getter, tool_data_dir)
+        # Remove when the pinned RoboZ restores the read-only alias for pre-0.37 imports.
+        scoped = getattr(root, "sandbox", None)
+        if isinstance(scoped, Sandbox) and not hasattr(scoped, "resolved_root"):
+            setattr(scoped, "resolved_root", scoped.root)
         self._validate_local_capability_names(
             root.capabilities, self.additional_capabilities
         )
@@ -217,46 +221,41 @@ class Hub:
         root.add_capabilities(ConversationAnalytics())
         return root
 
-    def _skip_builtin_clashes(self, loaded: LocalPackages) -> LocalPackages:
-        """Report an imported folder whose capability names a built-in, and leave it out.
-
-        Imports are plugins, so a clash skips the folder instead of stopping
-        startup; one can appear when an update adds a built-in.
-        """
-        imports = (self.settings.config_file.parent / "local" / "imports").resolve()
-        if not any(package.is_relative_to(imports) for package in loaded.capabilities):
-            return loaded
-        project = self.project(self.settings.name)
-        builtins = {
-            capability.name
-            for capability in self._root(
-                project.sandbox.for_project(project.slug),
-                project.slug,
-                lambda: self.model_selector.selected_endpoint,
-            ).capabilities
-        }
-        clashes: dict[str, str] = {}
-        for package, values in loaded.capabilities.items():
-            if not package.is_relative_to(imports):
-                continue
-            for capability in values:
-                if capability.name in builtins:
-                    clashes.setdefault(
-                        package.relative_to(imports).parts[0],
-                        f"Capability {capability.name!r} in {package} conflicts with a "
-                        "built-in; rename its label in the capability package",
-                    )
-        if not clashes:
-            return loaded
-        return LocalPackages(
-            {
-                package: values
-                for package, values in loaded.capabilities.items()
-                if not package.is_relative_to(imports)
-                or package.relative_to(imports).parts[0] not in clashes
-            },
-            loaded.broken | clashes,
-        )
+    def _load_packages(self, directory: Path) -> None:
+        """Inspect each imported folder as a unit before exposing it to the API."""
+        imports = (directory / "local/imports").resolve()
+        loaded = load_local_packages(directory)
+        packages = self.local_packages.capabilities
+        broken = self.local_packages.broken
+        broken.update(loaded.broken)
+        folders: dict[str, dict[Path, tuple[Capability, ...]]] = {}
+        for path, values in loaded.capabilities.items():
+            if path.is_relative_to(imports):
+                folders.setdefault(path.relative_to(imports).parts[0], {})[path] = values
+            else:
+                packages[path] = values
+                self.additional_capabilities += values
+        if folders:
+            self.inspected_dependencies = list(self._inspection_definition().external_dependencies())
+            for name, folder in folders.items():
+                root = self._inspection_definition()
+                values = tuple(cap for group in folder.values() for cap in group)
+                try:
+                    self._validate_local_capability_names(root.capabilities, values)
+                except ValueError as exc:
+                    broken[name] = str(exc)
+                    continue
+                try:
+                    root.add_capabilities(*values)
+                    self.inspected_dependencies.extend(root.external_dependencies())
+                except Exception as exc:
+                    reason = type(exc).__name__
+                    if isinstance(exc, AttributeError) and exc.name and exc.name.isidentifier():
+                        reason = f"missing attribute {exc.name}"
+                    broken[name] = f"{name} failed to load ({reason}). Import a compatible version."
+                    continue
+                packages.update(folder)
+            self.additional_capabilities = tuple(cap for values in packages.values() for cap in values)
 
     @staticmethod
     def _validate_labels(settings: HubSettings) -> None:

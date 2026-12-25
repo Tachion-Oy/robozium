@@ -7,6 +7,14 @@ import { json, launchArgs, startupDone, test, toast } from "./native"
 const screen = ".startup"
 const launchButton = "button:text-is('Launch')"
 
+test("disabled imports are explained while the HUD stays usable", async ({ desktop: { page }, fakeBackend }) => {
+	fakeBackend.handlers.set("GET /ready", response => json(response, { status: "ready", warning: "Example disabled. See Environment." }))
+	await page.reload()
+	await startupDone(page)
+	await expect(toast(page, "Import warning")).toContainText("Example disabled. See Environment.")
+	await expect(page.locator(launchButton)).toBeEnabled()
+})
+
 test("the launch animation plays, then fades into the HUD already drawn beneath it", async ({ fakeBackend }) => {
 	const directory = await mkdtemp(path.join(tmpdir(), "robozium-startup-"))
 	try {

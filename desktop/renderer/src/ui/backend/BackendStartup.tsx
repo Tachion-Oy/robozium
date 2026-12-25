@@ -54,6 +54,7 @@ export function BackendStartup() {
 		{failed && <Toast tone="error" title={startupFailed ? "Robozium could not start" : "Backend unavailable"} message={status.message}
 			actions={[{ label: "Retry", onClick: startupFailed ? retryStartup : retryConnection }]} />}
 		{reconnecting && <Toast tone="warning" title="Backend connection" message={status.message} />}
+		{screen.mode === null && readiness.warning && <Toast tone="warning" title="Import warning" message={readiness.warning} />}
 		<ToastViewport />
 	</>
 }

@@ -6,7 +6,7 @@ import { withDeadline } from "../api/request"
 const READINESS_TIMEOUT_MS = 3000
 
 export function useBackendReadiness(client: DesktopApiClient | null) {
-	const [status, setStatus] = useState<BackendStatus>({ state: "starting", message: "Connecting to the backend…" })
+	const [status, setStatus] = useState<BackendStatus & { warning?: string }>({ state: "starting", message: "Connecting to the backend…" })
 	const [attempt, setAttempt] = useState(0)
 
 	useEffect(() => {
@@ -24,7 +24,8 @@ export function useBackendReadiness(client: DesktopApiClient | null) {
 					throw new Error("Backend is not ready.")
 				}
 				if (active) {
-					setStatus({ state: "ready", message: "Connected" })
+					const warning = "warning" in ready && typeof ready.warning === "string" ? ready.warning : undefined
+					setStatus({ state: "ready", message: "Connected", warning })
 					pollTimer = setTimeout(checkReady, 5000)
 				}
 			} catch {

@@ -29,7 +29,8 @@ def dependency_lifespan(
             hub_dependencies += (hub.settings.transcription_endpoint,)
         dependencies = dedupe_external_dependencies(
             (
-                *hub.definition.external_dependencies(),
+                *(hub.inspected_dependencies if hub.inspected_dependencies is not None
+                  else hub.definition.external_dependencies()),
                 *hub_dependencies,
                 *(hub.settings.additional_dependencies or ()),
             )
@@ -66,6 +67,9 @@ def ready(request: Request, response: Response) -> dict[str, str]:
     if not request.app.state.ready:
         response.status_code = 503
         return {"status": "not_ready"}
+    broken = request.app.state.hub.local_packages.broken
+    if broken:
+        return {"status": "ready", "warning": f"Imports disabled: {', '.join(broken)}. See Environment for details."}
     return {"status": "ready"}
 
 

@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process"
 import console from "node:console"
-import { existsSync, mkdtempSync, openSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import process from "node:process"
@@ -71,6 +71,16 @@ try {
 	const { slug } = await request("/projects", { name: "Upgrade check" })
 	await stopApp()
 	const identity = readFileSync(path.join(profile, locations.installationId), "utf8")
+	const example = path.join(profile, "live/local/imports/upgrade_check")
+	mkdirSync(path.join(example, "skill"), { recursive: true })
+	writeFileSync(path.join(example, "robozium.json"), JSON.stringify({ version: "1", requires_roboz: ">=0.37.1", tools: ["skill"] }))
+	writeFileSync(path.join(example, "skill/__init__.py"), `from roboz.deployment import Capability
+class Legacy(Capability):
+    def build(self, agent, pipe):
+        assert agent.sandbox.resolved_root == agent.sandbox.root
+        return ()
+CAPABILITY = Legacy(name="upgrade_check", selectable=True)
+`)
 
 	install(newDeb)
 	await startApp()
@@ -78,6 +88,9 @@ try {
 	check(projects.some(project => project.slug === slug), "The project was lost in the upgrade.")
 	check(existsSync(path.join(hub, locations.hubProjects, slug)), `The project is not in ${locations.defaultHub}.`)
 	const environment = await request("/credentials/environment")
+	check(environment.imports.some(item => item.name === "upgrade_check" && item.active && !item.error),
+		"An installed capability failed to load after upgrade.")
+	check((await request("/capabilities")).some(item => item.name === "upgrade_check"), "The upgraded catalogue lost an import.")
 	check(environment.entries.some(entry => entry.name === secretName && entry.secret), "The encrypted secret was lost in the upgrade.")
 	const credentials = await request("/credentials/unlock", { password })
 	check(!credentials.locked, "The encrypted secret no longer unlocks with its password.")
