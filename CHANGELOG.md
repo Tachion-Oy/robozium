@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.7.7 - 2026-12-25
+
+- Conversation analytics now rebuilds every dimension and fact from the three
+  `raw_*` tables. Project names and archive flags survive rebuilds even when a
+  project has no conversations or its folder has been removed.
+- Before upgrading an existing analytics database, close Robozium, back up
+  `conversations.sqlite3` and convert it to the new layout. This is a one-time
+  external migration. Fresh databases use the new layout automatically.
+
 ## 0.7.6 - 2026-12-25
 
 - Require imported tools and skills to declare their version and supported
