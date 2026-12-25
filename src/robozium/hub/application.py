@@ -186,10 +186,6 @@ class Hub:
         sandbox = sandbox.for_project(project_slug)
         tool_data_dir = self.tool_data_dir(sandbox)
         root = self._root(sandbox, project_slug, endpoint_getter, tool_data_dir)
-        # Remove when the pinned RoboZ restores the read-only alias for pre-0.37 imports.
-        scoped = getattr(root, "sandbox", None)
-        if isinstance(scoped, Sandbox) and not hasattr(scoped, "resolved_root"):
-            setattr(scoped, "resolved_root", scoped.root)
         self._validate_local_capability_names(
             root.capabilities, self.additional_capabilities
         )

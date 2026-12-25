@@ -500,7 +500,7 @@ def test_an_imported_folder_that_names_a_built_in_is_skipped_at_startup(tmp_path
 
 def test_broken_builder_disables_whole_import_before_readiness(tmp_path):
     _imported(tmp_path, "working", source=_source("working"))
-    _imported(tmp_path, "broken", source=_source().replace("return (stop,)", "return (agent.sandbox.removed,)") +
+    _imported(tmp_path, "broken", source=_source().replace("return (stop,)", "return (agent.sandbox.resolved_root,)") +
               "OTHER = Private(name='sibling', selectable=True)\n")
     with TestClient(create_app(deployment=load_hub(config_file=write_config(tmp_path)))) as client:
         ready = client.get("/ready")
@@ -508,4 +508,4 @@ def test_broken_builder_disables_whole_import_before_readiness(tmp_path):
         names = {item["name"] for item in client.get("/capabilities").json()}
         assert "working" in names and not {"private", "sibling"} & names
         imports = client.get("/credentials/environment").json()["imports"]
-        assert "missing attribute removed" in next(item["error"] for item in imports if item["name"] == "broken")
+        assert "missing attribute resolved_root" in next(item["error"] for item in imports if item["name"] == "broken")

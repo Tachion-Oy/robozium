@@ -324,8 +324,7 @@ what to import:
 
 Declare the package version and a tested Python version specifier for RoboZ in
 `requires_roboz`. Robozium checks both before importing or starting a saved copy.
-Replace older unversioned imports with a compatible release. The exact RoboZify
-0.2.1 upload remains supported with RoboZ 0.37.1.
+Unversioned or incompatible imports stay disabled until you replace them in **Environment**.
 
 Each `tools` or `skills` path is a self-contained Python package inside the
 folder: it may import only its own modules and its requirements. `env` lists

@@ -15,7 +15,6 @@ from robozium.api import environment_service
 from robozium.api.app import create_app
 from robozium.api.credentials import load_environment_files
 from robozium.api.errors import RestartRequiredError
-from robozium.hub import local
 from robozium.hub.utils import load_hub
 
 URL = "/credentials/environment"
@@ -134,23 +133,6 @@ def test_import_confirms_actual_names_and_copies_entire_subtree_before_restart(
         row["name"] for row in client.get("/capabilities").json()
     }
     assert not (tmp_path / ".env.encrypt").exists()
-
-
-def test_legacy_upload_must_match_every_byte(client, tmp_path, monkeypatch):
-    # Stand in for the private release with a fixed manifest and skill.
-    monkeypatch.setattr(local, "_ROBOZIFY_021", (
-        "f2a34b7d048a3d48b34a46f5ed02455a123532acd807f36a354cc7ecfdd085c8",
-        "fc2046781bbc450747bbf5fbbe5d68286eda1b7e2cfb8201a68a9a2b8f2e6787",
-    ))
-    monkeypatch.setattr(sys, "dont_write_bytecode", True)
-    files = {"robozium.json": '{"skills":["guide"]}', "guide/__init__.py": SKILL}
-    edited = upload(client, files | {"guide/__init__.py": SKILL + " "})
-    assert edited.status_code == 400 and "requires_roboz" in edited.text
-    assert upload(client, files).status_code == 200
-    restarted = tmp_path / "restart"
-    restarted.mkdir()
-    (tmp_path / "local").rename(restarted / "local")
-    assert local.load_local_packages(restarted).capabilities
 
 
 @pytest.mark.parametrize("mode", ["mock", "live"])
