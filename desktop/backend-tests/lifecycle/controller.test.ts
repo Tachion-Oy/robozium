@@ -440,10 +440,15 @@ test("a backend that exits during startup reports its own error instead of waiti
 })
 
 for (const failure of ["crash", "timeout"]) test(`an import ${failure} retries once without imports`, async t => {
-	const { controller, state, settings } = fixture(t, { ready: false })
+	const { controller, state, settings } = fixture(t, { ready: false, logs: "Loading test import" })
 	const marker = path.join(path.dirname(resolveBackendLayout(settings.runtime).containerLog), "loading-imports")
+	const log = path.join(path.dirname(marker), "import-failure.log")
 	let starts = 0
 	state.intercept = async args => {
+		if (args[0] === "rm") {
+			assert.equal(readFileSync(log, "utf8"), state.logs)
+			assert.equal(statSync(log).mode & 0o777, 0o600)
+		}
 		if (args[0] !== "run") return
 		if (++starts === 1) {
 			writeFileSync(marker, "")

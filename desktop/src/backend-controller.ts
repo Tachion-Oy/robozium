@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import net from "node:net"
 import path from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
@@ -353,18 +353,31 @@ export class BackendController {
 
 			await delay(this.options.pollInterval ?? 500, undefined, { signal: this.startupAbort.signal })
 		}
+		if (existsSync(this.importMarker)) await this.startupLogs((await this.ownedContainers())[0])
 		throw new StartupFailure(`Backend readiness timed out. Check ${this.layout.containerLog} and retry.`)
+	}
+
+	private async startupLogs(container?: OwnedContainer): Promise<string> {
+		if (!container) return ""
+		let output = ""
+		try {
+			output = await this.engine.logs(container.id, 80, this.call({ timeout: 5000 }))
+			if (output && existsSync(this.importMarker)) {
+				const file = path.join(path.dirname(this.layout.containerLog), "import-failure.log")
+				rmSync(file, { force: true })
+				writeFileSync(file, output, { flag: "wx", mode: 0o600 })
+			}
+		} catch {
+			// A diagnostic failure must not block recovery.
+			this.startupAbort.signal.throwIfAborted()
+		}
+		return output
 	}
 
 	private async failIfStopped(): Promise<void> {
 		const containers = await this.ownedContainers()
 		if (containers.length === 0 || containers.some(container => container.running)) return
-		let output = ""
-		try {
-			output = await this.engine.logs(containers[0].id, 80, this.call({ timeout: 5000 }))
-		} catch {
-			this.startupAbort.signal.throwIfAborted()
-		}
+		const output = await this.startupLogs(containers[0])
 		// Arbitrary exception messages may contain credentials. Keep only known diagnostics or the exception type.
 		const reason = output.split("\n").reverse().map(line => line.trim().match(
 			/^(?:ValueError: Unexpected folders in sandbox root \/hub: [\w .,-]+$|AttributeError: '[\w.]+' object has no attribute '\w+'$|[\w.]*(?:Error|Exception)\b)/,
