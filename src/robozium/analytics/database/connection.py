@@ -19,8 +19,9 @@ def create_tables(db: sqlite3.Connection) -> None:
     db.executescript(schema("facts.sql"))
 
 
-def create_indexes(db: sqlite3.Connection) -> None:
+def create_indexes_and_views(db: sqlite3.Connection) -> None:
     db.executescript(schema("indexes.sql"))
+    db.executescript(schema("views.sql"))
 
 
 @contextmanager
@@ -41,6 +42,6 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
             db.autocommit = False
             db.executescript(schema("raw.sql"))
             create_tables(db)
-            create_indexes(db)
+            create_indexes_and_views(db)
             db.commit()
             yield db
