@@ -20,6 +20,7 @@ def test_installed_analytics_schema():
     assert "dim_model" in schema("dimensions.sql")
     assert "fact_llm_calls" in schema("facts.sql")
     assert "calls_by_model" in schema("indexes.sql")
+    assert "view_llm_outputs" in schema("views.sql")
 
 
 @pytest.fixture

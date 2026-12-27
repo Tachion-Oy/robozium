@@ -1,0 +1,57 @@
+CREATE VIEW IF NOT EXISTS view_llm_outputs AS
+WITH calls AS (
+    SELECT llm.*, tool.name AS tool_name, tool.tool_type,
+           tool.name = 'prompt_llm' AND tool.tool_type = 'default' AS is_prompt,
+           lead(llm.sequence) OVER (
+               PARTITION BY llm.conversation_id, llm.tool_call_id ORDER BY llm.sequence
+           ) AS next_sequence
+    FROM fact_llm_calls AS llm
+    JOIN fact_tool_calls USING (conversation_id, tool_call_id)
+    JOIN dim_tool AS tool USING (tool_id)
+)
+SELECT c.conversation_id,
+       project.name AS project_name,
+       agent.name AS agent_name,
+       agent.agent_type,
+       agent.agent_family,
+       conversation.started_at AS conversation_started_at,
+       c.created_at,
+       model.endpoint,
+       model.model_name,
+       c.tool_name,
+       c.tool_type,
+       message.action,
+       c.token_input,
+       c.token_output,
+       c.reasoning_tokens,
+       c.duration_ms,
+       CAST(1000.0 * c.token_output / nullif(c.duration_ms, 0) AS REAL) AS tokens_per_second,
+       c.finish_reason,
+       c.retries AS provider_retries,
+       CAST(CASE WHEN c.is_prompt THEN
+           count(*) FILTER (WHERE message.role = 'error') OVER (
+               PARTITION BY c.conversation_id, c.tool_call_id ORDER BY c.sequence
+               ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+           )
+       END AS INTEGER) AS reprompts,
+       CAST(message.role = 'error' AS INTEGER) AS output_rejected
+FROM calls AS c
+JOIN dim_conversation AS conversation USING (conversation_id)
+JOIN dim_project AS project USING (project_id)
+JOIN dim_agent AS agent USING (agent_id)
+JOIN dim_model AS model USING (model_id)
+LEFT JOIN fact_messages AS message
+    ON message.conversation_id = c.conversation_id
+   AND message.message_id = (
+       SELECT message_id
+       FROM fact_messages
+       WHERE c.is_prompt
+         AND conversation_id = c.conversation_id
+         AND tool_call_id = c.tool_call_id
+         AND sequence > c.sequence
+         AND (c.next_sequence IS NULL OR sequence < c.next_sequence)
+         AND (role = 'error' OR (role = 'assistant' AND action IS NOT NULL))
+       ORDER BY sequence
+       LIMIT 1
+   )
+WHERE c.status = 'succeeded';

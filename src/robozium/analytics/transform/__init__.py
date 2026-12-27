@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import Callable
 
-from ..database.connection import create_indexes, create_tables, schema
+from ..database.connection import create_indexes_and_views, create_tables, schema
 from ..models import Ingestion, InvalidConversation, Totals
 from .aggregates import refresh_project, refresh_tools, totals
 from .facts import insert_facts
@@ -30,6 +30,6 @@ def rebuild(
                 report.report(source, f"{error}, preserved in archive")
 
         check_stop()
-        create_indexes(db)
+        create_indexes_and_views(db)
         refresh_tools(db)
         return totals(db)

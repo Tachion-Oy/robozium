@@ -106,6 +106,7 @@ def test_message_and_model_cannot_use_another_conversations_invocation(database)
 
 def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_path):
     with archive(tmp_path) as db, db:
+        db.execute("DROP VIEW view_llm_outputs")
         db.execute("INSERT INTO dim_tool VALUES (44, 'generate', 'active', 12)")
         db.execute("INSERT INTO raw_projects VALUES ('p', 'Demo', 0)")
         db.execute("INSERT INTO dim_project VALUES ('p', 'Demo', 0, 'start')")
@@ -113,6 +114,63 @@ def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_pa
         assert db.execute("SELECT * FROM dim_tool").fetchall() == [(44, "generate", "active", 12)]
         assert db.execute("SELECT * FROM dim_project").fetchall() == [("p", "Demo", 0, "start")]
         assert db.execute("PRAGMA index_info(messages_in_order)").fetchall()
+        assert db.execute("SELECT * FROM view_llm_outputs").fetchall() == []
+
+
+def test_only_rebuild_replaces_existing_view_definition(tmp_path):
+    with archive(tmp_path) as db, db:
+        db.execute("DROP VIEW view_llm_outputs")
+        db.execute("CREATE VIEW view_llm_outputs AS SELECT 1 AS old_column")
+    with archive(tmp_path) as db:
+        assert db.execute("SELECT old_column FROM view_llm_outputs").fetchone() == (1,)
+        rebuild(db, Ingestion(), lambda: None)
+        assert db.execute("SELECT output_rejected FROM view_llm_outputs").fetchall() == []
+
+
+def test_output_view_matches_only_the_first_outcome_within_each_call(database):
+    database.executescript("""
+        UPDATE dim_tool SET name = 'prompt_llm', tool_type = 'default';
+        INSERT INTO fact_tool_calls VALUES
+            ('b', 'event', 'invocation', 1, 1, 'now', 'succeeded', NULL, NULL);
+        INSERT INTO fact_llm_calls
+            (conversation_id, call_id, tool_call_id, model_id, sequence, created_at,
+             status, retries, token_input, token_output, reasoning_tokens, duration_ms, finish_reason)
+        VALUES
+            ('a', 'one', 'invocation', 1, 2, 'start', 'succeeded', 1, 20, 7, 2, 400, 'stop'),
+            ('a', 'two', 'invocation', 1, 5, 'later', 'succeeded', 0, 40, 4, NULL, 0, NULL),
+            ('b', 'one', 'invocation', 1, 2, 'other', 'succeeded', 0, NULL, NULL, NULL, NULL, NULL);
+        INSERT INTO fact_messages
+            (conversation_id, message_id, sequence, created_at, role, message_kind,
+             action, content, tool_call_id)
+        VALUES
+            ('a', 'unrelated', 3, 'now', 'error', 'error', NULL, '', NULL),
+            ('a', 'reply', 6, 'now', 'assistant', 'assistant_action', 'stop', '', 'invocation'),
+            ('a', 'late', 7, 'now', 'error', 'error', NULL, '', 'invocation'),
+            ('b', 'reply', 4, 'now', 'error', 'error', NULL, '', 'invocation');
+    """)
+    assert database.execute(
+        """SELECT conversation_id, created_at, action, provider_retries, reprompts,
+                  output_rejected, tokens_per_second
+           FROM view_llm_outputs ORDER BY conversation_id, created_at"""
+    ).fetchall() == [
+        ("a", "later", "stop", 0, 0, 0, None),
+        ("a", "start", None, 1, 0, None, 17.5),
+        ("b", "other", None, 0, 0, 1, None),
+    ]
+    database.execute("""
+        INSERT INTO fact_messages
+        VALUES ('a', 'correction', 4, 'now', 'error', 'error', NULL, NULL, '', 'invocation')
+    """)
+    assert database.execute(
+        "SELECT * FROM view_llm_outputs WHERE created_at = 'start'"
+    ).fetchone() == (
+        "a", "Review", "agent", "root", "agent", "now", "start", "endpoint", "model",
+        "prompt_llm", "default", None, 20, 7, 2, 400, 17.5, "stop", 1, 0, 1,
+    )
+    assert database.execute(
+        """SELECT reprompts, typeof(output_rejected), typeof(reprompts)
+           FROM view_llm_outputs WHERE action = 'stop'"""
+    ).fetchone() == (1, "integer", "integer")
 
 
 def test_targeted_maintenance_preserves_unrelated_totals(database):
