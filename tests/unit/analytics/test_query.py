@@ -2,18 +2,47 @@ import json
 from threading import Lock
 
 import pytest
+from roboz.agent import Agent, AgentMode
+from roboz.llm import MockLLMEndpoint
 from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
+from roboz.tools import stop
 
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
+from robozium.analytics.pipeline import ingest
 from robozium.analytics.query import EvaluationsContext, Query, query_evaluations
+from robozium.api.run_manager import chat_log_sinks
 
 
 @pytest.fixture
 def context(tmp_path):
     sandbox = Sandbox(tmp_path).for_project("review")
     return EvaluationsContext(AnalyticsContext(sandbox, tmp_path, EventPipe(), Lock()))
+
+
+def test_preview_and_snapshot_include_archived_corrections(context):
+    agent = Agent(
+        name="reviewer",
+        mode=AgentMode.AUTONOMOUS,
+        event_sinks=chat_log_sinks(context.analytics.sandbox.logs, "reviewer"),
+        tools=[stop],
+        system_prompt="Review the draft.",
+        agent_endpoint=MockLLMEndpoint(
+            ["invalid JSON", {"action": "stop", "rationale": "done", "value": "ok"}],
+            model_name="editor",
+        ),
+    )
+    agent.invoke()
+    assert ingest(context.analytics).imported == 1
+    sql = """SELECT model_name, action, reprompts, output_rejected
+             FROM view_llm_outputs ORDER BY reprompts"""
+    result = query_evaluations(context)(Query(sql=sql), [])
+    expected = [("editor", None, 0, 1), ("editor", "stop", 1, 0)]
+    assert result.preview == expected
+    assert result.row_count == 2
+    assert result.result_id == context.latest.result_id
+    assert json.loads(context.latest.data)["rows"] == [list(row) for row in expected]
 
 
 def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_path):
