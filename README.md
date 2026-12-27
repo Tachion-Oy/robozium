@@ -288,6 +288,49 @@ Each call links to its producing invocation and a model identified by endpoint
 and name. Retries count toward the same call. Informational notices are
 excluded. `observed_llm_calls` counts calls per tool name and type.
 
+#### Evaluating LLM outputs
+
+`view_llm_outputs` returns one row per model response, including empty and
+rejected responses. Each automatic correction produces another row. Failed
+and incomplete provider calls remain in `fact_llm_calls`. The next analytics
+sync adds the view to existing databases. It reads current facts on each query,
+including provisional conversations. A manual rebuild replaces its definition.
+
+| Columns | SQLite type | Meaning |
+|---|---|---|
+| `conversation_id`, `project_name` | TEXT | Conversation and latest observed project name |
+| `agent_name`, `agent_type`, `agent_family` | TEXT | Agent identity recorded at launch |
+| `conversation_started_at`, `created_at` | TEXT | ISO 8601 start times of the conversation and model request, respectively |
+| `endpoint`, `model_name` | TEXT | Provider endpoint and model used for this response |
+| `tool_name`, `tool_type` | TEXT | Tool that invoked the model |
+| `action` | TEXT | Tool requested by an accepted assistant action, otherwise NULL |
+| `token_input`, `token_output`, `reasoning_tokens` | INTEGER | Provider-reported token counts |
+| `duration_ms` | INTEGER | Elapsed request time including provider retries |
+| `tokens_per_second` | REAL | Output tokens divided by elapsed seconds, NULL for zero duration |
+| `finish_reason` | TEXT | Provider's reason for ending generation |
+| `provider_retries` | INTEGER | Retries within this request |
+| `reprompts` | INTEGER | Earlier rejected outputs in the same default `prompt_llm` invocation |
+| `output_rejected` | INTEGER | 1 for a validation error, 0 for an accepted action, NULL for an unknown outcome |
+
+Missing token counts, timing and finish reasons are NULL. Only the default
+`prompt_llm` tool has action validation, so other tools have NULL for
+`action`, `reprompts` and `output_rejected`. A later tool execution failure
+does not change an accepted action's outcome.
+
+To compare models on their first response to each prompt, filter on
+`reprompts = 0`. Remove that condition to include corrective responses.
+
+```sql
+SELECT endpoint, model_name, count(*) AS outputs,
+       round(100.0 * avg(output_rejected), 2) AS rejection_pct,
+       round(avg(duration_ms)) AS avg_latency_ms,
+       round(avg(tokens_per_second), 1) AS avg_tokens_per_second
+FROM view_llm_outputs
+WHERE output_rejected IS NOT NULL AND reprompts = 0
+GROUP BY endpoint, model_name
+ORDER BY rejection_pct;
+```
+
 <details>
 <summary>Conversation analytics relationships</summary>
 
