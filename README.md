@@ -290,6 +290,15 @@ excluded. `observed_llm_calls` counts calls per tool name and type.
 
 #### Evaluating LLM outputs
 
+Ask the project agent “Which models needed the most corrections last week?”
+and follow up with “Show that by day.” The on-demand `evaluations` skill reads
+the Librarian's latest hub-wide data. Specify a project to narrow the scope.
+The agent answers simple questions directly and can show inline bar charts or
+time-series charts, grouped by model, endpoint, project or tool. Click a preview
+to expand it or open the original PNG in the current project's `evaluations/`
+folder. Ask for the SQL, a detailed table or a different chart of the latest
+result in the same run.
+
 `view_llm_outputs` returns one row per model response, including empty and
 rejected responses. Each automatic correction produces another row. Failed
 and incomplete provider calls remain in `fact_llm_calls`. The next analytics

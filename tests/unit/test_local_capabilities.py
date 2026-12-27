@@ -85,7 +85,9 @@ def test_cli_packages_are_selectable_and_execute_through_live_deployment(tmp_pat
         definition.set_capability_selection({})
         excluded, _ = definition.build()
         assert not any(tool.name.startswith("get_simpsons") for tool in excluded.tools)
-        assert [s.name for s in excluded.skills if not s.auto_load] == ["context_maintenance"]
+        assert [s.name for s in excluded.skills if not s.auto_load] == [
+            "context_maintenance", "evaluations"
+        ]
 
 
 _DOWNLOADER = (

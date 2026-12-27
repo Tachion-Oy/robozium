@@ -22,7 +22,7 @@ from roboz.llm import (
 )
 from roboz.shed.sandbox import Sandbox
 
-from robozium.analytics.capability import ConversationAnalytics
+from robozium.analytics.capability import ConversationAnalytics, Evaluations
 from robozium.api.projects import Project
 from robozium.hub import environment as env
 from robozium.hub.deployment import robozium
@@ -214,7 +214,7 @@ class Hub:
             script_socket=Path(script_socket) if script_socket else None,
         )
         root.set_attributes(analytics_lock=self.analytics_lock)
-        root.add_capabilities(ConversationAnalytics())
+        root.add_capabilities(ConversationAnalytics(), Evaluations())
         return root
 
     def _load_packages(self, directory: Path) -> None:
