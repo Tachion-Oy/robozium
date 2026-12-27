@@ -3,7 +3,8 @@ from pathlib import Path
 from threading import Lock
 
 import pytest
-from roboz.agent import Agent
+from roboz.agent import Agent, AgentMode
+from roboz.exceptions import LLMOutputFormatError
 from roboz.llm import MockLLMEndpoint, call_llm_api
 from roboz.models import Empty, Message, Str
 from roboz.runtime import EventPipe
@@ -76,7 +77,50 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
             if event["category"] == "llm" and event["kind"] == "succeeded"
             and event["data"]["model"] in {"writer", "editor"}
         ]
+        assert db.execute(
+            """SELECT tool_name, model_name, action, reprompts, output_rejected, count(*)
+               FROM view_llm_outputs GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3"""
+        ).fetchall() == [
+            ("prompt_llm", "mock", "revise", 0, 0, 2),
+            ("prompt_llm", "mock", "stop", 0, 0, 1),
+            ("revise", "editor", None, None, None, 2),
+            ("revise", "writer", None, None, None, 2),
+        ]
         assert rebuild(db, report, lambda: None) == totals
+
+
+@pytest.mark.parametrize("exhausted", [False, True])
+def test_output_view_tracks_automatic_corrections(tmp_path, exhausted):
+    sandbox = Sandbox(tmp_path).for_project("reviews")
+    responses = ["", "invalid JSON", {"action": "missing", "rationale": "try"}]
+    if exhausted:
+        responses.extend(["", ""])
+    else:
+        responses.append({"action": "stop", "rationale": "done", "value": "ok"})
+    agent = Agent(
+        name="reviewer",
+        mode=AgentMode.AUTONOMOUS,
+        event_sinks=chat_log_sinks(sandbox.logs, "reviewer"),
+        tools=[stop],
+        system_prompt="Review the draft.",
+        agent_endpoint=MockLLMEndpoint(responses),
+    )
+    if exhausted:
+        with pytest.raises(LLMOutputFormatError):
+            agent.invoke()
+    else:
+        agent.invoke()
+    ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
+    assert ingest(ctx).imported == 1
+    with archive(ctx.tool_data_dir) as db:
+        results = db.execute(
+            """SELECT action, provider_retries, reprompts, output_rejected
+               FROM view_llm_outputs ORDER BY reprompts"""
+        ).fetchall()
+        expected = [(None, 0, i, 1) for i in range(5 if exhausted else 3)]
+        if not exhausted:
+            expected.append(("stop", 0, 3, 0))
+        assert results == expected
 
 
 def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
@@ -201,6 +245,7 @@ def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
             ("first",), ("second",)
         ]
         assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
+        assert db.execute("SELECT count(*) FROM view_llm_outputs").fetchone() == (2,)
         assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
 
 
@@ -322,6 +367,7 @@ def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, statu
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, 0, 1, 1)
         assert report.errors == 0
+        assert db.execute("SELECT * FROM view_llm_outputs").fetchall() == []
         interrupted = status == "running"
         outcome = "incomplete" if interrupted else "failed"
         assert db.execute(
