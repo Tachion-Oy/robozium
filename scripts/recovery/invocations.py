@@ -38,13 +38,14 @@ ACTIVE: Final = frozenset("""
 
 def labels(run: dict) -> None:
     name = run["agent_name"]
-    if re.fullmatch(r"web_searcher_[1-9][0-9]*", name):
-        kind, family = "subagent", "web_searcher"
-    else:
-        kind, family = {"orchestrator": "root", "librarian": "background"}[name], name
     custom = run.setdefault("metadata", {}).setdefault("custom", {})
-    custom.setdefault("agent_type", kind)
-    custom.setdefault("agent_family", family)
+    if not custom.get("agent_type") or not custom.get("agent_family"):
+        if re.fullmatch(r"web_searcher_[1-9][0-9]*", name):
+            kind, family = "subagent", "web_searcher"
+        else:
+            kind, family = {"orchestrator": "root", "librarian": "background"}[name], name
+        custom["agent_type"] = custom.get("agent_type") or kind
+        custom["agent_family"] = custom.get("agent_family") or family
     for event in run["runtime_events"]:
         if event["category"] == "tool":
             data = event["data"]
@@ -100,6 +101,8 @@ def caller_from_content(message: dict) -> None:
 
 def link(run: dict, rows: list[dict]) -> list[str]:
     """Pair serial tool boundaries. Return IDs of messages retained only in the original."""
+    if run.get("schema_version") == 6:
+        return []
     cid = run["conversation_id"]
     active = last = None
     omitted = []
@@ -141,10 +144,11 @@ def link(run: dict, rows: list[dict]) -> list[str]:
         kind = row.get("message_kind")
         tool = active or last
         last = None
-        if tied and caller:
-            if not results[caller]:
+        producer = PROMPT if row["role"] == "assistant" and results.get(PROMPT) else caller
+        if tied and producer:
+            if not results[producer]:
                 raise ValueError("No matching v3 result")
-            tool = results[caller].popleft()
+            tool = results[producer].popleft()
         elif caller and (not tool or tool["tool"] != caller):
             tool = None
             if filtered or kind == "auto_loaded_skill" or caller == "prompt_user":

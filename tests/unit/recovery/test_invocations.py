@@ -65,3 +65,27 @@ def test_auxiliary_result_without_observed_boundaries():
     tool, = run["runtime_events"]
     assert tool["data"]["tool_call_id"] == reply["tool_call_id"]
     assert tool["sequence"] < reply["sequence"]
+
+
+def test_recorded_v6_agent_and_invocation_need_no_inference():
+    custom = dict(agent_type="nested", agent_family="custom")
+    tool = event(1, "started", "prompt_llm")
+    tool["data"]["tool_call_id"] = "recorded"
+    run = dict(agent_name="another", metadata={"custom": custom}, schema_version=6,
+               runtime_events=[tool], messages=[])
+    labels(run)
+    assert not link(run, timeline(run))
+    assert tool["data"]["tool_call_id"] == "recorded"
+    assert custom == dict(agent_type="nested", agent_family="custom")
+
+
+def test_tied_prompt_uses_assistant_result_without_caller():
+    start, end = event(1, "started"), event(2, "succeeded")
+    reply = dict(role="assistant", sequence=2)
+    for i, row in enumerate([start, end, reply]):
+        row["created_at"] = f"2026-01-02T00:00:0{i}Z"
+    run = dict(agent_name="orchestrator", conversation_id="run", schema_version=3,
+               runtime_events=[start, end], messages=[reply])
+    labels(run)
+    assert not link(run, timeline(run))
+    assert reply["tool_call_id"] == start["data"]["tool_call_id"]
