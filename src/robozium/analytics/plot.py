@@ -15,7 +15,7 @@ from roboz.shed.tools.guard import guard_items
 from roboz.tooling.decorators import factory
 
 from . import EVALUATIONS
-from .chart import Chart, render_chart
+from .chart import Chart, chart_document, render_chart
 from .query import EvaluationsContext, Snapshot
 
 
@@ -57,9 +57,11 @@ def _check_create(guard: GuardContext, request: Plot, path: Path) -> None:
 
 
 def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
-    name = Path(request.filename)
-    if not re.fullmatch(r"[\w-][\w.-]*\.png", request.filename) or len(name.name.encode()) > 220:
-        raise ValueError("Use a plain PNG filename such as comparison.png.")
+    name = request.filename
+    match = re.fullmatch(r"([\w-][\w.-]*)(\.chart\.json|\.png)", name)
+    if not match or len(name.encode()) > 220:
+        raise ValueError("Use a plain filename such as comparison.chart.json or comparison.png.")
+    stem, suffix = match.groups()
     sandbox = ctx.analytics.sandbox
     project = sandbox.project
     folder = sandbox.artifact(EVALUATIONS)
@@ -72,7 +74,8 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
         pipe=ctx.analytics.pipe,
     )
     _check_create(guard, request, folder)
-    png = render_chart(request, snapshot)
+    render = chart_document if suffix == ".chart.json" else render_chart
+    content = render(request, snapshot)
     ctx.analytics.check_stop()
     with _directory(folder) as directory:
         temporary = f".{uuid4().hex}.tmp"
@@ -80,10 +83,10 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
         fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
         try:
             with os.fdopen(fd, "wb") as file:
-                file.write(png)
+                file.write(content)
             for index in count(1):
                 ctx.analytics.check_stop()
-                target = folder / (name.name if index == 1 else f"{name.stem}-{index}.png")
+                target = folder / (name if index == 1 else f"{stem}-{index}{suffix}")
                 _check_create(guard, request, target)
                 try:
                     os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)

@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from io import BytesIO
@@ -53,6 +54,23 @@ def test_complete_snapshot_survives_database_change_and_concurrent_saves(context
             assert not ImageChops.difference(image.convert("RGB"), reference.convert("RGB")).getbbox()
 
 
+def test_hud_chart_keeps_plotted_fields_and_suffix_on_collision(context, tmp_path):
+    request = chart(context, """
+        SELECT 'Zulu' AS model, 0 AS count, 'unplotted' AS other
+        UNION ALL SELECT 'Alpha', NULL, 'unplotted'
+    """)
+    request.filename = "summary.chart.json"
+    save = plot_evaluations(context)
+    for name in ("summary", "summary-2"):
+        path = save(request, []).path
+        assert path == f"workspaces/review/{EVALUATIONS}/{name}.chart.json"
+        assert json.loads((tmp_path / path).read_bytes()) == {
+            "version": 1, "chart": "bar", "title": "Corrections", "hue": None,
+            "x_label": "model", "y_label": "count", "x": ["Zulu", "Alpha"],
+            "series": [{"name": "", "points": [[0, 0], [1, None]]}],
+        }
+
+
 def test_stale_and_cross_run_ids(context):
     request = chart(context)
     other = EvaluationsContext(context.analytics)
@@ -64,6 +82,7 @@ def test_stale_and_cross_run_ids(context):
 
 
 @pytest.mark.parametrize("filename", [
+    "../escape.chart.json", "other.json", ".chart.json",
     "../escape.png", "/absolute.png", "other.txt", "a\\b.png", ".hidden.png", "a.png\x00.png",
 ])
 def test_invalid_filenames_leave_no_files(context, filename):
