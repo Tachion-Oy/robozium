@@ -21,9 +21,9 @@ def rebuild(
 ) -> Totals:
     """Replace all derived tables in one transaction, even across schema changes."""
     with db:
-        for name, kind, _ in evaluation_sources():
-            if kind == "view":
-                db.execute(f"DROP VIEW IF EXISTS {identifier(name)}")
+        for source in evaluation_sources():
+            if source.kind == "view":
+                db.execute(f"DROP VIEW IF EXISTS {identifier(source.name)}")
         db.executescript(schema("reset.sql"))
         create_tables(db)
         refresh_project(db)

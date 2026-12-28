@@ -106,9 +106,8 @@ def test_only_success_replaces_the_bounded_snapshot(context, tmp_path):
         assert query(Query(sql="SELECT 1"), []).result_id != result.result_id
 
 
-def test_discovers_published_tables_and_views_without_exposing_other_objects(
-    context, tmp_path, monkeypatch,
-):
+@pytest.fixture
+def published(tmp_path, monkeypatch):
     from robozium.analytics.database import connection
 
     definitions = tmp_path / "sql"
@@ -123,6 +122,9 @@ def test_discovers_published_tables_and_views_without_exposing_other_objects(
     with archive(tmp_path) as db, db:
         db.execute("""INSERT INTO "daily totals" VALUES ('Monday', 3)""")
         db.execute("CREATE VIEW private AS SELECT content FROM raw_conversations")
+
+
+def test_published_tables_and_views_are_discoverable_and_joinable(context, tmp_path, published):
     query = query_evaluations(context)
     sql = 'SELECT n, doubled FROM "daily totals" JOIN "new""name" USING(day)'
     assert query(Query(sql=sql), []).preview == [(3, 6)]
@@ -134,6 +136,19 @@ def test_discovers_published_tables_and_views_without_exposing_other_objects(
     with archive(tmp_path) as db, db:
         db.execute('DROP VIEW "new""name"')
         db.execute('CREATE VIEW "new""name" AS SELECT * FROM private')
-    assert query(Query(), []).sources == {"daily totals": ["day", "n"]}
+    assert query(Query(), []).error
     assert query(Query(sql='SELECT * FROM "new""name"'), []).error
     assert context.latest is saved
+
+
+def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, published):
+    with archive(tmp_path) as db, db:
+        db.execute("""INSERT INTO raw_conversations (content, sha256, source_path)
+                      VALUES (X'01', 'a', 'a')""")
+        db.execute('DROP TABLE "daily totals"')
+        db.execute('''CREATE VIEW "daily totals" AS
+                      SELECT CAST(content AS TEXT) AS day, 1 AS n FROM raw_conversations''')
+    query = query_evaluations(context)
+    assert query(Query(sql='SELECT day FROM "new""name"'), []).error
+    assert query(Query(), []).error
+    assert context.latest is None

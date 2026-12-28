@@ -6,6 +6,7 @@ import sqlite3
 import stat
 from collections.abc import Generator
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
@@ -18,14 +19,37 @@ def identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def evaluation_sources() -> list[tuple[str, str, str]]:
-    """Let SQLite identify the tables and views published by the evaluation schema."""
+@dataclass(frozen=True)
+class EvaluationSource:
+    name: str
+    kind: str
+    columns: tuple[str, ...]
+
+
+def _definitions(db: sqlite3.Connection) -> set[tuple[str, str, str]]:
+    rows = db.execute(
+        "SELECT name, type, sql FROM main.sqlite_schema "
+        "WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*'"
+    )
+    return set(rows)
+
+
+def evaluation_sources(archive_db: sqlite3.Connection | None = None) -> list[EvaluationSource]:
+    """Validate the entire declared schema before exposing any dependent view."""
     with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript(schema("raw.sql"))
+        create_tables(db)
+        private = _definitions(db)
         db.executescript(schema("views.sql"))
-        return db.execute(
-            "SELECT name, type, sql FROM sqlite_schema "
-            "WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*'"
-        ).fetchall()
+        expected = _definitions(db)
+        if archive_db is not None and not expected <= _definitions(archive_db):
+            raise ValueError("Analytics schema missing or changed. Rebuild the archive.")
+        sources = []
+        for name, kind, _ in sorted(expected - private):
+            cursor = db.execute(f"SELECT * FROM {identifier(name)} LIMIT 0")
+            columns = tuple(field[0] for field in cursor.description)
+            sources.append(EvaluationSource(name, kind, columns))
+        return sources
 
 
 def create_tables(db: sqlite3.Connection) -> None:

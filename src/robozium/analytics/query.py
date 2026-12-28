@@ -86,16 +86,7 @@ def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, Quer
         db.set_progress_handler(interrupted, 10000)
         queried_at = datetime.now(UTC).isoformat()
         db.execute("BEGIN")
-        sources: dict[str, list[str]] = {}
-        for name, kind, definition in evaluation_sources():
-            if not db.execute(
-                "SELECT 1 FROM sqlite_schema WHERE name=? AND type=? AND sql=?",
-                (name, kind, definition),
-            ).fetchone():
-                continue
-            quoted = identifier(name)
-            cursor = db.execute(f"SELECT * FROM main.{quoted} LIMIT 0")
-            sources[name] = [column[0] for column in cursor.description]
+        sources = {source.name: list(source.columns) for source in evaluation_sources(db)}
         if not sources:
             raise ValueError("No current evaluation tables or views. Update the analytics archive.")
         if sql is None:
