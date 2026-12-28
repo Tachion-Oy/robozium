@@ -3,6 +3,8 @@ import { parsePayload } from "../api/payload"
 import { resolveHudImageSource } from "../links/hud-images"
 
 const label = z.string().refine(value => value.trim() !== "" && Array.from(value).length <= 256)
+const utc = z.iso.datetime().refine(value => value.length >= 20 && value.length <= 27)
+	.transform(value => value.slice(0, 19) + value.slice(20, -1).padEnd(6, "0"))
 const point = z.tuple([z.int().nonnegative(), z.number().nullable()])
 const series = z.strictObject({
 	name: z.union([z.literal(""), label]),
@@ -23,8 +25,8 @@ const chart = z.strictObject({
 	if (series.some(s => (s.name === "") !== (hue === null))) return false
 	if (chart === "bar" && (x.length > 24 || x.length * series.length > 60)) return false
 	if (chart === "line") {
-		if (!z.array(z.iso.datetime()).safeParse(x).success) return false
-		if (x.some((date, i) => i > 0 && date.slice(0, -1) <= x[i - 1].slice(0, -1))) return false
+		const times = z.array(utc).safeParse(x)
+		if (!times.success || times.data.some((date, i, all) => i > 0 && date <= all[i - 1])) return false
 	}
 	const points = series.flatMap(s => s.points)
 	return points.length <= 5000 && points.some(([, y]) => y !== null)

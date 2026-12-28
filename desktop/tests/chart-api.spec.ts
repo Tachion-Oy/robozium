@@ -32,3 +32,11 @@ test("malformed, unsupported and oversized chart data are rejected", () => {
 		expect(() => parseChart({ ...data, ...change })).toThrow("Invalid evaluation chart")
 	}
 })
+
+test("UTC ticks are distinct instants at the precision of the SQL dates", () => {
+	const x = [...data.x]
+	x[1] = "2026-03-01T00:00:00.000000Z"
+	expect(() => parseChart({ ...data, x })).toThrow("Invalid evaluation chart")
+	x[1] = "2026-03-01T00:00:00.000001Z"
+	expect(parseChart({ ...data, x }).x).toEqual(x)
+})
