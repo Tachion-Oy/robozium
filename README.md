@@ -296,7 +296,8 @@ the Librarian's latest hub-wide data. Specify a project to narrow the scope.
 The agent answers simple questions directly and can show inline bar charts or
 time-series charts, grouped by model, endpoint, project or tool. Charts adapt
 to the HUD theme and available space. Hover over a chart or focus it and use
-the arrow keys to inspect values. Click to expand it and press Escape to return.
+the arrow keys to inspect values. Click to expand it, use **Export PNG** to
+save the chart in the current theme and press Escape to return.
 
 Each chart saves the plotted labels and values in a `.chart.json` file under
 the current project's `evaluations/` folder. Keep the file there to revisit

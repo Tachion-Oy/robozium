@@ -23,6 +23,7 @@ const bridge: DesktopBridge = {
 	getVersion: () => ipcRenderer.invoke("desktop:version"),
 	painted: () => ipcRenderer.invoke("desktop:painted"),
 	writeClipboardText: text => ipcRenderer.invoke("desktop:write-clipboard-text", text),
+	saveChartPng: bytes => ipcRenderer.invoke("desktop:save-chart-png", bytes),
 	getMessageLog: () => ipcRenderer.invoke("desktop:message-log"),
 	setMessageLog: open => ipcRenderer.invoke("desktop:set-message-log", open),
 	getZoom: () => ipcRenderer.invoke("desktop:zoom-state"),

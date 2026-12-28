@@ -1,9 +1,35 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react"
 import { useCharts, type ChartView } from "../../charts/useCharts"
+import { chartPng } from "./export-png"
 import { Chart } from "./Chart"
 
 interface Selection extends ChartView {
 	trigger: HTMLElement
+}
+
+function ExportChart({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
+	const [saving, setSaving] = useState(false)
+	const [failed, setFailed] = useState(false)
+
+	async function save() {
+		const figure = dialog.current?.querySelector("figure")
+		if (!figure || saving) return
+		setSaving(true)
+		setFailed(false)
+		try {
+			const bytes = await chartPng(figure)
+			if (figure.isConnected) await window.robozium.saveChartPng(bytes)
+		} catch {
+			setFailed(true)
+		} finally {
+			setSaving(false)
+		}
+	}
+
+	return <>
+		{failed && <span role="alert">Could not export chart. Try saving as a .png file.</span>}
+		<button type="button" disabled={saving} onClick={save}>Export PNG</button>
+	</>
 }
 
 const Viewer = createContext<(view: Selection) => void>(() => {})
@@ -29,6 +55,7 @@ export function ChartViewer({ children, returnFocus }: {
 		{selection && <dialog ref={dialog} className="agent-hud__panel agent-hud__image-dialog chart-dialog"
 			aria-label={selection.chart.title} onCancel={() => open(null)}>
 			<div className="agent-hud__image-toolbar">
+				<ExportChart dialog={dialog} />
 				<button type="button" onClick={() => open(null)}>Close</button>
 			</div>
 			<div className="chart-scroll"><Chart chart={selection.chart} colors={selection.colors} /></div>
