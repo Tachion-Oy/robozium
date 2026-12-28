@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Callable
 
+from ..database import relations
 from ..database.connection import (
     create_indexes_and_views,
     create_tables,
@@ -27,11 +28,11 @@ def rebuild(
         db.executescript(schema("reset.sql"))
         create_tables(db)
         refresh_project(db)
-        rows = db.execute("SELECT raw_id FROM raw_conversation_metadata ORDER BY raw_id").fetchall()
+        rows = db.execute(f"SELECT raw_id FROM {relations.METADATA} ORDER BY raw_id").fetchall()
         for (raw_id,) in rows:
             check_stop()
             source, content = db.execute(
-                "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
+                f"SELECT source_path, content FROM {relations.RAW_LOGS} WHERE raw_id = ?", (raw_id,)
             ).fetchone()
             try:
                 insert_facts(db, prepare(content))

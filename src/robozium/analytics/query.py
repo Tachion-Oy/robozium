@@ -14,8 +14,11 @@ from roboz.tooling.decorators import factory
 from .context import AnalyticsContext
 from .database.connection import evaluation_sources, identifier, read_archive
 
-MAX_BYTES = 2 * 1024 * 1024
-TOO_LARGE = "Narrow or aggregate the query to at most 5,000 rows and 2 MiB."
+PREVIEW_ROWS = 20
+MAX_ROWS = 5_000
+MAX_MIB = 2
+MAX_BYTES = MAX_MIB * 1024 * 1024
+TOO_LARGE = f"Narrow or aggregate the query to at most {MAX_ROWS:,} rows and {MAX_MIB} MiB."
 FUNCTIONS = frozenset("""
     abs avg ceil ceiling char coalesce concat concat_ws count cume_dist date datetime
     dense_rank exp first_value floor format glob group_concat hex ifnull iif instr
@@ -103,10 +106,10 @@ def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, Quer
         for row in cursor:
             encoded = json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             size += len(encoded.encode()) + bool(rows)
-            if len(rows) == 5000 or size > MAX_BYTES:
+            if len(rows) == MAX_ROWS or size > MAX_BYTES:
                 raise ValueError(TOO_LARGE)
             rows.append(encoded)
-            if len(preview) < 20:
+            if len(preview) < PREVIEW_ROWS:
                 preview.append(row)
         snapshot = Snapshot(uuid4().hex, header + ",".join(rows) + "]}")
         return snapshot, QueryResult(
@@ -117,7 +120,7 @@ def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, Quer
 @factory
 def query_evaluations(input: Query, messages: list[Message], ctx: EvaluationsContext) -> QueryResult:
     """Omit sql to list available evaluation tables, views and columns without replacing
-    the saved result. Run one SQLite SELECT over those sources to preview up to 20 rows and retain
+    the saved result. Run one SQLite SELECT over those sources to preview rows and retain
     the complete latest successful result for plot_evaluations in this run.
     """
     ctx.analytics.check_stop()

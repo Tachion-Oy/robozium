@@ -13,6 +13,10 @@ from ..models import Document, Header, InvalidConversation, ProjectSource
 LOG_DIRECTORY_DEPTH = 4
 
 
+def agent_directory(log: Path) -> Path:
+    return log.parents[LOG_DIRECTORY_DEPTH - 1]
+
+
 def read_document(
     directory_fd: int, relative: Path, project: ProjectSource, cutoff_ns: int, active: bool
 ) -> Document | None:
@@ -42,7 +46,7 @@ def verify_document(root: Path, doc: Document) -> None:
     """Reject file or marker changes before releasing the conversation savepoint."""
     path = root / doc.source_path
     if doc.header and doc.header.status == "running":
-        agent = path.parents[LOG_DIRECTORY_DEPTH - 1]
+        agent = agent_directory(path)
         markers = active_marker_paths(agent.parent, [agent.name])
         if doc.active != any(marker.stem == path.stem for marker in markers):
             raise InvalidConversation("activity changed during synchronization")

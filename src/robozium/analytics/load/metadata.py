@@ -2,13 +2,14 @@
 
 import sqlite3
 
+from ..database import relations
 from ..models import Header, ProjectSource, Version
 from ..transform.aggregates import refresh_project
 
 
 def register_project(db: sqlite3.Connection, project: ProjectSource) -> None:
     change = db.execute(
-        """INSERT INTO raw_projects (project_id, name, archived) VALUES (?, ?, ?)
+        f"""INSERT INTO {relations.RAW_PROJECTS} (project_id, name, archived) VALUES (?, ?, ?)
            ON CONFLICT(project_id) DO UPDATE SET
                name = excluded.name, archived = excluded.archived
            WHERE name != excluded.name OR archived IS NOT excluded.archived""",
@@ -22,8 +23,8 @@ def stored_versions(db: sqlite3.Connection, project_id: str) -> dict[str, Versio
     return {
         cid: Version(digest, bool(live))
         for cid, digest, live in db.execute(
-            """SELECT conversation_id, sha256, status = 'running' AND interrupted = 0
-               FROM raw_conversation_metadata JOIN raw_conversations USING (raw_id)
+            f"""SELECT conversation_id, sha256, status = 'running' AND interrupted = 0
+               FROM {relations.METADATA} JOIN {relations.RAW_LOGS} USING (raw_id)
                WHERE project_id = ?""",
             (project_id,),
         )
@@ -35,7 +36,7 @@ def insert_metadata(
 ) -> None:
     labels = header.metadata.custom
     db.execute(
-        """INSERT INTO raw_conversation_metadata
+        f"""INSERT INTO {relations.METADATA}
            (conversation_id, raw_id, schema_version, project_id, project, agent,
             started_at, ended_at, status, interrupted)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",

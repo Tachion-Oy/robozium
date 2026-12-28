@@ -11,10 +11,16 @@ from importlib.resources import files
 from pathlib import Path
 
 from .. import CONVERSATION_ANALYTICS
+from ..models import LOG_VERSION
+from . import relations
+
+RAW_SCHEMA = "raw.sql"
+EVALUATION_SCHEMA = "views.sql"
 
 
 def schema(name: str) -> str:
-    return files("robozium.analytics.database").joinpath("sql", name).read_text(encoding="utf-8")
+    template = files(__package__).joinpath("sql", name).read_text(encoding="utf-8")
+    return template.format(relations=relations, log_version=LOG_VERSION)
 
 
 def identifier(name: str) -> str:
@@ -39,10 +45,10 @@ def _definitions(db: sqlite3.Connection) -> set[tuple[str, str, str]]:
 def evaluation_sources(archive_db: sqlite3.Connection | None = None) -> list[EvaluationSource]:
     """Validate the entire declared schema before exposing any dependent view."""
     with closing(sqlite3.connect(":memory:")) as db:
-        db.executescript(schema("raw.sql"))
+        db.executescript(schema(RAW_SCHEMA))
         create_tables(db)
         private = _definitions(db)
-        db.executescript(schema("views.sql"))
+        db.executescript(schema(EVALUATION_SCHEMA))
         expected = _definitions(db)
         if archive_db is not None and not expected <= _definitions(archive_db):
             raise ValueError("Analytics schema missing or changed. Rebuild the archive.")
@@ -61,7 +67,7 @@ def create_tables(db: sqlite3.Connection) -> None:
 
 def create_indexes_and_views(db: sqlite3.Connection) -> None:
     db.executescript(schema("indexes.sql"))
-    db.executescript(schema("views.sql"))
+    db.executescript(schema(EVALUATION_SCHEMA))
 
 
 def archive_path(tool_data_dir: Path, *, create: bool = False) -> Path:
@@ -97,7 +103,7 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
         with closing(sqlite3.connect(path)) as db:
             db.execute("PRAGMA foreign_keys = ON")
             db.autocommit = False
-            db.executescript(schema("raw.sql"))
+            db.executescript(schema(RAW_SCHEMA))
             create_tables(db)
             create_indexes_and_views(db)
             db.commit()

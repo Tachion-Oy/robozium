@@ -1,8 +1,8 @@
-CREATE TABLE IF NOT EXISTS fact_tool_calls (
-    conversation_id TEXT NOT NULL REFERENCES dim_conversation,
+CREATE TABLE IF NOT EXISTS {relations.TOOL_CALLS} (
+    conversation_id TEXT NOT NULL REFERENCES {relations.CONVERSATION},
     event_id TEXT NOT NULL,
     tool_call_id TEXT NOT NULL,
-    tool_id INTEGER NOT NULL REFERENCES dim_tool,
+    tool_id INTEGER NOT NULL REFERENCES {relations.TOOL},
     sequence INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS fact_tool_calls (
     PRIMARY KEY (conversation_id, tool_call_id)
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS fact_messages (
-    conversation_id TEXT NOT NULL REFERENCES dim_conversation,
+CREATE TABLE IF NOT EXISTS {relations.MESSAGES} (
+    conversation_id TEXT NOT NULL REFERENCES {relations.CONVERSATION},
     message_id TEXT NOT NULL,
     sequence INTEGER NOT NULL,
     created_at TEXT NOT NULL,
@@ -29,14 +29,14 @@ CREATE TABLE IF NOT EXISTS fact_messages (
         OR (role = 'user' AND message_kind IN ('startup_context', 'auto_load_banner'))
     ),
     FOREIGN KEY (conversation_id, tool_call_id)
-        REFERENCES fact_tool_calls (conversation_id, tool_call_id)
+        REFERENCES {relations.TOOL_CALLS} (conversation_id, tool_call_id)
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS fact_llm_calls (
-    conversation_id TEXT NOT NULL REFERENCES dim_conversation,
+CREATE TABLE IF NOT EXISTS {relations.LLM_CALLS} (
+    conversation_id TEXT NOT NULL REFERENCES {relations.CONVERSATION},
     call_id TEXT NOT NULL,
     tool_call_id TEXT NOT NULL,
-    model_id INTEGER NOT NULL REFERENCES dim_model,
+    model_id INTEGER NOT NULL REFERENCES {relations.MODEL},
     sequence INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -49,5 +49,5 @@ CREATE TABLE IF NOT EXISTS fact_llm_calls (
     error_type TEXT,
     PRIMARY KEY (conversation_id, call_id),
     FOREIGN KEY (conversation_id, tool_call_id)
-        REFERENCES fact_tool_calls (conversation_id, tool_call_id)
+        REFERENCES {relations.TOOL_CALLS} (conversation_id, tool_call_id)
 ) STRICT;

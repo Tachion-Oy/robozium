@@ -10,8 +10,9 @@ from roboz.shed.sandbox import Sandbox
 from roboz.tools import stop
 
 from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
 from robozium.analytics.database.connection import archive, archive_path, read_archive
-from robozium.analytics.pipeline import ingest
+from robozium.analytics.pipeline import ingest, update_analytics
 from robozium.analytics.query import EvaluationsContext, Query, query_evaluations
 from robozium.api.run_manager import chat_log_sinks
 
@@ -44,6 +45,23 @@ def test_preview_and_snapshot_include_archived_corrections(context, outputs):
     assert result.row_count == 2
     assert result.result_id == context.latest.result_id
     assert json.loads(context.latest.data)["rows"] == [list(row) for row in expected]
+
+
+def test_rebuild_and_discovery_follow_renamed_relations(context, monkeypatch):
+    from robozium.analytics.database.connection import identifier
+    from tests.unit.analytics.test_transform import _write_run
+
+    for key in vars(relations):
+        if key.isupper():
+            monkeypatch.setattr(relations, key, identifier(f'new "{key}"'))
+    _write_run(context.analytics.sandbox, "first")
+    report, totals = update_analytics(context.analytics)
+    assert report.imported == totals.conversations == 1
+    assert not report.errors
+    query = query_evaluations(context)
+    assert relations.OUTPUTS in {identifier(name) for name in query(Query(), []).sources}
+    result = query(Query(sql=f"SELECT count(*) FROM {relations.OUTPUTS}"), [])
+    assert result.preview == [(totals.llm_calls,)]
 
 
 def test_reader_follows_the_writer_without_creating_or_modifying_storage(tmp_path):
@@ -94,11 +112,11 @@ def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_
 
 
 @pytest.mark.parametrize("sql", [
-    "SELECT content FROM raw_conversations",
-    "SELECT count(*) FROM main.fact_messages",
-    "WITH calls AS (SELECT content FROM fact_messages) SELECT * FROM calls",
+    f"SELECT content FROM {relations.RAW_LOGS}",
+    f"SELECT count(*) FROM main.{relations.MESSAGES}",
+    f"WITH calls AS (SELECT content FROM {relations.MESSAGES}) SELECT * FROM calls",
     "SELECT * FROM sqlite_schema",
-    "SELECT * FROM pragma_table_info('fact_messages')",
+    f"SELECT * FROM pragma_table_info('{relations.MESSAGES}')",
     "SELECT load_extension('example')",
     "PRAGMA user_version",
     "ATTACH ':memory:' AS other",
@@ -141,18 +159,20 @@ def test_only_success_replaces_the_bounded_snapshot(context, tmp_path):
 def published(tmp_path, monkeypatch):
     from robozium.analytics.database import connection
 
-    definitions = tmp_path / "sql"
-    definitions.mkdir()
-    for file in ("raw.sql", "dimensions.sql", "facts.sql", "indexes.sql"):
-        (definitions / file).write_text(connection.schema(file))
-    (definitions / "views.sql").write_text("""
-        CREATE TABLE IF NOT EXISTS "daily totals" (day TEXT, n INTEGER);
-        CREATE VIEW IF NOT EXISTS "new""name" AS SELECT day, n * 2 AS doubled FROM "daily totals";
-    """)
-    monkeypatch.setattr(connection, "files", lambda _: tmp_path)
+    schema = connection.schema
+
+    def published_schema(name):
+        if name != connection.EVALUATION_SCHEMA:
+            return schema(name)
+        return """
+            CREATE TABLE IF NOT EXISTS "daily totals" (day TEXT, n INTEGER);
+            CREATE VIEW IF NOT EXISTS "new""name" AS SELECT day, n * 2 AS doubled FROM "daily totals";
+        """
+
+    monkeypatch.setattr(connection, "schema", published_schema)
     with archive(tmp_path) as db, db:
         db.execute("""INSERT INTO "daily totals" VALUES ('Monday', 3)""")
-        db.execute("CREATE VIEW private AS SELECT content FROM raw_conversations")
+        db.execute(f"CREATE VIEW private AS SELECT content FROM {relations.RAW_LOGS}")
 
 
 def test_published_tables_and_views_are_discoverable_and_joinable(context, tmp_path, published):
@@ -174,11 +194,11 @@ def test_published_tables_and_views_are_discoverable_and_joinable(context, tmp_p
 
 def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, published):
     with archive(tmp_path) as db, db:
-        db.execute("""INSERT INTO raw_conversations (content, sha256, source_path)
+        db.execute(f"""INSERT INTO {relations.RAW_LOGS} (content, sha256, source_path)
                       VALUES (X'01', 'a', 'a')""")
         db.execute('DROP TABLE "daily totals"')
-        db.execute('''CREATE VIEW "daily totals" AS
-                      SELECT CAST(content AS TEXT) AS day, 1 AS n FROM raw_conversations''')
+        db.execute(f'''CREATE VIEW "daily totals" AS
+                      SELECT CAST(content AS TEXT) AS day, 1 AS n FROM {relations.RAW_LOGS}''')
     query = query_evaluations(context)
     assert query(Query(sql='SELECT day FROM "new""name"'), []).error
     assert query(Query(), []).error

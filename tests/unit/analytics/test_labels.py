@@ -5,6 +5,7 @@ from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
 from robozium.analytics.database.connection import archive
 from robozium.analytics.models import Totals
 from robozium.analytics.pipeline import ingest
@@ -58,12 +59,12 @@ def test_rebuild_uses_launch_metadata_and_classifies_messages(tmp_path):
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, len(rows), len(events), 0)
         assert report.errors == 0
-        assert db.execute("SELECT name, agent_type, agent_family FROM dim_agent").fetchall() == [
+        assert db.execute(f"SELECT name, agent_type, agent_family FROM {relations.AGENT}").fetchall() == [
             ("web_searcher_2", "nested", "reviewer")
         ]
-        assert "operation" not in {row[1] for row in db.execute("PRAGMA table_info(fact_messages)")}
+        assert "operation" not in {row[1] for row in db.execute(f"PRAGMA table_info({relations.MESSAGES})")}
         result = db.execute(
-            "SELECT message_kind, action, content, tool_call_id FROM fact_messages ORDER BY sequence"
+            f"SELECT message_kind, action, content, tool_call_id FROM {relations.MESSAGES} ORDER BY sequence"
         ).fetchall()
         assert [row[0] for row in result] == [
             "system_message", "startup_context", "auto_load_banner", "error",
@@ -90,4 +91,4 @@ def test_agent_name_cannot_substitute_for_launch_identity(tmp_path):
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
         assert report.errors == 1 and "agent_type" in report.issues[0]
-        assert db.execute("SELECT * FROM dim_agent").fetchall() == []
+        assert db.execute(f"SELECT * FROM {relations.AGENT}").fetchall() == []

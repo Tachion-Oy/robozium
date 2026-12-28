@@ -16,6 +16,7 @@ from roboz.shed.sandbox import Sandbox
 from roboz.shed.tools.safe_scripts import RunShellScriptInput
 from roboz.shed.tools.snapshot_conversation_prompts import SnapshotSection
 
+from robozium.analytics.database import relations
 from robozium.hub.deployment import robozium
 
 
@@ -344,5 +345,5 @@ def test_librarian_keeps_native_maintenance_running_when_archive_is_busy(tmp_pat
     maintenance.invoke()
     with archive(data) as db:
         assert db.execute(
-            "SELECT status FROM dim_conversation WHERE conversation_id = ?", (original.stem,)
+            f"SELECT status FROM {relations.CONVERSATION} WHERE conversation_id = ?", (original.stem,)
         ).fetchone() == ("completed",)

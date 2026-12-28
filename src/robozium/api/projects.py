@@ -14,6 +14,7 @@ from robozium.api.state import ProjectRunItem, RunStatus
 from robozium.project_identity import METADATA_DIRECTORY, ensure_project_id
 
 ATTACHMENTS_DIRECTORY = ".robozium-attachments"
+CAPABILITIES_FILE = Path(METADATA_DIRECTORY) / "capabilities.json"
 
 
 @dataclass(frozen=True)
@@ -56,8 +57,8 @@ class Project:
     def memory(self) -> Path:
         return self.sandbox.memory
 
-    def _metadata_file(self, name: str) -> Path:
-        path = self.root / METADATA_DIRECTORY / name
+    def _metadata_file(self, relative: Path) -> Path:
+        path = self.root / relative
         if (
             path.parent.is_symlink()
             or path.is_symlink()
@@ -68,11 +69,11 @@ class Project:
 
     @property
     def capabilities_file(self) -> Path:
-        return self._metadata_file("capabilities.json")
+        return self._metadata_file(CAPABILITIES_FILE)
 
     @property
     def archived_file(self) -> Path:
-        return self._metadata_file("archived")
+        return self._metadata_file(Path(METADATA_DIRECTORY) / "archived")
 
     def artifact_dir(self, name: str) -> Path:
         return self.sandbox.artifact(name)

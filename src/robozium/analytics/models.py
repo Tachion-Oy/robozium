@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from os import stat_result
-from typing import Annotated, Literal, NamedTuple
+from typing import Annotated, Literal, NamedTuple, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -14,6 +14,9 @@ from roboz.runtime.observability import (
     RuntimeEventKind,
 )
 from roboz.runtime.persistence import RunStatus
+
+LogVersion = Literal[6]
+LOG_VERSION, = get_args(LogVersion)
 
 type Identifier = Annotated[str, Field(pattern=r"\S")]
 
@@ -35,7 +38,7 @@ class RunMetadata(BaseModel):
 
 class Header(BaseModel):
     metadata: RunMetadata = Field(default_factory=RunMetadata)
-    schema_version: Literal[6]
+    schema_version: LogVersion
     conversation_id: Identifier
     agent_name: Identifier
     started_at: str

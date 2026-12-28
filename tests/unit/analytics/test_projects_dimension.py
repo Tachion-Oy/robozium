@@ -7,6 +7,7 @@ from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
 from robozium.analytics.database.connection import archive
 from robozium.analytics.pipeline import sync_project, update_analytics
 from robozium.api.projects import Project
@@ -36,7 +37,7 @@ def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
     ctx = AnalyticsContext(sandbox, data, EventPipe(), Lock())
     report, totals = update_analytics(ctx)
     assert report.errors == 0 and totals.conversations == 1
-    marker = renamed.project / ".robozium/archived"
+    marker = Project(renamed, renamed.scope).archived_file
     marker.touch()
     _write(old, "two")
     report, totals = update_analytics(ctx)
@@ -45,13 +46,13 @@ def test_project_rename_before_import_archive_name_reuse_and_deletion(tmp_path):
     update_analytics(ctx)
     with archive(data) as db:
         assert db.execute(
-            """SELECT name, archived, first_conversation_at FROM dim_project
+            f"""SELECT name, archived, first_conversation_at FROM {relations.PROJECT}
                WHERE project_id = ?""", (identity,)
         ).fetchone() == ("new", 1, "2026-12-21T11:00:00Z")
-        assert db.execute("SELECT DISTINCT project FROM raw_conversation_metadata").fetchall() == [
+        assert db.execute(f"SELECT DISTINCT project FROM {relations.METADATA}").fetchall() == [
             ("old",)
         ]
-        assert db.execute("SELECT count(DISTINCT project_id) FROM dim_conversation").fetchone() == (2,)
+        assert db.execute(f"SELECT count(DISTINCT project_id) FROM {relations.CONVERSATION}").fetchone() == (2,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
@@ -60,18 +61,18 @@ def test_empty_project_changes_sync_and_survive_rebuild_without_folder(tmp_path)
     sandbox.project.mkdir(parents=True)
     ctx = AnalyticsContext(sandbox, tmp_path / "data", EventPipe(), Lock())
     assert sync_project(ctx).errors == 0
-    (sandbox.project / ".robozium/archived").touch()
+    Project(sandbox, sandbox.scope).archived_file.touch()
     assert sync_project(ctx).errors == 0
     with archive(ctx.tool_data_dir) as db, db:
-        assert db.execute("SELECT name, archived FROM raw_projects").fetchall() == [("empty", 1)]
-        expected = db.execute("SELECT * FROM dim_project").fetchall()
+        assert db.execute(f"SELECT name, archived FROM {relations.RAW_PROJECTS}").fetchall() == [("empty", 1)]
+        expected = db.execute(f"SELECT * FROM {relations.PROJECT}").fetchall()
         assert expected[0][1:] == ("empty", 1, None)
-        db.execute("DELETE FROM dim_project")
+        db.execute(f"DELETE FROM {relations.PROJECT}")
 
     sandbox.project.rename(tmp_path / "removed")
     update_analytics(ctx)
     with archive(ctx.tool_data_dir) as db:
-        assert db.execute("SELECT * FROM dim_project").fetchall() == expected
+        assert db.execute(f"SELECT * FROM {relations.PROJECT}").fetchall() == expected
 
 
 def test_duplicate_project_id_is_reported(tmp_path):

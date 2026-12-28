@@ -11,7 +11,7 @@ from roboz.runtime.persistence import atomic_write_json
 from robozium.api.errors import CapabilityChangeRefusedError, InvalidCapabilitySelection
 from robozium.api.models import CapabilityView
 from robozium.api.project_service import ProjectService
-from robozium.api.projects import Project
+from robozium.api.projects import CAPABILITIES_FILE, Project
 from robozium.api.run_manager import RunManager
 from robozium.api.state import CapabilitySelection
 from robozium.hub.application import Hub
@@ -54,7 +54,7 @@ def read_selection(
             raise HTTPException(
                 status_code=500,
                 detail="Could not read saved capabilities. Repair or remove "
-                ".robozium/capabilities.json in this project, then retry.",
+                f"{CAPABILITIES_FILE} in this project, then retry.",
             ) from exc
 
 
