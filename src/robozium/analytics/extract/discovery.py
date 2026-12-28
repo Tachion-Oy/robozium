@@ -8,10 +8,11 @@ from time import time_ns
 from roboz.runtime.persistence import active_marker_paths
 
 from robozium.api.projects import Project
+from robozium.project_identity import PROJECT_ID_FILE
 
 from ..context import AnalyticsContext
 from ..models import Document, Ingestion, ProjectSource, Version
-from .reader import read_document
+from .reader import LOG_DIRECTORY_DEPTH, read_document
 
 
 def projects(
@@ -26,7 +27,7 @@ def projects(
         if project.is_symlink() or not project.is_dir():
             continue
         selected = not project_only or project.name == sandbox.scope
-        if not selected and not (project / ".robozium/project.json").is_file():
+        if not selected and not (project / PROJECT_ID_FILE).is_file():
             continue
         if selected:
             report.projects += 1
@@ -79,14 +80,14 @@ def discover(
         path = Path(folder)
         if path == logs:
             active = {marker.stem for marker in active_marker_paths(logs, directories)}
-        if len(path.relative_to(logs).parts) != 4:
+        if len(path.relative_to(logs).parts) != LOG_DIRECTORY_DEPTH:
             continue
         directories.clear()
         for name in sorted(filenames):
             if not name.endswith(".json") or name.startswith("."):
                 continue
             ctx.check_stop()
-            cid = name[:-5]
+            cid = Path(name).stem
             missing.discard(cid)
             version = versions.get(cid)
             if project_only and version and not version.provisional:

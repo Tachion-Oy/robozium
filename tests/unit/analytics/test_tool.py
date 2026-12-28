@@ -8,7 +8,7 @@ from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
-from robozium.analytics.database.connection import archive
+from robozium.analytics.database.connection import archive, archive_path
 from robozium.analytics.models import Totals
 from robozium.analytics.tool import (
     sync_project_analytics,
@@ -52,10 +52,11 @@ def test_cancellation_and_invalid_storage_do_not_start_an_update(tmp_path):
         update(Empty(), [])
     assert not data.exists()
     data.mkdir()
-    (data / "conversation_analytics").symlink_to(tmp_path)
+    path = archive_path(data)
+    path.parent.symlink_to(tmp_path)
     update = update_conversation_analytics(AnalyticsContext(sandbox, data, EventPipe(), Lock()))
     assert update(Empty(), []).status == "failed"
-    assert not (tmp_path / "conversations.sqlite3").exists()
+    assert not (tmp_path / path.name).exists()
 
 
 def test_automatic_sync_sanitizes_issues_and_respects_cancellation(tmp_path, caplog):

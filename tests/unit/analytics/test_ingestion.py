@@ -11,7 +11,9 @@ from roboz.runtime.persistence import mark_conversation_active
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
-from robozium.analytics.database.connection import archive
+from robozium.analytics.database import relations
+from robozium.analytics.database.connection import archive, archive_path
+from robozium.analytics.extract.reader import agent_directory
 from robozium.analytics.pipeline import ingest
 
 
@@ -46,7 +48,7 @@ def test_archive_is_lossless_idempotent_and_preserves_original_on_conflict(tmp_p
     path.unlink()
     assert ingest(ctx).imported == 0
     with archive(ctx.tool_data_dir) as db:
-        assert db.execute("SELECT content, sha256, source_path FROM raw_conversations").fetchall() == [
+        assert db.execute(f"SELECT content, sha256, source_path FROM {relations.RAW_LOGS}").fetchall() == [
             (original, sha256(original).hexdigest(), path.relative_to(tmp_path).as_posix())
         ]
 
@@ -54,7 +56,7 @@ def test_archive_is_lossless_idempotent_and_preserves_original_on_conflict(tmp_p
 def test_active_interrupted_and_terminal_conversations_across_projects(tmp_path):
     sandbox = Sandbox(tmp_path)
     active = _write(sandbox, "live", "running")
-    marker = mark_conversation_active(agent_dir=active.parents[3], conversation_id="live")
+    marker = mark_conversation_active(agent_dir=agent_directory(active), conversation_id="live")
     _write(sandbox, "stopped", "cancelled")
     _write(sandbox, "crash", "running")
     _write(sandbox, "failed", "failed", project="second")
@@ -63,7 +65,7 @@ def test_active_interrupted_and_terminal_conversations_across_projects(tmp_path)
     with archive(ctx.tool_data_dir) as db:
         assert (report.projects, report.imported, report.skipped_active, report.interrupted) == (2, 3, 1, 1)
         assert db.execute(
-            "SELECT project, status, interrupted FROM raw_conversation_metadata ORDER BY conversation_id"
+            f"SELECT project, status, interrupted FROM {relations.METADATA} ORDER BY conversation_id"
         ).fetchall() == [
             ("first", "running", 1), ("second", "failed", 0), ("first", "cancelled", 0)
         ]
@@ -82,8 +84,8 @@ def test_invalid_documents_are_preserved_without_inventing_metadata(tmp_path):
     for _ in range(2):
         assert ingest(ctx).errors == 2
     with archive(ctx.tool_data_dir) as db:
-        assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (3,)
-        assert db.execute("SELECT conversation_id FROM raw_conversation_metadata").fetchall() == [("ok",)]
+        assert db.execute(f"SELECT count(*) FROM {relations.RAW_LOGS}").fetchone() == (3,)
+        assert db.execute(f"SELECT conversation_id FROM {relations.METADATA}").fetchall() == [("ok",)]
 
 
 def test_discovery_avoids_links_and_files_replaced_during_scan(tmp_path):
@@ -101,7 +103,7 @@ def test_discovery_avoids_links_and_files_replaced_during_scan(tmp_path):
     with archive(ctx.tool_data_dir) as db:
         assert report.errors == 2
         assert report.skipped_active == 1
-        assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (0,)
+        assert db.execute(f"SELECT count(*) FROM {relations.RAW_LOGS}").fetchone() == (0,)
 
 
 def test_archive_has_one_writer_and_releases_it_after_failure(tmp_path):
@@ -109,4 +111,4 @@ def test_archive_has_one_writer_and_releases_it_after_failure(tmp_path):
         pytest.fail("two writers")
     with archive(tmp_path) as db:
         assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
-    assert (tmp_path / "conversation_analytics/conversations.sqlite3").stat().st_mode & 0o777 == 0o600
+    assert archive_path(tmp_path).stat().st_mode & 0o777 == 0o600

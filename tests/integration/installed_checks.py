@@ -13,14 +13,15 @@ import pytest
 from tests.support.processes import free_port, ready, stop
 
 
-def test_installed_analytics_schema():
-    from robozium.analytics.database.connection import schema
+def test_installed_analytics_schema(tmp_path):
+    from robozium.analytics.database.connection import archive, evaluation_sources
+    from robozium.analytics.models import Ingestion
+    from robozium.analytics.transform import rebuild
 
-    assert "raw_conversations" in schema("raw.sql")
-    assert "dim_model" in schema("dimensions.sql")
-    assert "fact_llm_calls" in schema("facts.sql")
-    assert "calls_by_model" in schema("indexes.sql")
-    assert "view_llm_outputs" in schema("views.sql")
+    with archive(tmp_path) as db:
+        rebuild(db, Ingestion(), lambda: None)
+        assert evaluation_sources(db)
+        assert db.execute("PRAGMA index_info(calls_by_model)").fetchall()
 
 
 @pytest.fixture

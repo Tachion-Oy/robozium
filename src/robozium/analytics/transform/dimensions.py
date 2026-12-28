@@ -4,19 +4,20 @@ import sqlite3
 
 from roboz.models import ToolType
 
+from ..database import relations
 from .prepare import PreparedConversation
 
 
 def conversation(db: sqlite3.Connection, run: PreparedConversation) -> None:
     identity = run.agent
     db.execute(
-        "INSERT OR IGNORE INTO dim_agent (name, agent_type, agent_family) VALUES (?, ?, ?)",
+        f"INSERT OR IGNORE INTO {relations.AGENT} (name, agent_type, agent_family) VALUES (?, ?, ?)",
         identity,
     )
     db.execute(
-        """INSERT INTO dim_conversation
+        f"""INSERT INTO {relations.CONVERSATION}
            SELECT conversation_id, agent_id, project_id, started_at, ended_at, status, interrupted
-           FROM raw_conversation_metadata JOIN dim_agent ON name = agent
+           FROM {relations.METADATA} JOIN {relations.AGENT} ON name = agent
            WHERE name = ? AND agent_type = ? AND agent_family = ? AND conversation_id = ?""",
         (*identity, run.conversation_id),
     )
@@ -24,18 +25,18 @@ def conversation(db: sqlite3.Connection, run: PreparedConversation) -> None:
 
 def tool(db: sqlite3.Connection, name: str, tool_type: ToolType) -> int:
     identity = (name, tool_type)
-    db.execute("INSERT OR IGNORE INTO dim_tool (name, tool_type) VALUES (?, ?)", identity)
+    db.execute(f"INSERT OR IGNORE INTO {relations.TOOL} (name, tool_type) VALUES (?, ?)", identity)
     return db.execute(
-        "SELECT tool_id FROM dim_tool WHERE name = ? AND tool_type = ?", identity
+        f"SELECT tool_id FROM {relations.TOOL} WHERE name = ? AND tool_type = ?", identity
     ).fetchone()[0]
 
 
 def model(db: sqlite3.Connection, endpoint: str, name: str) -> int:
     db.execute(
-        "INSERT OR IGNORE INTO dim_model (endpoint, model_name) VALUES (?, ?)",
+        f"INSERT OR IGNORE INTO {relations.MODEL} (endpoint, model_name) VALUES (?, ?)",
         (endpoint, name),
     )
     return db.execute(
-        "SELECT model_id FROM dim_model WHERE endpoint = ? AND model_name = ?",
+        f"SELECT model_id FROM {relations.MODEL} WHERE endpoint = ? AND model_name = ?",
         (endpoint, name),
     ).fetchone()[0]

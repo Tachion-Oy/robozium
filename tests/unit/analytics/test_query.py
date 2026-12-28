@@ -1,0 +1,205 @@
+import json
+import sqlite3
+from threading import Lock
+
+import pytest
+from roboz.agent import Agent, AgentMode
+from roboz.llm import MockLLMEndpoint
+from roboz.runtime import EventPipe
+from roboz.shed.sandbox import Sandbox
+from roboz.tools import stop
+
+from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
+from robozium.analytics.database.connection import archive, archive_path, read_archive
+from robozium.analytics.pipeline import ingest, update_analytics
+from robozium.analytics.query import EvaluationsContext, Query, query_evaluations
+from robozium.api.run_manager import chat_log_sinks
+
+
+@pytest.fixture
+def context(tmp_path):
+    sandbox = Sandbox(tmp_path).for_project("review")
+    return EvaluationsContext(AnalyticsContext(sandbox, tmp_path, EventPipe(), Lock()))
+
+
+def test_preview_and_snapshot_include_archived_corrections(context, outputs):
+    agent = Agent(
+        name="reviewer",
+        mode=AgentMode.AUTONOMOUS,
+        event_sinks=chat_log_sinks(context.analytics.sandbox.logs, "reviewer"),
+        tools=[stop],
+        system_prompt="Review the draft.",
+        agent_endpoint=MockLLMEndpoint(
+            ["invalid JSON", {"action": "stop", "rationale": "done", "value": "ok"}],
+            model_name="editor",
+        ),
+    )
+    agent.invoke()
+    assert ingest(context.analytics).imported == 1
+    sql = f"""SELECT model_name, action, reprompts, output_rejected
+             FROM {outputs} ORDER BY reprompts"""
+    result = query_evaluations(context)(Query(sql=sql), [])
+    expected = [("editor", None, 0, 1), ("editor", "stop", 1, 0)]
+    assert result.preview == expected
+    assert result.row_count == 2
+    assert result.result_id == context.latest.result_id
+    assert json.loads(context.latest.data)["rows"] == [list(row) for row in expected]
+
+
+def test_rebuild_and_discovery_follow_renamed_relations(context, monkeypatch):
+    from robozium.analytics.database.connection import identifier
+    from tests.unit.analytics.test_transform import _write_run
+
+    for key in vars(relations):
+        if key.isupper():
+            monkeypatch.setattr(relations, key, identifier(f'new "{key}"'))
+    _write_run(context.analytics.sandbox, "first")
+    report, totals = update_analytics(context.analytics)
+    assert report.imported == totals.conversations == 1
+    assert not report.errors
+    query = query_evaluations(context)
+    assert relations.OUTPUTS in {identifier(name) for name in query(Query(), []).sources}
+    result = query(Query(sql=f"SELECT count(*) FROM {relations.OUTPUTS}"), [])
+    assert result.preview == [(totals.llm_calls,)]
+
+
+def test_reader_follows_the_writer_without_creating_or_modifying_storage(tmp_path):
+    data = tmp_path / "relocated #1?data"
+    with pytest.raises(FileNotFoundError), read_archive(data):
+        pytest.fail("Opened a missing archive")
+    assert not data.exists()
+    with archive(data) as writer, read_archive(data) as reader:
+        assert reader.execute("PRAGMA database_list").fetchall() == writer.execute(
+            "PRAGMA database_list"
+        ).fetchall()
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            reader.execute("CREATE TABLE forbidden (x)")
+
+
+@pytest.mark.parametrize("link", ["folder", "symlink", "hardlink"])
+def test_reader_rejects_linked_archives(tmp_path, link):
+    path = archive_path(tmp_path)
+    if link == "folder":
+        path.parent.symlink_to(tmp_path)
+    else:
+        path.parent.mkdir()
+        target = tmp_path / "other"
+        target.touch()
+        if link == "symlink":
+            path.symlink_to(target)
+        else:
+            path.hardlink_to(target)
+    with pytest.raises(ValueError, match="Invalid analytics"), read_archive(tmp_path):
+        pytest.fail("Opened a linked archive")
+
+
+def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_path, outputs):
+    query = query_evaluations(context)
+    request = Query(sql=f"SELECT count(*) FROM {outputs}")
+    assert "database is missing" in query(request, []).error
+    assert not archive_path(tmp_path).parent.exists()
+    with archive(tmp_path) as db, db:
+        db.execute(f"DROP VIEW {outputs}")
+    assert query(request, []).error
+    with archive(tmp_path):
+        result = query(request, [])
+        assert result.preview == [(0,)]
+        assert result.row_count == 1
+        empty = query(Query(sql=f"SELECT model_name FROM {outputs}"), [])
+        assert empty.columns == ["model_name"]
+        assert empty.row_count == 0 and empty.preview == []
+
+
+@pytest.mark.parametrize("sql", [
+    f"SELECT content FROM {relations.RAW_LOGS}",
+    f"SELECT count(*) FROM main.{relations.MESSAGES}",
+    f"WITH calls AS (SELECT content FROM {relations.MESSAGES}) SELECT * FROM calls",
+    "SELECT * FROM sqlite_schema",
+    f"SELECT * FROM pragma_table_info('{relations.MESSAGES}')",
+    "SELECT load_extension('example')",
+    "PRAGMA user_version",
+    "ATTACH ':memory:' AS other",
+    "DELETE FROM {outputs}",
+    "SELECT 1; SELECT 2",
+    "",
+])
+def test_query_is_limited_to_one_read_of_evaluation_data(context, tmp_path, sql, outputs):
+    with archive(tmp_path):
+        result = query_evaluations(context)(Query(sql=sql.format(outputs=outputs)), [])
+    assert result.error and context.latest is None
+
+
+def test_only_success_replaces_the_bounded_snapshot(context, tmp_path):
+    with archive(tmp_path):
+        query = query_evaluations(context)
+        sql = """
+            WITH RECURSIVE numbers(n) AS (
+                VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n < 5000
+            )
+            SELECT n, sum(n) OVER (ORDER BY n) AS running FROM numbers ORDER BY n
+        """
+        result = query(Query(sql=sql), [])
+        assert result.row_count == 5000
+        assert result.columns == ["n", "running"]
+        assert len(result.preview) == 20 and result.preview[-1] == (20, 210)
+        snapshot = context.latest
+        assert snapshot.result_id == result.result_id
+        assert json.loads(snapshot.data)["rows"][-1] == [5000, 12502500]
+        for oversized in [
+            sql.replace("5000", "5001"),
+            "SELECT printf('%1100000s', 'a'), printf('%1100000s', 'b')",
+        ]:
+            assert "aggregate" in query(Query(sql=oversized), []).error
+            assert context.latest is snapshot
+        assert query(Query(sql="SELECT 1"), []).result_id != result.result_id
+
+
+@pytest.fixture
+def published(tmp_path, monkeypatch):
+    from robozium.analytics.database import connection
+
+    schema = connection.schema
+
+    def published_schema(name):
+        if name != connection.EVALUATION_SCHEMA:
+            return schema(name)
+        return """
+            CREATE TABLE IF NOT EXISTS "daily totals" (day TEXT, n INTEGER);
+            CREATE VIEW IF NOT EXISTS "new""name" AS SELECT day, n * 2 AS doubled FROM "daily totals";
+        """
+
+    monkeypatch.setattr(connection, "schema", published_schema)
+    with archive(tmp_path) as db, db:
+        db.execute("""INSERT INTO "daily totals" VALUES ('Monday', 3)""")
+        db.execute(f"CREATE VIEW private AS SELECT content FROM {relations.RAW_LOGS}")
+
+
+def test_published_tables_and_views_are_discoverable_and_joinable(context, tmp_path, published):
+    query = query_evaluations(context)
+    sql = 'SELECT n, doubled FROM "daily totals" JOIN "new""name" USING(day)'
+    assert query(Query(sql=sql), []).preview == [(3, 6)]
+    saved = context.latest
+    assert query(Query(), []).sources == {
+        "daily totals": ["day", "n"], 'new"name': ["day", "doubled"],
+    }
+    assert query(Query(sql="SELECT * FROM private"), []).error
+    with archive(tmp_path) as db, db:
+        db.execute('DROP VIEW "new""name"')
+        db.execute('CREATE VIEW "new""name" AS SELECT * FROM private')
+    assert query(Query(), []).error
+    assert query(Query(sql='SELECT * FROM "new""name"'), []).error
+    assert context.latest is saved
+
+
+def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, published):
+    with archive(tmp_path) as db, db:
+        db.execute(f"""INSERT INTO {relations.RAW_LOGS} (content, sha256, source_path)
+                      VALUES (X'01', 'a', 'a')""")
+        db.execute('DROP TABLE "daily totals"')
+        db.execute(f'''CREATE VIEW "daily totals" AS
+                      SELECT CAST(content AS TEXT) AS day, 1 AS n FROM {relations.RAW_LOGS}''')
+    query = query_evaluations(context)
+    assert query(Query(sql='SELECT day FROM "new""name"'), []).error
+    assert query(Query(), []).error
+    assert context.latest is None

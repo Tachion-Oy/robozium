@@ -1,13 +1,13 @@
-CREATE VIEW IF NOT EXISTS view_llm_outputs AS
+CREATE VIEW IF NOT EXISTS {relations.OUTPUTS} AS
 WITH calls AS (
     SELECT llm.*, tool.name AS tool_name, tool.tool_type,
            tool.name = 'prompt_llm' AND tool.tool_type = 'default' AS is_prompt,
            lead(llm.sequence) OVER (
                PARTITION BY llm.conversation_id, llm.tool_call_id ORDER BY llm.sequence
            ) AS next_sequence
-    FROM fact_llm_calls AS llm
-    JOIN fact_tool_calls USING (conversation_id, tool_call_id)
-    JOIN dim_tool AS tool USING (tool_id)
+    FROM {relations.LLM_CALLS} AS llm
+    JOIN {relations.TOOL_CALLS} USING (conversation_id, tool_call_id)
+    JOIN {relations.TOOL} AS tool USING (tool_id)
 )
 SELECT c.conversation_id,
        project.name AS project_name,
@@ -36,15 +36,15 @@ SELECT c.conversation_id,
        END AS INTEGER) AS reprompts,
        CAST(message.role = 'error' AS INTEGER) AS output_rejected
 FROM calls AS c
-JOIN dim_conversation AS conversation USING (conversation_id)
-JOIN dim_project AS project USING (project_id)
-JOIN dim_agent AS agent USING (agent_id)
-JOIN dim_model AS model USING (model_id)
-LEFT JOIN fact_messages AS message
+JOIN {relations.CONVERSATION} AS conversation USING (conversation_id)
+JOIN {relations.PROJECT} AS project USING (project_id)
+JOIN {relations.AGENT} AS agent USING (agent_id)
+JOIN {relations.MODEL} AS model USING (model_id)
+LEFT JOIN {relations.MESSAGES} AS message
     ON message.conversation_id = c.conversation_id
    AND message.message_id = (
        SELECT message_id
-       FROM fact_messages
+       FROM {relations.MESSAGES}
        WHERE c.is_prompt
          AND conversation_id = c.conversation_id
          AND tool_call_id = c.tool_call_id

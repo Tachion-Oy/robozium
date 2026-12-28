@@ -3,7 +3,15 @@
 import sqlite3
 from collections.abc import Callable
 
-from ..database.connection import create_indexes_and_views, create_tables, schema
+from ..database import relations
+from ..database.connection import (
+    RESET_SCHEMA,
+    create_indexes_and_views,
+    create_tables,
+    evaluation_sources,
+    identifier,
+    schema,
+)
 from ..models import Ingestion, InvalidConversation, Totals
 from .aggregates import refresh_project, refresh_tools, totals
 from .facts import insert_facts
@@ -15,14 +23,17 @@ def rebuild(
 ) -> Totals:
     """Replace all derived tables in one transaction, even across schema changes."""
     with db:
-        db.executescript(schema("reset.sql"))
+        for source in evaluation_sources():
+            if source.kind == "view":
+                db.execute(f"DROP VIEW IF EXISTS {identifier(source.name)}")
+        db.executescript(schema(RESET_SCHEMA))
         create_tables(db)
         refresh_project(db)
-        rows = db.execute("SELECT raw_id FROM raw_conversation_metadata ORDER BY raw_id").fetchall()
+        rows = db.execute(f"SELECT raw_id FROM {relations.METADATA} ORDER BY raw_id").fetchall()
         for (raw_id,) in rows:
             check_stop()
             source, content = db.execute(
-                "SELECT source_path, content FROM raw_conversations WHERE raw_id = ?", (raw_id,)
+                f"SELECT source_path, content FROM {relations.RAW_LOGS} WHERE raw_id = ?", (raw_id,)
             ).fetchone()
             try:
                 insert_facts(db, prepare(content))

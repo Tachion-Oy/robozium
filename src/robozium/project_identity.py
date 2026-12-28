@@ -4,9 +4,11 @@ import json
 import os
 import stat
 from pathlib import Path
+from typing import Final
 from uuid import UUID, uuid4
 
-_NAME = "project.json"
+METADATA_DIRECTORY: Final = ".robozium"
+PROJECT_ID_FILE: Final = Path(METADATA_DIRECTORY) / "project.json"
 
 
 def _create(directory: int) -> None:
@@ -17,7 +19,7 @@ def _create(directory: int) -> None:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             json.dump({"project_id": identifier}, file)
         try:
-            os.link(temporary, _NAME, src_dir_fd=directory, dst_dir_fd=directory)
+            os.link(temporary, PROJECT_ID_FILE.name, src_dir_fd=directory, dst_dir_fd=directory)
         except FileExistsError:
             pass
     finally:
@@ -27,10 +29,10 @@ def _create(directory: int) -> None:
 def _identity(directory: int) -> str:
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     try:
-        fd = os.open(_NAME, flags, dir_fd=directory)
+        fd = os.open(PROJECT_ID_FILE.name, flags, dir_fd=directory)
     except FileNotFoundError:
         _create(directory)
-        fd = os.open(_NAME, flags, dir_fd=directory)
+        fd = os.open(PROJECT_ID_FILE.name, flags, dir_fd=directory)
     with os.fdopen(fd, "rb") as file:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > 1024:
@@ -47,10 +49,10 @@ def ensure_project_id(root: Path) -> str:
     project = os.open(root, flags)
     try:
         try:
-            os.mkdir(".robozium", mode=0o700, dir_fd=project)
+            os.mkdir(METADATA_DIRECTORY, mode=0o700, dir_fd=project)
         except FileExistsError:
             pass
-        directory = os.open(".robozium", flags, dir_fd=project)
+        directory = os.open(METADATA_DIRECTORY, flags, dir_fd=project)
         try:
             return _identity(directory)
         finally:

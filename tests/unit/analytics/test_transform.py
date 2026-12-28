@@ -13,6 +13,7 @@ from roboz.tooling.decorators import tool
 from roboz.tools import stop
 
 from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
 from robozium.analytics.database.connection import archive
 from robozium.analytics.models import Totals
 from robozium.analytics.pipeline import ingest
@@ -20,7 +21,7 @@ from robozium.analytics.transform import rebuild
 from robozium.api.run_manager import chat_log_sinks
 
 
-def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
+def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path, outputs):
     sandbox = Sandbox(tmp_path).for_project("reviews")
     logs = sandbox.logs
     pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
@@ -58,11 +59,11 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
         assert totals == Totals(1, len(source["messages"]), 6, 7)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         joined = db.execute(
-            """SELECT t.tool_call_id, m.message_id, model_name, call_id
-               FROM fact_tool_calls t JOIN dim_tool USING (tool_id)
-               JOIN fact_messages m USING (conversation_id, tool_call_id)
-               JOIN fact_llm_calls l USING (conversation_id, tool_call_id)
-               JOIN dim_model USING (model_id)
+            f"""SELECT t.tool_call_id, m.message_id, model_name, call_id
+               FROM {relations.TOOL_CALLS} t JOIN {relations.TOOL} USING (tool_id)
+               JOIN {relations.MESSAGES} m USING (conversation_id, tool_call_id)
+               JOIN {relations.LLM_CALLS} l USING (conversation_id, tool_call_id)
+               JOIN {relations.MODEL} USING (model_id)
                WHERE name = 'revise' ORDER BY l.sequence"""
         ).fetchall()
         results = [row for row in source["messages"] if row["caller"] == "revise"]
@@ -78,8 +79,8 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
             and event["data"]["model"] in {"writer", "editor"}
         ]
         assert db.execute(
-            """SELECT tool_name, model_name, action, reprompts, output_rejected, count(*)
-               FROM view_llm_outputs GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3"""
+            f"""SELECT tool_name, model_name, action, reprompts, output_rejected, count(*)
+               FROM {outputs} GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3"""
         ).fetchall() == [
             ("prompt_llm", "mock", "revise", 0, 0, 2),
             ("prompt_llm", "mock", "stop", 0, 0, 1),
@@ -90,7 +91,7 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
 
 
 @pytest.mark.parametrize("exhausted", [False, True])
-def test_output_view_tracks_automatic_corrections(tmp_path, exhausted):
+def test_output_view_tracks_automatic_corrections(tmp_path, exhausted, outputs):
     sandbox = Sandbox(tmp_path).for_project("reviews")
     responses = ["", "invalid JSON", {"action": "missing", "rationale": "try"}]
     if exhausted:
@@ -114,8 +115,8 @@ def test_output_view_tracks_automatic_corrections(tmp_path, exhausted):
     assert ingest(ctx).imported == 1
     with archive(ctx.tool_data_dir) as db:
         results = db.execute(
-            """SELECT action, provider_retries, reprompts, output_rejected
-               FROM view_llm_outputs ORDER BY reprompts"""
+            f"""SELECT action, provider_retries, reprompts, output_rejected
+               FROM {outputs} ORDER BY reprompts"""
         ).fetchall()
         expected = [(None, 0, i, 1) for i in range(5 if exhausted else 3)]
         if not exhausted:
@@ -150,17 +151,17 @@ def test_messages_and_model_counts_distinguish_same_named_tools(tmp_path):
         for _ in range(2):
             assert rebuild(db, report, lambda: None) == Totals(1, 4, 3, 2)
             assert db.execute(
-                """SELECT t.name, t.tool_type, m.action, t.observed_llm_calls
-                   FROM fact_messages m
-                   JOIN fact_tool_calls c USING (conversation_id, tool_call_id)
-                   JOIN dim_tool t USING (tool_id) ORDER BY m.sequence"""
+                f"""SELECT t.name, t.tool_type, m.action, t.observed_llm_calls
+                   FROM {relations.MESSAGES} m
+                   JOIN {relations.TOOL_CALLS} c USING (conversation_id, tool_call_id)
+                   JOIN {relations.TOOL} t USING (tool_id) ORDER BY m.sequence"""
             ).fetchall() == [
                 ("prompt_llm", "default", "review", 1),
                 ("review", "active", None, 1),
                 ("review", "passive", None, 0),
             ]
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert db.execute("SELECT content FROM raw_conversations").fetchone() == (original,)
+            assert db.execute(f"SELECT content FROM {relations.RAW_LOGS}").fetchone() == (original,)
 
 
 def _write_run(sandbox: Sandbox, name: str, version: int = 6) -> Path:
@@ -206,26 +207,26 @@ def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_pa
         assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
         assert report.errors == report.imported == 1
         assert "v5.json" in report.issues[0]
-        assert db.execute("SELECT schema_version FROM raw_conversation_metadata").fetchall() == [(6,)]
+        assert db.execute(f"SELECT schema_version FROM {relations.METADATA}").fetchall() == [(6,)]
         assert db.execute(
-            "SELECT content FROM raw_conversations WHERE source_path LIKE '%/v5.json'"
+            f"SELECT content FROM {relations.RAW_LOGS} WHERE source_path LIKE '%/v5.json'"
         ).fetchone() == (historical,)
         assert db.execute(
-            """SELECT endpoint, model_name, retries, token_input, token_output,
+            f"""SELECT endpoint, model_name, retries, token_input, token_output,
                       reasoning_tokens, duration_ms, tool_call_id
-               FROM fact_llm_calls JOIN dim_model USING (model_id) ORDER BY endpoint"""
+               FROM {relations.LLM_CALLS} JOIN {relations.MODEL} USING (model_id) ORDER BY endpoint"""
         ).fetchall() == [
             ("v6", "same", 1, 5, 8, 3, 111, "one")
         ]
         assert db.execute(
-            """SELECT content, status, error_type, tool_type, observed_llm_calls FROM fact_messages
-               JOIN fact_tool_calls USING (conversation_id, tool_call_id)
-               JOIN dim_tool USING (tool_id)"""
+            f"""SELECT content, status, error_type, tool_type, observed_llm_calls FROM {relations.MESSAGES}
+               JOIN {relations.TOOL_CALLS} USING (conversation_id, tool_call_id)
+               JOIN {relations.TOOL} USING (tool_id)"""
         ).fetchall() == [("one\x00two", "failed", "ValueError", "active", 1)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
+def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path, outputs):
     sandbox = Sandbox(tmp_path).for_project("cancel")
     _write_run(sandbox, "first")
     ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
@@ -241,11 +242,11 @@ def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
 
         with pytest.raises(InterruptedError):
             rebuild(db, report, cancel)
-        assert db.execute("SELECT conversation_id FROM fact_messages ORDER BY 1").fetchall() == [
+        assert db.execute(f"SELECT conversation_id FROM {relations.MESSAGES} ORDER BY 1").fetchall() == [
             ("first",), ("second",)
         ]
-        assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
-        assert db.execute("SELECT count(*) FROM view_llm_outputs").fetchone() == (2,)
+        assert db.execute(f"SELECT count(*) FROM {relations.RAW_LOGS}").fetchone() == (2,)
+        assert db.execute(f"SELECT count(*) FROM {outputs}").fetchone() == (2,)
         assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
 
 
@@ -264,10 +265,10 @@ def test_duplicate_message_only_excludes_its_conversation_on_every_rebuild(tmp_p
             assert rebuild(db, report, lambda: None) == Totals(1, 1, 1, 1)
             assert report.errors == attempt
             assert "bad.json" in report.issues[-1]
-            assert db.execute("SELECT conversation_id FROM dim_conversation").fetchall() == [
+            assert db.execute(f"SELECT conversation_id FROM {relations.CONVERSATION}").fetchall() == [
                 ("good",)
             ]
-            assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
+            assert db.execute(f"SELECT count(*) FROM {relations.RAW_LOGS}").fetchone() == (2,)
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
@@ -304,9 +305,9 @@ def test_bad_event_excludes_only_its_conversation_and_reports_reason(tmp_path, e
         assert report.errors == 1
         assert "bad.json" in report.issues[0] and reason in report.issues[0]
         assert "one\x00two" not in report.issues[0]
-        assert db.execute("SELECT conversation_id FROM dim_conversation").fetchall() == [("good",)]
+        assert db.execute(f"SELECT conversation_id FROM {relations.CONVERSATION}").fetchall() == [("good",)]
         assert db.execute(
-            "SELECT content FROM raw_conversations WHERE source_path LIKE '%/bad.json'"
+            f"SELECT content FROM {relations.RAW_LOGS} WHERE source_path LIKE '%/bad.json'"
         ).fetchone() == (original,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
@@ -330,9 +331,9 @@ def test_message_with_invalid_link_rolls_back_tool_and_agent(tmp_path, message, 
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(0, 0, 0, 0)
         assert report.errors == 1 and reason in report.issues[0]
-        assert db.execute("SELECT * FROM dim_agent").fetchall() == []
-        assert db.execute("SELECT * FROM dim_tool").fetchall() == []
-        assert db.execute("SELECT content FROM raw_conversations").fetchone() == (path.read_bytes(),)
+        assert db.execute(f"SELECT * FROM {relations.AGENT}").fetchall() == []
+        assert db.execute(f"SELECT * FROM {relations.TOOL}").fetchall() == []
+        assert db.execute(f"SELECT content FROM {relations.RAW_LOGS}").fetchone() == (path.read_bytes(),)
 
 
 @pytest.mark.parametrize("event", [0, 1, 2])
@@ -351,7 +352,7 @@ def test_reused_call_id_does_not_merge_two_invocations(tmp_path, event):
 
 
 @pytest.mark.parametrize("status", ["running", "failed"])
-def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, status):
+def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, status, outputs):
     sandbox = Sandbox(tmp_path).for_project("review")
     path = _write_run(sandbox, "review")
     document = json.loads(path.read_bytes())
@@ -367,15 +368,15 @@ def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, statu
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, 0, 1, 1)
         assert report.errors == 0
-        assert db.execute("SELECT * FROM view_llm_outputs").fetchall() == []
+        assert db.execute(f"SELECT * FROM {outputs}").fetchall() == []
         interrupted = status == "running"
         outcome = "incomplete" if interrupted else "failed"
         assert db.execute(
-            """SELECT interrupted, t.status, l.status, l.error_type, retries, token_output,
+            f"""SELECT interrupted, t.status, l.status, l.error_type, retries, token_output,
                       model_name, observed_llm_calls
-               FROM dim_conversation JOIN fact_tool_calls t USING (conversation_id)
-               JOIN fact_llm_calls l USING (conversation_id, tool_call_id)
-               JOIN dim_tool USING (tool_id) JOIN dim_model USING (model_id)"""
+               FROM {relations.CONVERSATION} JOIN {relations.TOOL_CALLS} t USING (conversation_id)
+               JOIN {relations.LLM_CALLS} l USING (conversation_id, tool_call_id)
+               JOIN {relations.TOOL} USING (tool_id) JOIN {relations.MODEL} USING (model_id)"""
         ).fetchall() == [(interrupted, outcome, outcome, None if interrupted else "ModelError",
                           1, None, "same", 1)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

@@ -2,6 +2,7 @@
 
 import sqlite3
 
+from ..database import relations
 from ..models import InvalidConversation
 from . import dimensions
 from .prepare import PreparedConversation
@@ -26,7 +27,7 @@ def _insert(db: sqlite3.Connection, run: PreparedConversation) -> None:
     tools = dict.fromkeys((t.name, t.tool_type) for t in run.tools)
     tool_ids = {key: dimensions.tool(db, *key) for key in tools}
     db.executemany(
-        """INSERT INTO fact_tool_calls
+        f"""INSERT INTO {relations.TOOL_CALLS}
            (conversation_id, event_id, tool_call_id, tool_id, sequence,
             created_at, status, duration_ms, error_type)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -37,7 +38,7 @@ def _insert(db: sqlite3.Connection, run: PreparedConversation) -> None:
         ),
     )
     db.executemany(
-        """INSERT INTO fact_messages
+        f"""INSERT INTO {relations.MESSAGES}
            (conversation_id, message_id, sequence, created_at, role, message_kind,
             caller, content, tool_call_id, action)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -46,7 +47,7 @@ def _insert(db: sqlite3.Connection, run: PreparedConversation) -> None:
     models = dict.fromkeys((c.endpoint, c.model) for c in run.calls)
     model_ids = {key: dimensions.model(db, *key) for key in models}
     db.executemany(
-        """INSERT INTO fact_llm_calls
+        f"""INSERT INTO {relations.LLM_CALLS}
            (conversation_id, call_id, tool_call_id, model_id, sequence, created_at,
             status, retries, token_input, token_output, reasoning_tokens, duration_ms,
             finish_reason, error_type)

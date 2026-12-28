@@ -12,8 +12,11 @@ from roboz.runtime.persistence import mark_conversation_active
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
+from robozium.analytics.database import relations
 from robozium.analytics.database.connection import archive
+from robozium.analytics.extract.reader import agent_directory
 from robozium.analytics.pipeline import sync_project, update_analytics
+from robozium.api.projects import Project
 from tests.unit.analytics.test_transform import _write_run
 
 
@@ -30,7 +33,7 @@ def _live(ctx, cid="first"):
         if "model" in event["data"]:
             event["data"]["endpoint"] = "shared"
     path.write_text(json.dumps(data))
-    marker = mark_conversation_active(agent_dir=path.parents[3], conversation_id=cid)
+    marker = mark_conversation_active(agent_dir=agent_directory(path), conversation_id=cid)
     return path, marker, data
 
 
@@ -40,10 +43,10 @@ def _contents(ctx):
         return {
             table: sorted(db.execute(f"SELECT * FROM {table}"))
             for table in (
-                "raw_conversations", "raw_conversation_metadata", "raw_projects",
-                "dim_project", "dim_agent",
-                "dim_conversation", "dim_tool", "dim_model", "fact_messages",
-                "fact_tool_calls", "fact_llm_calls",
+                relations.RAW_LOGS, relations.METADATA, relations.RAW_PROJECTS,
+                relations.PROJECT, relations.AGENT,
+                relations.CONVERSATION, relations.TOOL, relations.MODEL, relations.MESSAGES,
+                relations.TOOL_CALLS, relations.LLM_CALLS,
             )
         }
 
@@ -64,9 +67,9 @@ def test_concurrent_projects_share_dimensions_and_match_complete_rebuild(ctx):
             reports = list(pool.map(sync_project, contexts))
             assert [(r.projects, r.imported, r.errors) for r in reports] == [(1, 1, 0)] * 2
             before = _contents(ctx)
-            assert before["dim_tool"] == [(1, "generate", "active", 2)]
-            assert before["dim_model"] == [(1, "shared", "same")]
-            assert [row[6:10] for row in before["fact_llm_calls"]] == [
+            assert before[relations.TOOL] == [(1, "generate", "active", 2)]
+            assert before[relations.MODEL] == [(1, "shared", "same")]
+            assert [row[6:10] for row in before[relations.LLM_CALLS]] == [
                 ("succeeded", 1, 5, 8) if count == 8 else ("incomplete", int(count == 3), None, None)
             ] * 2
             report, totals = update_analytics(ctx)
@@ -80,11 +83,11 @@ def test_replacements_only_write_changed_tool_totals_and_preserve_project_start(
     other, _, second = _live(ctx, "second")
     assert sync_project(ctx).imported == 2
     with archive(ctx.tool_data_dir) as db, db:
-        db.executescript("""
-            CREATE TRIGGER unchanged_total BEFORE UPDATE OF observed_llm_calls ON dim_tool
+        db.executescript(f"""
+            CREATE TRIGGER unchanged_total BEFORE UPDATE OF observed_llm_calls ON {relations.TOOL}
             WHEN OLD.observed_llm_calls = NEW.observed_llm_calls
             BEGIN SELECT RAISE(ABORT, 'redundant recount'); END;
-            CREATE TRIGGER unchanged_start BEFORE UPDATE OF first_conversation_at ON dim_project
+            CREATE TRIGGER unchanged_start BEFORE UPDATE OF first_conversation_at ON {relations.PROJECT}
             BEGIN SELECT RAISE(ABORT, 'replacement cannot change project start'); END;
         """)
 
@@ -96,15 +99,15 @@ def test_replacements_only_write_changed_tool_totals_and_preserve_project_start(
     for events, total in (([tool, call], 2), ([tool, call, extra], 3), ([tool], 1), ([], 1)):
         path.write_text(json.dumps({**data, "runtime_events": events, "messages": []}))
         assert sync_project(ctx).imported == 1
-        assert _contents(ctx)["dim_tool"] == [(1, "generate", "active", total)]
+        assert _contents(ctx)[relations.TOOL] == [(1, "generate", "active", total)]
 
     other.write_text(json.dumps({**second, "runtime_events": [tool]}))
     assert sync_project(ctx).imported == 1
-    assert _contents(ctx)["dim_tool"] == [(1, "generate", "active", 0)]
+    assert _contents(ctx)[relations.TOOL] == [(1, "generate", "active", 0)]
     other.write_text(json.dumps({**second, "runtime_events": [], "messages": []}))
     assert sync_project(ctx).imported == 1
     before = _contents(ctx)
-    assert before["dim_tool"] == []
+    assert before[relations.TOOL] == []
     with archive(ctx.tool_data_dir) as db, db:
         db.execute("DROP TRIGGER unchanged_start")
     assert update_analytics(ctx)[0].errors == 0
@@ -118,15 +121,15 @@ def test_interrupted_unchanged_bytes_finalize_once_even_for_archived_projects(ct
     assert sync_project(ctx).unchanged == 1
     marker.unlink()
     if manual:
-        (ctx.sandbox.project / ".robozium/archived").touch()
+        Project(ctx.sandbox, ctx.sandbox.scope).archived_file.touch()
         report, _ = update_analytics(ctx)
     else:
         report = sync_project(ctx)
     assert report.imported == report.interrupted == 1
     before = _contents(ctx)
-    assert before["dim_conversation"][0][-2:] == ("running", 1)
-    assert before["raw_conversation_metadata"][0][-2:] == ("running", 1)
-    assert before["dim_project"][0][2] == int(manual)
+    assert before[relations.CONVERSATION][0][-2:] == ("running", 1)
+    assert before[relations.METADATA][0][-2:] == ("running", 1)
+    assert before[relations.PROJECT][0][2] == int(manual)
     path.write_text(json.dumps({**data, "status": "completed"}))
     assert sync_project(ctx).unchanged == 1
     assert update_analytics(ctx)[0].errors == 1
@@ -157,7 +160,7 @@ def test_invalid_terminal_replacement_rolls_back_raw_metadata_and_facts(ctx, man
         assert _contents(ctx) == before
     path.write_text(json.dumps(data))
     assert sync_project(ctx).imported == 1
-    assert _contents(ctx)["dim_conversation"][0][-2:] == ("failed", 0)
+    assert _contents(ctx)[relations.CONVERSATION][0][-2:] == ("failed", 0)
 
 
 def test_savepoints_isolate_bad_rows_and_retry_after_batch_rollback(ctx):
@@ -168,20 +171,20 @@ def test_savepoints_isolate_bad_rows_and_retry_after_batch_rollback(ctx):
     for i in range(24):
         _write_run(ctx.sandbox, f"z{i:02}")
     with archive(ctx.tool_data_dir) as db, db:
-        db.execute("""CREATE TRIGGER stop_batch BEFORE INSERT ON fact_messages
+        db.execute(f"""CREATE TRIGGER stop_batch BEFORE INSERT ON {relations.MESSAGES}
                       WHEN NEW.conversation_id = 'z21' BEGIN
                       SELECT RAISE(ROLLBACK, 'transaction failed'); END""")
     with pytest.raises(sqlite3.IntegrityError, match="transaction failed"):
         sync_project(ctx)
     with archive(ctx.tool_data_dir) as db, db:
-        assert db.execute("SELECT COUNT(*) FROM dim_conversation").fetchone() == (20,)
-        assert db.execute("SELECT observed_llm_calls FROM dim_tool").fetchone() == (20,)
+        assert db.execute(f"SELECT COUNT(*) FROM {relations.CONVERSATION}").fetchone() == (20,)
+        assert db.execute(f"SELECT observed_llm_calls FROM {relations.TOOL}").fetchone() == (20,)
         db.execute("DROP TRIGGER stop_batch")
     report = sync_project(ctx)
     assert (report.errors, report.imported, report.unchanged) == (1, 5, 19)
     path.write_text(json.dumps({**data, "status": "cancelled"}))
     assert sync_project(ctx).imported == 1
-    assert _contents(ctx)["dim_tool"][0][-1] == 25
+    assert _contents(ctx)[relations.TOOL][0][-1] == 25
 
 
 def test_preparation_releases_writer_and_rechecks_version_at_commit(ctx, monkeypatch):
@@ -205,12 +208,12 @@ def test_preparation_releases_writer_and_rechecks_version_at_commit(ctx, monkeyp
             assert read.wait(5)
             assert not ctx.lock.locked()
             with archive(ctx.tool_data_dir) as db, db:
-                db.execute("UPDATE raw_conversations SET sha256 = 'concurrent-version'")
+                db.execute(f"UPDATE {relations.RAW_LOGS} SET sha256 = 'concurrent-version'")
         finally:
             resume.set()
         report = pending.result()
     assert report.imported == 0 and "stale" in report.issues[0]
-    assert _contents(ctx)["raw_conversations"][0][2] == "concurrent-version"
+    assert _contents(ctx)[relations.RAW_LOGS][0][2] == "concurrent-version"
 
 
 @pytest.mark.parametrize("starting", [False, True])

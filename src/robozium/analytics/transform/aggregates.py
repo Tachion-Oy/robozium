@@ -3,6 +3,7 @@
 import sqlite3
 from collections import Counter
 
+from ..database import relations
 from ..models import Totals
 
 
@@ -31,18 +32,18 @@ class BatchAggregates:
             refresh_project(db, project_id)
         apply_tool_deltas(db, self._deltas)
         db.executemany(
-            """DELETE FROM dim_tool WHERE tool_id = ? AND NOT EXISTS
-               (SELECT 1 FROM fact_tool_calls WHERE tool_id = dim_tool.tool_id)""",
+            f"""DELETE FROM {relations.TOOL} WHERE tool_id = ? AND NOT EXISTS
+               (SELECT 1 FROM {relations.TOOL_CALLS} WHERE tool_id = {relations.TOOL}.tool_id)""",
             ((key,) for key in self._removed_tools),
         )
 
 
 def refresh_project(db: sqlite3.Connection, project_id: str | None = None) -> None:
-    query = """INSERT INTO dim_project (project_id, name, archived, first_conversation_at)
+    query = f"""INSERT INTO {relations.PROJECT} (project_id, name, archived, first_conversation_at)
                SELECT p.project_id, p.name, p.archived,
-                      (SELECT min(started_at) FROM raw_conversation_metadata m
+                      (SELECT min(started_at) FROM {relations.METADATA} m
                        WHERE m.project_id = p.project_id)
-               FROM raw_projects p"""
+               FROM {relations.RAW_PROJECTS} p"""
     if project_id is None:
         db.execute(query)
     else:
@@ -58,9 +59,9 @@ def refresh_project(db: sqlite3.Connection, project_id: str | None = None) -> No
 def tool_counts(db: sqlite3.Connection, conversation_id: str) -> dict[int, int]:
     """Include tools with zero calls so a replacement can remove unused dimensions."""
     return dict(db.execute(
-        """SELECT tool.tool_id, count(llm.tool_call_id)
-           FROM fact_tool_calls AS tool
-           LEFT JOIN fact_llm_calls AS llm USING (conversation_id, tool_call_id)
+        f"""SELECT tool.tool_id, count(llm.tool_call_id)
+           FROM {relations.TOOL_CALLS} AS tool
+           LEFT JOIN {relations.LLM_CALLS} AS llm USING (conversation_id, tool_call_id)
            WHERE tool.conversation_id = ?
            GROUP BY tool.tool_id""",
         (conversation_id,),
@@ -69,7 +70,7 @@ def tool_counts(db: sqlite3.Connection, conversation_id: str) -> dict[int, int]:
 
 def apply_tool_deltas(db: sqlite3.Connection, deltas: dict[int, int]) -> None:
     db.executemany(
-        """UPDATE dim_tool SET observed_llm_calls = observed_llm_calls + ?
+        f"""UPDATE {relations.TOOL} SET observed_llm_calls = observed_llm_calls + ?
            WHERE tool_id = ?""",
         ((delta, key) for key, delta in deltas.items() if delta),
     )
@@ -77,19 +78,19 @@ def apply_tool_deltas(db: sqlite3.Connection, deltas: dict[int, int]) -> None:
 
 def refresh_tools(db: sqlite3.Connection) -> None:
     db.execute(
-        """UPDATE dim_tool SET observed_llm_calls = (
-               SELECT count(*) FROM fact_tool_calls AS tool
-               JOIN fact_llm_calls USING (conversation_id, tool_call_id)
-               WHERE tool.tool_id = dim_tool.tool_id
+        f"""UPDATE {relations.TOOL} SET observed_llm_calls = (
+               SELECT count(*) FROM {relations.TOOL_CALLS} AS tool
+               JOIN {relations.LLM_CALLS} USING (conversation_id, tool_call_id)
+               WHERE tool.tool_id = {relations.TOOL}.tool_id
            )"""
     )
 
 
 def totals(db: sqlite3.Connection) -> Totals:
     counts = db.execute(
-        """SELECT (SELECT count(*) FROM dim_conversation),
-                  (SELECT count(*) FROM fact_messages),
-                  (SELECT count(*) FROM fact_tool_calls),
-                  (SELECT count(*) FROM fact_llm_calls)"""
+        f"""SELECT (SELECT count(*) FROM {relations.CONVERSATION}),
+                  (SELECT count(*) FROM {relations.MESSAGES}),
+                  (SELECT count(*) FROM {relations.TOOL_CALLS}),
+                  (SELECT count(*) FROM {relations.LLM_CALLS})"""
     ).fetchone()
     return Totals(*counts)

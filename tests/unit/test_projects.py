@@ -5,6 +5,7 @@ from roboz.shed.sandbox import Sandbox
 
 from robozium.api.projects import Project, ProjectStatus, compose_project_list
 from robozium.api.state import ProjectRunItem, RunStatus
+from robozium.project_identity import PROJECT_ID_FILE
 
 
 def _project(tmp_path: Path, slug: str = "alpha") -> Project:
@@ -279,7 +280,7 @@ def test_existing_project_gets_one_identity_and_invalid_metadata_is_preserved(tm
     project.root.mkdir(parents=True)
     identity = project.ensure_id()
     assert project.ensure_id() == identity
-    path = project.root / ".robozium/project.json"
+    path = project.root / PROJECT_ID_FILE
     path.write_text("{}")
     with pytest.raises(ValueError):
         project.ensure_id()
