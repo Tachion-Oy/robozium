@@ -36,6 +36,7 @@ def restore_prompts(run: dict, rows: list[dict], estimates: list[str]) -> list[d
         raise ValueError("Unexpected filtered agent")
     restored: list[dict] = []
     attempt = None
+    repair = None
     for i, row in enumerate(rows):
         if row.get("category") != "llm" or row["data"].get("call_id") not in successes:
             restored.append(row)
@@ -45,13 +46,18 @@ def restore_prompts(run: dict, rows: list[dict], estimates: list[str]) -> list[d
         if attempt != call:
             start = start_event(cid, end)
             previous = rows[i - 1] if i else {}
-            if previous.get("caller") == "start_background_agent_librarian":
+            if attempt is None:
+                if previous.get("caller") != "start_background_agent_librarian":
+                    raise ValueError("Unverified prompt boundary")
                 restored.append(dict(
                     event_id=generated(cid, "prompt", call), category="tool", kind="started",
                     created_at=start["created_at"], data={"tool": PROMPT, "tool_type": "default"},
                 ))
-            elif previous.get("role") != "error" or attempt is None:
-                raise ValueError("Unverified prompt boundary")
+            elif previous is not repair or any(
+                end["data"][k] != successes[attempt]["data"][k] for k in ("model", "endpoint")
+            ):
+                raise ValueError("Unverified prompt retry")
+            repair = None
             restored.append(start)
             estimates.append(call)
             attempt = call
@@ -61,9 +67,10 @@ def restore_prompts(run: dict, rows: list[dict], estimates: list[str]) -> list[d
             continue
         reply = rows[i + 1] if i + 1 < len(rows) else {}
         if reply.get("role") == "error" and any(k in reply["content"] for k in REPAIRS):
+            repair = reply
             continue
         if (reply.get("role") != "assistant" or not json.loads(reply["content"]).get("action")
-                or any(reply.get(k) != end["data"].get(k) for k in REPLY_FIELDS)):
+                or any(reply.get(k) is None or reply[k] != end["data"].get(k) for k in REPLY_FIELDS)):
             raise ValueError("Unverified prompt reply")
         restored.append(result_event(cid, reply, PROMPT))
         attempt = None

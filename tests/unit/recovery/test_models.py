@@ -13,7 +13,7 @@ TIME = "2026-01-02T03:04:05Z"
 
 def model(seq, kind="succeeded", **fields):
     return dict(category="llm", kind=kind, sequence=seq, event_id=f"e{seq}", created_at=TIME,
-                data=dict(model="m", endpoint="p", duration_ms=500, call_id=f"c{seq}", **fields))
+                data=dict(model="m", endpoint="p", token_input=4, token_output=3, duration_ms=500, call_id=f"c{seq}", **fields))
 
 
 def message(seq, role, content="", **fields):
@@ -32,7 +32,7 @@ def filtered():
     return [
         message(1, "user", caller="start_background_agent_librarian"),
         message(3, "error", "JSONDecodeError"),
-        message(6, "assistant", '{"action":"stop"}', model="m", endpoint="p"),
+        message(6, "assistant", '{"action":"stop"}', model="m", endpoint="p", token_input=4, token_output=3),
     ]
 
 
@@ -67,3 +67,10 @@ def test_keep_v6_ids_and_reclassify_content_filter():
     assert run.calls[0].invocation == "existing"
     assert run.calls[0].status == "failed"
     assert audit["provider_refusals"] == ["c2"]
+
+
+def test_unrelated_error_does_not_create_a_retry():
+    rows = filtered()
+    rows[1]["content"] = "user disconnected"
+    with pytest.raises(ValueError, match="reply"):
+        convert(source([model(2), model(5)], rows))
