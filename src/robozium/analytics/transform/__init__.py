@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from ..database import relations
 from ..database.connection import (
+    RESET_SCHEMA,
     create_indexes_and_views,
     create_tables,
     evaluation_sources,
@@ -25,7 +26,7 @@ def rebuild(
         for source in evaluation_sources():
             if source.kind == "view":
                 db.execute(f"DROP VIEW IF EXISTS {identifier(source.name)}")
-        db.executescript(schema("reset.sql"))
+        db.executescript(schema(RESET_SCHEMA))
         create_tables(db)
         refresh_project(db)
         rows = db.execute(f"SELECT raw_id FROM {relations.METADATA} ORDER BY raw_id").fetchall()

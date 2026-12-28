@@ -4,13 +4,14 @@ import os
 import stat
 from hashlib import sha256
 from pathlib import Path
+from typing import Final
 
 from pydantic import ValidationError
 from roboz.runtime.persistence import active_marker_paths
 
 from ..models import Document, Header, InvalidConversation, ProjectSource
 
-LOG_DIRECTORY_DEPTH = 4
+LOG_DIRECTORY_DEPTH: Final = 4
 
 
 def agent_directory(log: Path) -> Path:

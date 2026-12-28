@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from os import stat_result
-from typing import Annotated, Literal, NamedTuple, get_args
+from typing import Annotated, Final, Literal, NamedTuple, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from roboz.runtime.observability import (
 from roboz.runtime.persistence import RunStatus
 
 LogVersion = Literal[6]
+LOG_VERSION: Final[LogVersion]
 LOG_VERSION, = get_args(LogVersion)
 
 type Identifier = Annotated[str, Field(pattern=r"\S")]

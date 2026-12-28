@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from time import monotonic
+from typing import Final
 from uuid import uuid4
 
 from roboz.models import Empty, Message
@@ -14,12 +15,12 @@ from roboz.tooling.decorators import factory
 from .context import AnalyticsContext
 from .database.connection import evaluation_sources, identifier, read_archive
 
-PREVIEW_ROWS = 20
-MAX_ROWS = 5_000
-MAX_MIB = 2
-MAX_BYTES = MAX_MIB * 1024 * 1024
-TOO_LARGE = f"Narrow or aggregate the query to at most {MAX_ROWS:,} rows and {MAX_MIB} MiB."
-FUNCTIONS = frozenset("""
+PREVIEW_ROWS: Final = 20
+MAX_ROWS: Final = 5_000
+MAX_MIB: Final = 2
+MAX_BYTES: Final = MAX_MIB * 1024 * 1024
+TOO_LARGE: Final = f"Narrow or aggregate the query to at most {MAX_ROWS:,} rows and {MAX_MIB} MiB."
+FUNCTIONS: Final = frozenset("""
     abs avg ceil ceiling char coalesce concat concat_ws count cume_dist date datetime
     dense_rank exp first_value floor format glob group_concat hex ifnull iif instr
     julianday lag last_value lead length like ln log log10 lower ltrim max min mod

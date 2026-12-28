@@ -9,7 +9,7 @@ from roboz.runtime import EventPipe
 from roboz.shed.sandbox import Sandbox
 from roboz.tooling import Tool
 
-from . import CONVERSATION_ANALYTICS
+from . import CONVERSATION_ANALYTICS, CONVERSATION_MAINTENANCE
 from .context import AnalyticsContext
 from .tool import sync_project_analytics, update_conversation_analytics
 
@@ -38,7 +38,7 @@ class ConversationAnalytics(_AnalyticsCapability):
 
 class ConversationMaintenance(_AnalyticsCapability):
     def __init__(self) -> None:
-        super().__init__(name="conversation_maintenance")
+        super().__init__(name=CONVERSATION_MAINTENANCE)
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Tool, ...]:
         return (sync_project_analytics(self.context(agent, pipe)),)

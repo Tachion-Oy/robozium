@@ -9,13 +9,19 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
+from typing import Final
 
 from .. import CONVERSATION_ANALYTICS
 from ..models import LOG_VERSION
 from . import relations
 
-RAW_SCHEMA = "raw.sql"
-EVALUATION_SCHEMA = "views.sql"
+ARCHIVE_FILENAME: Final = "conversations.sqlite3"
+RAW_SCHEMA: Final = "raw.sql"
+DIMENSIONS_SCHEMA: Final = "dimensions.sql"
+FACTS_SCHEMA: Final = "facts.sql"
+INDEXES_SCHEMA: Final = "indexes.sql"
+EVALUATION_SCHEMA: Final = "views.sql"
+RESET_SCHEMA: Final = "reset.sql"
 
 
 def schema(name: str) -> str:
@@ -61,12 +67,12 @@ def evaluation_sources(archive_db: sqlite3.Connection | None = None) -> list[Eva
 
 
 def create_tables(db: sqlite3.Connection) -> None:
-    db.executescript(schema("dimensions.sql"))
-    db.executescript(schema("facts.sql"))
+    db.executescript(schema(DIMENSIONS_SCHEMA))
+    db.executescript(schema(FACTS_SCHEMA))
 
 
 def create_indexes_and_views(db: sqlite3.Connection) -> None:
-    db.executescript(schema("indexes.sql"))
+    db.executescript(schema(INDEXES_SCHEMA))
     db.executescript(schema(EVALUATION_SCHEMA))
 
 
@@ -76,7 +82,7 @@ def archive_path(tool_data_dir: Path, *, create: bool = False) -> Path:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.is_symlink():
         raise ValueError("Invalid analytics folder")
-    return directory / "conversations.sqlite3"
+    return directory / ARCHIVE_FILENAME
 
 
 def _validate_archive(info: os.stat_result) -> None:

@@ -4,10 +4,11 @@ import json
 import os
 import stat
 from pathlib import Path
+from typing import Final
 from uuid import UUID, uuid4
 
-METADATA_DIRECTORY = ".robozium"
-PROJECT_ID_FILE = Path(METADATA_DIRECTORY) / "project.json"
+METADATA_DIRECTORY: Final = ".robozium"
+PROJECT_ID_FILE: Final = Path(METADATA_DIRECTORY) / "project.json"
 
 
 def _create(directory: int) -> None:

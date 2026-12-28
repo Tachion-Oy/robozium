@@ -1,3 +1,6 @@
 """Archive Robozium conversations for evaluation."""
 
-CONVERSATION_ANALYTICS = "conversation_analytics"
+from typing import Final
+
+CONVERSATION_MAINTENANCE: Final = "conversation_maintenance"
+CONVERSATION_ANALYTICS: Final = "conversation_analytics"

@@ -6,15 +6,16 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import TypedDict
+from typing import Final, TypedDict
 
 from roboz.shed.sandbox import Sandbox
 
 from robozium.api.state import ProjectRunItem, RunStatus
 from robozium.project_identity import METADATA_DIRECTORY, ensure_project_id
 
-ATTACHMENTS_DIRECTORY = ".robozium-attachments"
-CAPABILITIES_FILE = Path(METADATA_DIRECTORY) / "capabilities.json"
+ATTACHMENTS_DIRECTORY: Final = ".robozium-attachments"
+ARCHIVED_FILE: Final = Path(METADATA_DIRECTORY) / "archived"
+CAPABILITIES_FILE: Final = Path(METADATA_DIRECTORY) / "capabilities.json"
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ class Project:
 
     @property
     def archived_file(self) -> Path:
-        return self._metadata_file(Path(METADATA_DIRECTORY) / "archived")
+        return self._metadata_file(ARCHIVED_FILE)
 
     def artifact_dir(self, name: str) -> Path:
         return self.sandbox.artifact(name)
