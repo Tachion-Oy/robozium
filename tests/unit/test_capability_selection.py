@@ -511,11 +511,14 @@ def scripted_api(hub, replies, *, memory_responses=()):
 
     def complete(**request):
         requests.append(json.dumps(request["messages"]))
+        reply = replies.pop(0)
+        if callable(reply):
+            reply = reply(json.loads(request["messages"][-1]["content"]))
         return SimpleNamespace(
             usage=None,
             choices=[
                 SimpleNamespace(
-                    message=SimpleNamespace(content=json.dumps(replies.pop(0)))
+                    message=SimpleNamespace(content=json.dumps(reply))
                 )
             ],
         )
@@ -856,3 +859,149 @@ def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outc
             time.sleep(0.02)
         else:
             pytest.fail("Previous run did not reconcile on relaunch")
+
+
+def test_evaluations_conversation(launch_api, outputs):
+    from robozium.analytics import EVALUATIONS
+    from robozium.analytics.database.connection import archive, identifier
+    from robozium.analytics.skill import DAILY_LATENCY, REJECTION_RATE
+
+    hub, _, client = launch_api
+    assert catalogue(client)["evaluations"]["loading"] == "on_demand"
+    data = hub.tool_data_dir(hub.settings.sandbox)
+    with archive(data) as db, db:
+        db.executescript(f"""
+            INSERT INTO {relations.RAW_PROJECTS} VALUES ('p', 'Review', 0);
+            INSERT INTO {relations.PROJECT} VALUES ('p', 'Review', 0, NULL);
+            INSERT INTO {relations.RAW_LOGS} (content, sha256, source_path) VALUES (X'01', 'a', 'a');
+            INSERT INTO {relations.METADATA}
+                VALUES ('p', 'c', 1, 6, 'Review', 'agent', 'now', NULL, 'running', 0);
+            INSERT INTO {relations.AGENT} VALUES (1, 'agent', 'root', 'agent');
+            INSERT INTO {relations.CONVERSATION} VALUES ('c', 1, 'p', 'now', NULL, 'running', 0);
+            INSERT INTO {relations.TOOL} VALUES (1, 'prompt_llm', 'default', 3),
+                                        (2, 'snapshot_conversations', 'default', 1);
+            INSERT INTO {relations.MODEL} VALUES (1, 'api', 'A'), (2, 'api', 'B');
+            INSERT INTO {relations.TOOL_CALLS} VALUES
+                ('c','e1','a',1,1,'now','succeeded',NULL,NULL),
+                ('c','e2','b',1,4,'now','succeeded',NULL,NULL),
+                ('c','e3','c',1,7,'now','succeeded',NULL,NULL),
+                ('c','e4','d',2,9,'now','succeeded',NULL,NULL);
+            INSERT INTO {relations.LLM_CALLS} (conversation_id,call_id,tool_call_id,model_id,sequence,
+                                        created_at,status,retries,duration_ms) VALUES
+                ('c','1','a',1,2,'2026-12-01','succeeded',0,300),
+                ('c','2','b',1,5,'2026-12-02','succeeded',0,100),
+                ('c','3','c',2,8,'2026-12-02','succeeded',0,200),
+                ('c','4','d',2,10,'2026-12-02','succeeded',0,400);
+            INSERT INTO {relations.MESSAGES} VALUES
+                ('c','1',3,'now','error','error',NULL,NULL,'','a'),
+                ('c','2',6,'now','assistant','assistant_action','stop',NULL,'','b');
+        """)
+        assert ("2026-12-02", "snapshot_conversations", "default", 1, 400) in db.execute(
+            DAILY_LATENCY.format(outputs=outputs)
+        ).fetchall()
+
+    scoped = REJECTION_RATE.replace("WHERE", "WHERE project_name = 'Review' AND")
+    comparison = scoped.format(outputs=outputs)
+    daily = scoped.replace("SELECT", "SELECT date(created_at) AS day,").replace(
+        "GROUP BY", "GROUP BY day,"
+    ).format(outputs=outputs)
+
+    latency = f"""SELECT date(created_at) AS day, model_name, count(duration_ms) AS timed,
+                        avg(duration_ms) AS mean_ms
+                 FROM {outputs}
+                 WHERE project_name = 'Review' AND model_name IN ('A', 'B')
+                 GROUP BY day, model_name ORDER BY day, model_name"""
+    means = latency.replace("count(duration_ms) AS timed,", "")
+    with archive(data) as db:
+        assert db.execute(comparison).fetchall() == [
+            ("api", "A", 2, 1, 50.0), ("api", "B", 0, None, None),
+        ]
+        expected = [[list(row) for row in db.execute(sql)] for sql in (comparison, daily, means, latency)]
+
+    previews = []
+    paths = []
+    latest = None
+
+    def query(sql):
+        return {"action": "query_evaluations", "rationale": "count", "sql": sql}
+
+    def compare(result):
+        source = next(name for name, columns in result["sources"].items()
+                      if {"model_name", "reprompts", "output_rejected"} <= set(columns))
+        return query(scoped.format(outputs=identifier(source)))
+
+    def plot(metric, title, *, trend=True):
+        def call(result):
+            nonlocal latest
+            if "path" in result:
+                paths.append(result["path"])
+            else:
+                previews.append(result["preview"])
+                latest = result["result_id"]
+            return {
+                "action": "plot_evaluations", "rationale": "compare", "result_id": latest,
+                "filename": f"{metric}.png", "chart": "line" if trend else "bar",
+                "x": "day" if trend else "model_name", "y": metric, "title": title,
+                "hue": "model_name" if trend else None,
+            }
+        return call
+
+    def inline(result):
+        paths.append(result["path"])
+        return dict(WAIT, value="\n\n".join(f"![Review]({path})" for path in paths))
+
+    def number(result):
+        return dict(WAIT, value=f'{result["preview"][0][0]} rejected in Review.')
+
+    def matches(result):
+        return dict(WAIT, value=f'{result["row_count"]} matching responses in Review.')
+
+    manager, client, requests = scripted_api(hub, [
+        WAIT, {"action": "evaluations", "rationale": "compare models"},
+        {"action": "query_evaluations", "rationale": "discover sources"},
+        compare, plot("rejection_pct", "Rejected (%)", trend=False), inline,
+        query(daily), plot("rejection_pct", "Daily rejections (%)"), inline,
+        query(means), plot("mean_ms", "Mean latency (ms)"), inline,
+        query(latency), plot("mean_ms", "Mean latency (ms)"), plot("timed", "Timed calls"), inline,
+        query(f"SELECT sum(output_rejected) FROM {outputs} WHERE project_name='Review'"),
+        number,
+        query(f"SELECT model_name FROM {outputs} "
+              "WHERE project_name='Review' AND model_name='Missing'"),
+        matches, {"action": "stop", "rationale": "", "value": "done"},
+    ])
+    try:
+        run_id = launch(manager, client, {})
+
+        def ask(question):
+            paths.clear()
+            assert client.post(f"/run/{run_id}/reply", json={"content": question}).status_code == 200
+            wait_for_status(client, run_id, "awaiting_user_input")
+            return manager.get_run(run_id)["current_prompt"]
+
+        wait_for_status(client, run_id, "awaiting_user_input")
+        assert "query_evaluations" not in requests[0]
+        saved = {}
+        for question, names in [
+            ("Compare first-response rejection rates by model in Review", ["rejection_pct"]),
+            ("Show that by day", ["rejection_pct-2"]),
+            ("Compare daily latency for models A and B across all calls", ["mean_ms"]),
+            ("Show both mean latency and timed calls", ["mean_ms-2", "timed"]),
+        ]:
+            folder = hub.project("alpha").artifact_dir(EVALUATIONS)
+            relative = folder.relative_to(hub.settings.sandbox.root)
+            files = [f"{relative}/{name}.png" for name in names]
+            assert ask(question) == "\n\n".join(f"![Review]({path})" for path in files)
+            for path in files:
+                response = client.get(f"/files/{path}")
+                assert response.status_code == 200 and response.content.startswith(b"\x89PNG")
+                saved[path] = response.content
+        assert previews == expected
+        assert "plot_evaluations" in requests[2]
+        assert ask("How many outputs were rejected?") == "1 rejected in Review."
+        assert ask("Any responses from model Missing?") == "0 matching responses in Review."
+        assert client.post(f"/run/{run_id}/reply", json={"content": "done"}).status_code == 200
+        wait_for_status(client, run_id, "completed")
+        for path, content in saved.items():
+            assert client.get(f"/files/{path}").content == content
+    finally:
+        manager.shutdown()

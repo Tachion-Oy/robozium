@@ -47,7 +47,7 @@ def test_orchestrator_compacts_with_shed_and_persists_summary(tmp_path):
             {"value": "Keep editing the local file."},
             {"action": "stop", "rationale": "done", "value": "done"},
         ],
-        max_context_tokens=30000,
+        max_context_tokens=32_000,
     )
     deployment = configured_deployment(
         project,
@@ -125,7 +125,7 @@ def test_orchestrator_controls_reach_compaction_provider(tmp_path, control):
         ),
         api_name="test",
         model_name="compaction",
-        max_context_tokens=30000,
+        max_context_tokens=32_000,
         stream=False,
     )
     definition = load_hub().configure_deployment(
