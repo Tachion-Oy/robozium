@@ -300,10 +300,10 @@ folder. Ask for the SQL, a detailed table or a different chart of the latest
 result in the same run.
 
 Call `query_evaluations` without SQL to list available tables, views and
-columns. The tool exposes only definitions published in
-[`views.sql`](src/robozium/analytics/database/sql/views.sql) that match the archive.
-Discovery preserves the last result. Add or rename evaluation sources in that
-schema without editing the tool or the skill.
+columns. Only published [SQL definitions](src/robozium/analytics/database/sql)
+that match the archive are available. Discovery preserves the last result.
+Set table and view names in [relations.py](src/robozium/analytics/database/relations.py).
+The tool and skill discover the published names automatically.
 
 The model output view returns one row per response, including empty and
 rejected responses. Each automatic correction produces another row. Failed

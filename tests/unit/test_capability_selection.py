@@ -862,6 +862,7 @@ def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outc
 
 
 def test_evaluations_conversation(launch_api, outputs):
+    from robozium.analytics import EVALUATIONS
     from robozium.analytics.database.connection import archive, identifier
     from robozium.analytics.skill import DAILY_LATENCY, REJECTION_RATE
 
@@ -869,29 +870,29 @@ def test_evaluations_conversation(launch_api, outputs):
     assert catalogue(client)["evaluations"]["loading"] == "on_demand"
     data = hub.tool_data_dir(hub.settings.sandbox)
     with archive(data) as db, db:
-        db.executescript("""
-            INSERT INTO raw_projects VALUES ('p', 'Review', 0);
-            INSERT INTO dim_project VALUES ('p', 'Review', 0, NULL);
-            INSERT INTO raw_conversations (content, sha256, source_path) VALUES (X'01', 'a', 'a');
-            INSERT INTO raw_conversation_metadata
+        db.executescript(f"""
+            INSERT INTO {relations.RAW_PROJECTS} VALUES ('p', 'Review', 0);
+            INSERT INTO {relations.PROJECT} VALUES ('p', 'Review', 0, NULL);
+            INSERT INTO {relations.RAW_LOGS} (content, sha256, source_path) VALUES (X'01', 'a', 'a');
+            INSERT INTO {relations.METADATA}
                 VALUES ('p', 'c', 1, 6, 'Review', 'agent', 'now', NULL, 'running', 0);
-            INSERT INTO dim_agent VALUES (1, 'agent', 'root', 'agent');
-            INSERT INTO dim_conversation VALUES ('c', 1, 'p', 'now', NULL, 'running', 0);
-            INSERT INTO dim_tool VALUES (1, 'prompt_llm', 'default', 3),
+            INSERT INTO {relations.AGENT} VALUES (1, 'agent', 'root', 'agent');
+            INSERT INTO {relations.CONVERSATION} VALUES ('c', 1, 'p', 'now', NULL, 'running', 0);
+            INSERT INTO {relations.TOOL} VALUES (1, 'prompt_llm', 'default', 3),
                                         (2, 'snapshot_conversations', 'default', 1);
-            INSERT INTO dim_model VALUES (1, 'api', 'A'), (2, 'api', 'B');
-            INSERT INTO fact_tool_calls VALUES
+            INSERT INTO {relations.MODEL} VALUES (1, 'api', 'A'), (2, 'api', 'B');
+            INSERT INTO {relations.TOOL_CALLS} VALUES
                 ('c','e1','a',1,1,'now','succeeded',NULL,NULL),
                 ('c','e2','b',1,4,'now','succeeded',NULL,NULL),
                 ('c','e3','c',1,7,'now','succeeded',NULL,NULL),
                 ('c','e4','d',2,9,'now','succeeded',NULL,NULL);
-            INSERT INTO fact_llm_calls (conversation_id,call_id,tool_call_id,model_id,sequence,
+            INSERT INTO {relations.LLM_CALLS} (conversation_id,call_id,tool_call_id,model_id,sequence,
                                         created_at,status,retries,duration_ms) VALUES
                 ('c','1','a',1,2,'2026-12-01','succeeded',0,300),
                 ('c','2','b',1,5,'2026-12-02','succeeded',0,100),
                 ('c','3','c',2,8,'2026-12-02','succeeded',0,200),
                 ('c','4','d',2,10,'2026-12-02','succeeded',0,400);
-            INSERT INTO fact_messages VALUES
+            INSERT INTO {relations.MESSAGES} VALUES
                 ('c','1',3,'now','error','error',NULL,NULL,'','a'),
                 ('c','2',6,'now','assistant','assistant_action','stop',NULL,'','b');
         """)
@@ -986,7 +987,9 @@ def test_evaluations_conversation(launch_api, outputs):
             ("Compare daily latency for models A and B across all calls", ["mean_ms"]),
             ("Show both mean latency and timed calls", ["mean_ms-2", "timed"]),
         ]:
-            files = [f"projects/alpha/evaluations/{name}.png" for name in names]
+            folder = hub.project("alpha").artifact_dir(EVALUATIONS)
+            relative = folder.relative_to(hub.settings.sandbox.root)
+            files = [f"{relative}/{name}.png" for name in names]
             assert ask(question) == "\n\n".join(f"![Review]({path})" for path in files)
             for path in files:
                 response = client.get(f"/files/{path}")

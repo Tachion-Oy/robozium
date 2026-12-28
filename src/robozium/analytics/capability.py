@@ -15,7 +15,7 @@ from roboz.shed.sandbox import Sandbox
 from roboz.skill import Skill
 from roboz.tooling import Tool
 
-from . import CONVERSATION_ANALYTICS, CONVERSATION_MAINTENANCE
+from . import CONVERSATION_ANALYTICS, CONVERSATION_MAINTENANCE, EVALUATIONS
 from .context import AnalyticsContext
 from .query import EvaluationsContext
 from .skill import evaluations
@@ -46,7 +46,7 @@ class ConversationAnalytics(_AnalyticsCapability):
 
 class Evaluations(_AnalyticsCapability):
     def __init__(self) -> None:
-        super().__init__(name="evaluations", loading=SkillLoading.ON_DEMAND)
+        super().__init__(name=EVALUATIONS, loading=SkillLoading.ON_DEMAND)
 
     def build(self, agent: DeployableAgent, pipe: EventPipe) -> tuple[Skill, ...]:
         return (evaluations(EvaluationsContext(self.context(agent, pipe))),)
