@@ -299,7 +299,13 @@ to expand it or open the original PNG in the current project's `evaluations/`
 folder. Ask for the SQL, a detailed table or a different chart of the latest
 result in the same run.
 
-`view_llm_outputs` returns one row per model response, including empty and
+Call `query_evaluations` without SQL to list available tables, views and
+columns. The tool exposes only definitions published in
+[`views.sql`](src/robozium/analytics/database/sql/views.sql) that match the archive.
+Discovery preserves the last result. Add or rename evaluation sources in that
+schema without editing the tool or the skill.
+
+The model output view returns one row per response, including empty and
 rejected responses. Each automatic correction produces another row. Failed
 and incomplete provider calls remain in `fact_llm_calls`. The next analytics
 sync adds the view to existing databases. It reads current facts on each query,
@@ -326,6 +332,7 @@ Missing token counts, timing and finish reasons are NULL. Only the default
 `action`, `reprompts` and `output_rejected`. A later tool execution failure
 does not change an accepted action's outcome.
 
+Replace `{outputs}` with the double-quoted model output source from discovery.
 To compare models on their first response to each prompt, filter on
 `reprompts = 0`. Remove that condition to include corrective responses.
 
@@ -334,7 +341,7 @@ SELECT endpoint, model_name, count(*) AS outputs,
        round(100.0 * avg(output_rejected), 2) AS rejection_pct,
        round(avg(duration_ms)) AS avg_latency_ms,
        round(avg(tokens_per_second), 1) AS avg_tokens_per_second
-FROM view_llm_outputs
+FROM {outputs}
 WHERE output_rejected IS NOT NULL AND reprompts = 0
 GROUP BY endpoint, model_name
 ORDER BY rejection_pct;

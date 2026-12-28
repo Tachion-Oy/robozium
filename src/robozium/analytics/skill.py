@@ -8,14 +8,14 @@ from .query import EvaluationsContext, query_evaluations
 REJECTION_RATE = """SELECT endpoint, model_name, count(output_rejected) AS validated,
        sum(output_rejected) AS rejected,
        round(100.0 * avg(output_rejected), 2) AS rejection_pct
-FROM view_llm_outputs
+FROM {outputs}
 WHERE reprompts = 0
 GROUP BY endpoint, model_name
 ORDER BY rejection_pct DESC, endpoint, model_name"""
 
 DAILY_LATENCY = """SELECT date(created_at) AS day, tool_name, tool_type,
        count(duration_ms) AS timed, round(avg(duration_ms), 1) AS mean_ms
-FROM view_llm_outputs
+FROM {outputs}
 GROUP BY day, tool_name, tool_type
 ORDER BY day, tool_name, tool_type"""
 
@@ -26,13 +26,17 @@ def evaluations(ctx: EvaluationsContext) -> Skill:
         description="Compare model corrections, rejection rates, tokens and latency across "
         "project conversations. Answer questions and show inline charts.",
         tools=[query_evaluations(ctx), plot_evaluations(ctx)],
-        instructions=f"""Query the Librarian's hub-wide SQLite data with query_evaluations.
+        instructions=f"""First call query_evaluations without sql to discover the Librarian's current
+hub-wide evaluation tables, views and columns. Use the returned names in SQL.
+Double-quote identifiers and double any embedded double quotes. Replace
+{{outputs}} in the examples with the quoted source of model responses.
+If the schema changes, discover it again.
 Infer the scope from the conversation. Preserve filters on follow-up questions.
 State projects, dates, time zone and metric used. Include provisional conversations
 unless the available columns let you filter as requested. Explain missing data.
 Only use update_conversation_analytics for explicit backfills or rebuilds.
 
-view_llm_outputs has one row per successful model call, including empty responses
+The model output source has one row per successful call, including empty responses
 and each automatic correction. Failed and incomplete provider calls are excluded.
 - TEXT identity fields are conversation_id, project_name (latest name), agent_name,
   agent_type, agent_family, endpoint and model_name.

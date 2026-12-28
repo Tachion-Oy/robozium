@@ -861,8 +861,8 @@ def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outc
             pytest.fail("Previous run did not reconcile on relaunch")
 
 
-def test_evaluations_conversation(launch_api):
-    from robozium.analytics.database.connection import archive
+def test_evaluations_conversation(launch_api, outputs):
+    from robozium.analytics.database.connection import archive, identifier
     from robozium.analytics.skill import DAILY_LATENCY, REJECTION_RATE
 
     hub, _, client = launch_api
@@ -896,17 +896,18 @@ def test_evaluations_conversation(launch_api):
                 ('c','2',6,'now','assistant','assistant_action','stop',NULL,'','b');
         """)
         assert ("2026-12-02", "snapshot_conversations", "default", 1, 400) in db.execute(
-            DAILY_LATENCY
+            DAILY_LATENCY.format(outputs=outputs)
         ).fetchall()
 
-    comparison = REJECTION_RATE.replace("WHERE", "WHERE project_name = 'Review' AND")
-    daily = comparison.replace("SELECT", "SELECT date(created_at) AS day,").replace(
+    scoped = REJECTION_RATE.replace("WHERE", "WHERE project_name = 'Review' AND")
+    comparison = scoped.format(outputs=outputs)
+    daily = scoped.replace("SELECT", "SELECT date(created_at) AS day,").replace(
         "GROUP BY", "GROUP BY day,"
-    )
+    ).format(outputs=outputs)
 
-    latency = """SELECT date(created_at) AS day, model_name, count(duration_ms) AS timed,
+    latency = f"""SELECT date(created_at) AS day, model_name, count(duration_ms) AS timed,
                         avg(duration_ms) AS mean_ms
-                 FROM view_llm_outputs
+                 FROM {outputs}
                  WHERE project_name = 'Review' AND model_name IN ('A', 'B')
                  GROUP BY day, model_name ORDER BY day, model_name"""
     means = latency.replace("count(duration_ms) AS timed,", "")
@@ -922,6 +923,11 @@ def test_evaluations_conversation(launch_api):
 
     def query(sql):
         return {"action": "query_evaluations", "rationale": "count", "sql": sql}
+
+    def compare(result):
+        source = next(name for name, columns in result["sources"].items()
+                      if {"model_name", "reprompts", "output_rejected"} <= set(columns))
+        return query(scoped.format(outputs=identifier(source)))
 
     def plot(metric, title, *, trend=True):
         def call(result):
@@ -951,13 +957,14 @@ def test_evaluations_conversation(launch_api):
 
     manager, client, requests = scripted_api(hub, [
         WAIT, {"action": "evaluations", "rationale": "compare models"},
-        query(comparison), plot("rejection_pct", "Rejected (%)", trend=False), inline,
+        {"action": "query_evaluations", "rationale": "discover sources"},
+        compare, plot("rejection_pct", "Rejected (%)", trend=False), inline,
         query(daily), plot("rejection_pct", "Daily rejections (%)"), inline,
         query(means), plot("mean_ms", "Mean latency (ms)"), inline,
         query(latency), plot("mean_ms", "Mean latency (ms)"), plot("timed", "Timed calls"), inline,
-        query("SELECT sum(output_rejected) FROM view_llm_outputs WHERE project_name='Review'"),
+        query(f"SELECT sum(output_rejected) FROM {outputs} WHERE project_name='Review'"),
         number,
-        query("SELECT model_name FROM view_llm_outputs "
+        query(f"SELECT model_name FROM {outputs} "
               "WHERE project_name='Review' AND model_name='Missing'"),
         matches, {"action": "stop", "rationale": "", "value": "done"},
     ])
