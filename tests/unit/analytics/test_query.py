@@ -21,7 +21,7 @@ def context(tmp_path):
     return EvaluationsContext(AnalyticsContext(sandbox, tmp_path, EventPipe(), Lock()))
 
 
-def test_preview_and_snapshot_include_archived_corrections(context):
+def test_preview_and_snapshot_include_archived_corrections(context, outputs):
     agent = Agent(
         name="reviewer",
         mode=AgentMode.AUTONOMOUS,
@@ -35,8 +35,8 @@ def test_preview_and_snapshot_include_archived_corrections(context):
     )
     agent.invoke()
     assert ingest(context.analytics).imported == 1
-    sql = """SELECT model_name, action, reprompts, output_rejected
-             FROM view_llm_outputs ORDER BY reprompts"""
+    sql = f"""SELECT model_name, action, reprompts, output_rejected
+             FROM {outputs} ORDER BY reprompts"""
     result = query_evaluations(context)(Query(sql=sql), [])
     expected = [("editor", None, 0, 1), ("editor", "stop", 1, 0)]
     assert result.preview == expected
@@ -45,19 +45,19 @@ def test_preview_and_snapshot_include_archived_corrections(context):
     assert json.loads(context.latest.data)["rows"] == [list(row) for row in expected]
 
 
-def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_path):
+def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_path, outputs):
     query = query_evaluations(context)
-    request = Query(sql="SELECT count(*) FROM view_llm_outputs")
+    request = Query(sql=f"SELECT count(*) FROM {outputs}")
     assert "database is missing" in query(request, []).error
     assert not (tmp_path / "conversation_analytics").exists()
     with archive(tmp_path) as db, db:
-        db.execute("DROP VIEW view_llm_outputs")
-    assert "view_llm_outputs is missing" in query(request, []).error
+        db.execute(f"DROP VIEW {outputs}")
+    assert query(request, []).error
     with archive(tmp_path):
         result = query(request, [])
         assert result.preview == [(0,)]
         assert result.row_count == 1
-        empty = query(Query(sql="SELECT model_name FROM view_llm_outputs"), [])
+        empty = query(Query(sql=f"SELECT model_name FROM {outputs}"), [])
         assert empty.columns == ["model_name"]
         assert empty.row_count == 0 and empty.preview == []
 
@@ -71,13 +71,13 @@ def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_
     "SELECT load_extension('example')",
     "PRAGMA user_version",
     "ATTACH ':memory:' AS other",
-    "DELETE FROM view_llm_outputs",
+    "DELETE FROM {outputs}",
     "SELECT 1; SELECT 2",
     "",
 ])
-def test_query_is_limited_to_one_read_of_evaluation_data(context, tmp_path, sql):
+def test_query_is_limited_to_one_read_of_evaluation_data(context, tmp_path, sql, outputs):
     with archive(tmp_path):
-        result = query_evaluations(context)(Query(sql=sql), [])
+        result = query_evaluations(context)(Query(sql=sql.format(outputs=outputs)), [])
     assert result.error and context.latest is None
 
 
@@ -104,3 +104,36 @@ def test_only_success_replaces_the_bounded_snapshot(context, tmp_path):
             assert "aggregate" in query(Query(sql=oversized), []).error
             assert context.latest is snapshot
         assert query(Query(sql="SELECT 1"), []).result_id != result.result_id
+
+
+def test_discovers_published_tables_and_views_without_exposing_other_objects(
+    context, tmp_path, monkeypatch,
+):
+    from robozium.analytics.database import connection
+
+    definitions = tmp_path / "sql"
+    definitions.mkdir()
+    for file in ("raw.sql", "dimensions.sql", "facts.sql", "indexes.sql"):
+        (definitions / file).write_text(connection.schema(file))
+    (definitions / "views.sql").write_text("""
+        CREATE TABLE IF NOT EXISTS "daily totals" (day TEXT, n INTEGER);
+        CREATE VIEW IF NOT EXISTS "new""name" AS SELECT day, n * 2 AS doubled FROM "daily totals";
+    """)
+    monkeypatch.setattr(connection, "files", lambda _: tmp_path)
+    with archive(tmp_path) as db, db:
+        db.execute("""INSERT INTO "daily totals" VALUES ('Monday', 3)""")
+        db.execute("CREATE VIEW private AS SELECT content FROM raw_conversations")
+    query = query_evaluations(context)
+    sql = 'SELECT n, doubled FROM "daily totals" JOIN "new""name" USING(day)'
+    assert query(Query(sql=sql), []).preview == [(3, 6)]
+    saved = context.latest
+    assert query(Query(), []).sources == {
+        "daily totals": ["day", "n"], 'new"name': ["day", "doubled"],
+    }
+    assert query(Query(sql="SELECT * FROM private"), []).error
+    with archive(tmp_path) as db, db:
+        db.execute('DROP VIEW "new""name"')
+        db.execute('CREATE VIEW "new""name" AS SELECT * FROM private')
+    assert query(Query(), []).sources == {"daily totals": ["day", "n"]}
+    assert query(Query(sql='SELECT * FROM "new""name"'), []).error
+    assert context.latest is saved

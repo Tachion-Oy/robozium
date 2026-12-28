@@ -6,6 +6,7 @@ import stat
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from time import monotonic
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ from roboz.models import Empty, Message
 from roboz.tooling.decorators import factory
 
 from .context import AnalyticsContext
+from .database.connection import evaluation_sources, identifier
 
 MAX_BYTES = 2 * 1024 * 1024
 TOO_LARGE = "Narrow or aggregate the query to at most 5,000 rows and 2 MiB."
@@ -39,10 +41,11 @@ class EvaluationsContext:
 
 
 class Query(Empty):
-    sql: str
+    sql: str | None = None
 
 
 class QueryResult(Empty):
+    sources: dict[str, list[str]] | None = None
     result_id: str | None = None
     columns: list[str] | None = None
     row_count: int | None = None
@@ -51,6 +54,7 @@ class QueryResult(Empty):
 
 
 def _authorize(
+    sources: set[str],
     action: int, table: str | None, column: str | None, database: str | None,
     source: str | None,
 ) -> int:
@@ -58,13 +62,13 @@ def _authorize(
         return sqlite3.SQLITE_OK
     if action == sqlite3.SQLITE_FUNCTION and column in FUNCTIONS:
         return sqlite3.SQLITE_OK
-    if action == sqlite3.SQLITE_READ and table == "view_llm_outputs":
+    if action == sqlite3.SQLITE_READ and table in sources:
         if database == "temp" or (database is None and column == ""):
             return sqlite3.SQLITE_OK
     return sqlite3.SQLITE_DENY
 
 
-def _read(ctx: AnalyticsContext, sql: str) -> tuple[Snapshot, QueryResult]:
+def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, QueryResult]:
     path = ctx.tool_data_dir / "conversation_analytics" / "conversations.sqlite3"
     if path.parent.is_symlink():
         raise ValueError("Invalid analytics folder.")
@@ -73,10 +77,6 @@ def _read(ctx: AnalyticsContext, sql: str) -> tuple[Snapshot, QueryResult]:
         raise ValueError("Invalid analytics database.")
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("PRAGMA trusted_schema = OFF")
-        if not db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='view' AND name='view_llm_outputs'"
-        ).fetchone():
-            raise ValueError("Evaluation view view_llm_outputs is missing.")
         deadline = monotonic() + 30
 
         def interrupted() -> bool:
@@ -85,10 +85,28 @@ def _read(ctx: AnalyticsContext, sql: str) -> tuple[Snapshot, QueryResult]:
 
         db.set_progress_handler(interrupted, 10000)
         queried_at = datetime.now(UTC).isoformat()
-        db.execute("CREATE TEMP TABLE view_llm_outputs AS SELECT * FROM main.view_llm_outputs")
+        db.execute("BEGIN")
+        sources: dict[str, list[str]] = {}
+        for name, kind, definition in evaluation_sources():
+            if not db.execute(
+                "SELECT 1 FROM sqlite_schema WHERE name=? AND type=? AND sql=?",
+                (name, kind, definition),
+            ).fetchone():
+                continue
+            quoted = identifier(name)
+            cursor = db.execute(f"SELECT * FROM main.{quoted} LIMIT 0")
+            sources[name] = [column[0] for column in cursor.description]
+        if not sources:
+            raise ValueError("No current evaluation tables or views. Update the analytics archive.")
+        if sql is None:
+            return None, QueryResult(sources=sources)
+        for name in sources:
+            quoted = identifier(name)
+            db.execute(f"CREATE TEMP TABLE {quoted} AS SELECT * FROM main.{quoted}")
+        db.execute("COMMIT")
         db.execute("PRAGMA query_only = ON")
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_BYTES)
-        db.set_authorizer(_authorize)
+        db.set_authorizer(partial(_authorize, set(sources)))
         cursor = db.execute(sql)
         if not cursor.description:
             raise ValueError("Provide one SELECT query.")
@@ -116,7 +134,8 @@ def _read(ctx: AnalyticsContext, sql: str) -> tuple[Snapshot, QueryResult]:
 
 @factory
 def query_evaluations(input: Query, messages: list[Message], ctx: EvaluationsContext) -> QueryResult:
-    """Run one SQLite SELECT over view_llm_outputs. Preview up to 20 rows and retain
+    """Omit sql to list available evaluation tables, views and columns without replacing
+    the saved result. Run one SQLite SELECT over those sources to preview up to 20 rows and retain
     the complete latest successful result for plot_evaluations in this run.
     """
     ctx.analytics.check_stop()
@@ -129,5 +148,6 @@ def query_evaluations(input: Query, messages: list[Message], ctx: EvaluationsCon
     except (sqlite3.Error, OSError, ValueError, TypeError) as error:
         ctx.analytics.check_stop()
         return QueryResult(error=f"Evaluation query failed: {error}")
-    ctx.latest = snapshot
+    if snapshot is not None:
+        ctx.latest = snapshot
     return result
