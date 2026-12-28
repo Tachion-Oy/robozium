@@ -58,15 +58,18 @@ def index(db: sqlite3.Connection, source: Source) -> dict:
     digest = sha256(content).hexdigest()
     converted = store(db, content, digest, f"recovered/{cid}.json")
     audit["converted_sha256"] = digest
-    if audit["version"] == 6:
-        updated = db.execute(
+    existing = db.execute(
+        f"SELECT raw_id FROM {r.METADATA} WHERE conversation_id = ?", (cid,)
+    ).fetchone()
+    if existing is None:
+        insert_metadata(db, converted, source.project, header, header.status == "running")
+    elif audit["version"] == 6 and existing == (original,):
+        db.execute(
             f"UPDATE {r.METADATA} SET raw_id = ? WHERE conversation_id = ? AND raw_id = ?",
             (converted, cid, original),
         )
-        if updated.rowcount != 1:
-            raise ValueError("Unexpected v6 source")
     else:
-        insert_metadata(db, converted, source.project, header, header.status == "running")
+        raise ValueError("Conflicting indexed conversation")
     return audit
 
 

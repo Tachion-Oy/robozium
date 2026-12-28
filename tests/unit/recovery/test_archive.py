@@ -65,9 +65,27 @@ def test_rebuild_uses_converted_bytes_and_preserves_input(tmp_path):
             ]
             assert db.execute(f"SELECT call_id FROM {r.LLM_CALLS}").fetchall() == [("original",)]
             assert (content,) in db.execute(f"SELECT content FROM {r.RAW_LOGS}").fetchall()
+            native = db.execute(
+                f"SELECT content FROM {r.RAW_LOGS} JOIN {r.METADATA} USING(raw_id)"
+            ).fetchone()[0]
+            original_rows = db.execute(f"SELECT * FROM {r.OUTPUTS}").fetchall()
     assert manifests[0] == manifests[1]
     assert live.read_bytes() == before
     assert log.read_bytes() == content
+
+    extra = tmp_path / "extra"
+    v6 = extra / log.relative_to(copy).with_name("another.json")
+    v6.parent.mkdir(parents=True)
+    record = json.loads(native)
+    record["conversation_id"] = "another"
+    v6.write_text(json.dumps(record))
+    combined = tmp_path / "combined"
+    stats = recover(tmp_path / "first", combined, trash, [extra], [])
+    assert stats == dict(recovered=1, conversations=2, calls=2, outputs=2)
+    with read_archive(combined / tool_folder()) as db:
+        assert db.execute(
+            f"SELECT * FROM {r.OUTPUTS} WHERE conversation_id = 'run'"
+        ).fetchall() == original_rows
 
 
 def test_failure_never_publishes_partial_database(tmp_path):
