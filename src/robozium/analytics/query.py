@@ -117,7 +117,7 @@ def _read(ctx: AnalyticsContext, sql: str) -> tuple[Snapshot, QueryResult]:
 @factory
 def query_evaluations(input: Query, messages: list[Message], ctx: EvaluationsContext) -> QueryResult:
     """Run one SQLite SELECT over view_llm_outputs. Preview up to 20 rows and retain
-    the complete latest successful result for save_evaluation_report in this run.
+    the complete latest successful result for plot_evaluations in this run.
     """
     ctx.analytics.check_stop()
     try:
