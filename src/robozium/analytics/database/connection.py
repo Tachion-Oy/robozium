@@ -14,6 +14,20 @@ def schema(name: str) -> str:
     return files("robozium.analytics.database").joinpath("sql", name).read_text(encoding="utf-8")
 
 
+def identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def evaluation_sources() -> list[tuple[str, str, str]]:
+    """Let SQLite identify the tables and views published by the evaluation schema."""
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript(schema("views.sql"))
+        return db.execute(
+            "SELECT name, type, sql FROM sqlite_schema "
+            "WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*'"
+        ).fetchall()
+
+
 def create_tables(db: sqlite3.Connection) -> None:
     db.executescript(schema("dimensions.sql"))
     db.executescript(schema("facts.sql"))

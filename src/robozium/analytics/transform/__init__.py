@@ -3,7 +3,13 @@
 import sqlite3
 from collections.abc import Callable
 
-from ..database.connection import create_indexes_and_views, create_tables, schema
+from ..database.connection import (
+    create_indexes_and_views,
+    create_tables,
+    evaluation_sources,
+    identifier,
+    schema,
+)
 from ..models import Ingestion, InvalidConversation, Totals
 from .aggregates import refresh_project, refresh_tools, totals
 from .facts import insert_facts
@@ -15,6 +21,9 @@ def rebuild(
 ) -> Totals:
     """Replace all derived tables in one transaction, even across schema changes."""
     with db:
+        for name, kind, _ in evaluation_sources():
+            if kind == "view":
+                db.execute(f"DROP VIEW IF EXISTS {identifier(name)}")
         db.executescript(schema("reset.sql"))
         create_tables(db)
         refresh_project(db)

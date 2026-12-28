@@ -1,4 +1,3 @@
-DROP VIEW IF EXISTS view_llm_outputs;
 DROP TABLE IF EXISTS fact_messages;
 DROP TABLE IF EXISTS fact_llm_calls;
 DROP TABLE IF EXISTS fact_tool_calls;

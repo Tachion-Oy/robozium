@@ -20,7 +20,7 @@ from robozium.analytics.transform import rebuild
 from robozium.api.run_manager import chat_log_sinks
 
 
-def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
+def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path, outputs):
     sandbox = Sandbox(tmp_path).for_project("reviews")
     logs = sandbox.logs
     pipe = EventPipe(event_sinks=chat_log_sinks(logs, "reviewer"))
@@ -78,8 +78,8 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
             and event["data"]["model"] in {"writer", "editor"}
         ]
         assert db.execute(
-            """SELECT tool_name, model_name, action, reprompts, output_rejected, count(*)
-               FROM view_llm_outputs GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3"""
+            f"""SELECT tool_name, model_name, action, reprompts, output_rejected, count(*)
+               FROM {outputs} GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3"""
         ).fetchall() == [
             ("prompt_llm", "mock", "revise", 0, 0, 2),
             ("prompt_llm", "mock", "stop", 0, 0, 1),
@@ -90,7 +90,7 @@ def test_real_agent_repeated_tool_with_two_models_per_invocation(tmp_path):
 
 
 @pytest.mark.parametrize("exhausted", [False, True])
-def test_output_view_tracks_automatic_corrections(tmp_path, exhausted):
+def test_output_view_tracks_automatic_corrections(tmp_path, exhausted, outputs):
     sandbox = Sandbox(tmp_path).for_project("reviews")
     responses = ["", "invalid JSON", {"action": "missing", "rationale": "try"}]
     if exhausted:
@@ -114,8 +114,8 @@ def test_output_view_tracks_automatic_corrections(tmp_path, exhausted):
     assert ingest(ctx).imported == 1
     with archive(ctx.tool_data_dir) as db:
         results = db.execute(
-            """SELECT action, provider_retries, reprompts, output_rejected
-               FROM view_llm_outputs ORDER BY reprompts"""
+            f"""SELECT action, provider_retries, reprompts, output_rejected
+               FROM {outputs} ORDER BY reprompts"""
         ).fetchall()
         expected = [(None, 0, i, 1) for i in range(5 if exhausted else 3)]
         if not exhausted:
@@ -225,7 +225,7 @@ def test_v5_is_raw_only_and_v6_preserves_failures_and_counts_retries_once(tmp_pa
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
+def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path, outputs):
     sandbox = Sandbox(tmp_path).for_project("cancel")
     _write_run(sandbox, "first")
     ctx = AnalyticsContext(sandbox, tmp_path / "tool-data", EventPipe(), Lock())
@@ -245,7 +245,7 @@ def test_cancelled_rebuild_preserves_previous_facts_and_new_archive(tmp_path):
             ("first",), ("second",)
         ]
         assert db.execute("SELECT count(*) FROM raw_conversations").fetchone() == (2,)
-        assert db.execute("SELECT count(*) FROM view_llm_outputs").fetchone() == (2,)
+        assert db.execute(f"SELECT count(*) FROM {outputs}").fetchone() == (2,)
         assert rebuild(db, report, lambda: None) == Totals(2, 2, 2, 2)
 
 
@@ -351,7 +351,7 @@ def test_reused_call_id_does_not_merge_two_invocations(tmp_path, event):
 
 
 @pytest.mark.parametrize("status", ["running", "failed"])
-def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, status):
+def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, status, outputs):
     sandbox = Sandbox(tmp_path).for_project("review")
     path = _write_run(sandbox, "review")
     document = json.loads(path.read_bytes())
@@ -367,7 +367,7 @@ def test_unfinished_and_failed_calls_keep_identity_without_usage(tmp_path, statu
     with archive(ctx.tool_data_dir) as db:
         assert rebuild(db, report, lambda: None) == Totals(1, 0, 1, 1)
         assert report.errors == 0
-        assert db.execute("SELECT * FROM view_llm_outputs").fetchall() == []
+        assert db.execute(f"SELECT * FROM {outputs}").fetchall() == []
         interrupted = status == "running"
         outcome = "incomplete" if interrupted else "failed"
         assert db.execute(

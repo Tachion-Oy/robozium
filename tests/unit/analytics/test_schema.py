@@ -104,9 +104,9 @@ def test_message_and_model_cannot_use_another_conversations_invocation(database)
         """)
 
 
-def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_path):
+def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_path, outputs):
     with archive(tmp_path) as db, db:
-        db.execute("DROP VIEW view_llm_outputs")
+        db.execute(f"DROP VIEW {outputs}")
         db.execute("INSERT INTO dim_tool VALUES (44, 'generate', 'active', 12)")
         db.execute("INSERT INTO raw_projects VALUES ('p', 'Demo', 0)")
         db.execute("INSERT INTO dim_project VALUES ('p', 'Demo', 0, 'start')")
@@ -114,20 +114,20 @@ def test_opening_archive_creates_schema_and_preserves_existing_dimensions(tmp_pa
         assert db.execute("SELECT * FROM dim_tool").fetchall() == [(44, "generate", "active", 12)]
         assert db.execute("SELECT * FROM dim_project").fetchall() == [("p", "Demo", 0, "start")]
         assert db.execute("PRAGMA index_info(messages_in_order)").fetchall()
-        assert db.execute("SELECT * FROM view_llm_outputs").fetchall() == []
+        assert db.execute(f"SELECT * FROM {outputs}").fetchall() == []
 
 
-def test_only_rebuild_replaces_existing_view_definition(tmp_path):
+def test_only_rebuild_replaces_existing_view_definition(tmp_path, outputs):
     with archive(tmp_path) as db, db:
-        db.execute("DROP VIEW view_llm_outputs")
-        db.execute("CREATE VIEW view_llm_outputs AS SELECT 1 AS old_column")
+        db.execute(f"DROP VIEW {outputs}")
+        db.execute(f"CREATE VIEW {outputs} AS SELECT 1 AS old_column")
     with archive(tmp_path) as db:
-        assert db.execute("SELECT old_column FROM view_llm_outputs").fetchone() == (1,)
+        assert db.execute(f"SELECT old_column FROM {outputs}").fetchone() == (1,)
         rebuild(db, Ingestion(), lambda: None)
-        assert db.execute("SELECT output_rejected FROM view_llm_outputs").fetchall() == []
+        assert db.execute(f"SELECT output_rejected FROM {outputs}").fetchall() == []
 
 
-def test_output_view_matches_only_the_first_outcome_within_each_call(database):
+def test_output_view_matches_only_the_first_outcome_within_each_call(database, outputs):
     database.executescript("""
         UPDATE dim_tool SET name = 'prompt_llm', tool_type = 'default';
         INSERT INTO fact_tool_calls VALUES
@@ -149,9 +149,9 @@ def test_output_view_matches_only_the_first_outcome_within_each_call(database):
             ('b', 'reply', 4, 'now', 'error', 'error', NULL, '', 'invocation');
     """)
     assert database.execute(
-        """SELECT conversation_id, created_at, action, provider_retries, reprompts,
+        f"""SELECT conversation_id, created_at, action, provider_retries, reprompts,
                   output_rejected, tokens_per_second
-           FROM view_llm_outputs ORDER BY conversation_id, created_at"""
+           FROM {outputs} ORDER BY conversation_id, created_at"""
     ).fetchall() == [
         ("a", "later", "stop", 0, 0, 0, None),
         ("a", "start", None, 1, 0, None, 17.5),
@@ -162,14 +162,14 @@ def test_output_view_matches_only_the_first_outcome_within_each_call(database):
         VALUES ('a', 'correction', 4, 'now', 'error', 'error', NULL, NULL, '', 'invocation')
     """)
     assert database.execute(
-        "SELECT * FROM view_llm_outputs WHERE created_at = 'start'"
+        f"SELECT * FROM {outputs} WHERE created_at = 'start'"
     ).fetchone() == (
         "a", "Review", "agent", "root", "agent", "now", "start", "endpoint", "model",
         "prompt_llm", "default", None, 20, 7, 2, 400, 17.5, "stop", 1, 0, 1,
     )
     assert database.execute(
-        """SELECT reprompts, typeof(output_rejected), typeof(reprompts)
-           FROM view_llm_outputs WHERE action = 'stop'"""
+        f"""SELECT reprompts, typeof(output_rejected), typeof(reprompts)
+           FROM {outputs} WHERE action = 'stop'"""
     ).fetchone() == (1, "integer", "integer")
 
 
