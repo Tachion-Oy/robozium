@@ -7,20 +7,18 @@ export interface ChartView {
 	colors: string[]
 }
 
+const goldenAngle = 137.508
+
 function assignColors(charts: (EvaluationChart | null)[]) {
 	const names = new Map<string, number>()
-	return charts.map(chart => {
-		if (!chart) return null
-		const used = new Set<number>()
-		const colors = chart.series.map(({ name }) => {
-			let index = name ? names.get(name) ?? names.size % 8 : 0
-			while (used.has(index)) index = (index + 1) % 8
-			used.add(index)
-			if (name) names.set(name, index)
-			return `var(--series-${index})`
-		})
-		return { chart, colors }
-	})
+	function color({ name }: { name: string }) {
+		if (!name) return "var(--series-0)"
+		const index = names.get(name) ?? names.size
+		names.set(name, index)
+		return index < 8 ? `var(--series-${index})`
+			: `oklch(from var(--series-0) l c calc(h + ${index * goldenAngle}))`
+	}
+	return charts.map(chart => chart && { chart, colors: chart.series.map(color) })
 }
 
 export function useCharts(urls: string[]): (ChartView | null)[] | null {

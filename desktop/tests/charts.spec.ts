@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { setNativeViewport, waitForPanelLayout } from "./native"
-import { emit, message, output, prepareRun, start, test } from "./run-fixture"
+import { delta, emit, message, output, prepareRun, start, test } from "./run-fixture"
 
 const folder = "projects/demo/evaluations"
 const bar = {
@@ -80,6 +80,29 @@ test("evaluation charts reflow, switch themes, inspect points and expand in plac
 	await expect.poll(() => group.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 })
 
+test("model colors stay distinct and consistent beyond eight names in a reply", async ({ desktop: { page }, backend }) => {
+	const run = prepareRun(backend)
+	for (const names of ["ABCDEFGH", "IA"]) {
+		const series = Array.from(names, name => ({ name, points: [[0, 1]] }))
+		backend.handlers.set(`GET /files/${folder}/${names}.chart.json`, response =>
+			response.end(JSON.stringify({ ...bar, x: ["testing"], hue: "model", series })))
+	}
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, [markdown("ABCDEFGH"), markdown("IA")].join("  \n")))
+	const swatches = output(page).locator(".chart-key span:first-child")
+	await expect(swatches).toHaveCount(10)
+	for (const theme of ["dark", "light"]) {
+		if (theme === "light") await page.getByRole("button", { name: "Toggle color theme" }).click()
+		await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
+		await waitForPanelLayout(page)
+		const colors = await swatches.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).backgroundColor))
+		expect(colors).not.toContain("rgba(0, 0, 0, 0)")
+		expect(colors[9]).toBe(colors[0])
+		expect(new Set(colors).size).toBe(9)
+	}
+})
+
 test("an invalid chart leaves its neighbors usable and history restores the saved values", async ({ desktop: { page }, backend }) => {
 	const run = prepareRun(backend)
 	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify(bar)))
@@ -95,7 +118,10 @@ test("an invalid chart leaves its neighbors usable and history restores the save
 	await plot.press("ArrowLeft")
 	await expect(plot).toHaveAttribute("aria-valuetext", /gigs.*0/)
 	await panel.getByRole("button", { name: /Expand/ }).click()
-	emit(run.streams[0], message(2, "Next message"))
+	emit(run.streams[0], delta(2, "Streaming reply"))
+	await expect(panel).toContainText("Streaming reply")
+	await expect(page.getByRole("dialog", { name: bar.title })).toBeVisible()
+	emit(run.streams[0], message(3, "Next message", "live"))
 	await expect(panel).toContainText("Next message")
 	await page.keyboard.press("Escape")
 	await expect(panel).toBeFocused()

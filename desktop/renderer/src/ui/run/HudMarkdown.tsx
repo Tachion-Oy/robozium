@@ -220,7 +220,7 @@ function HudFileLink({
 
 function HudParagraph({ children, node }: HudRendererProps) {
 	const fileUrl = useContext(HubFileUrlContext)
-	const items = node?.children?.filter(child => child.type !== "text" || child.value?.trim())
+	const items = node?.children?.filter(child => child.tagName !== "br" && (child.type !== "text" || child.value?.trim()))
 	if (fileUrl && items?.length && items.every(item => item.tagName === "img")) {
 		const sources = items.flatMap(({ properties }) => {
 			const path = chartPath(properties?.src ?? "")
