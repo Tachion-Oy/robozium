@@ -10,6 +10,7 @@ from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
 from robozium.analytics.pipeline import sync_project, update_analytics
 from robozium.api.projects import Project
+from robozium.project_identity import PROJECT_ID_FILE
 
 
 def _write(sandbox: Sandbox, name: str, **labels: str) -> Path:
@@ -78,7 +79,7 @@ def test_duplicate_project_id_is_reported(tmp_path):
     key = str(uuid4())
     for name in ("alpha", "beta"):
         project = sandbox.for_project(name)
-        path = project.project / ".robozium/project.json"
+        path = project.project / PROJECT_ID_FILE
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"project_id": key}))
         _write(project, name)

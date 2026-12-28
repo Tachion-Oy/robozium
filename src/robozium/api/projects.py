@@ -11,7 +11,7 @@ from typing import TypedDict
 from roboz.shed.sandbox import Sandbox
 
 from robozium.api.state import ProjectRunItem, RunStatus
-from robozium.project_identity import ensure_project_id
+from robozium.project_identity import METADATA_DIRECTORY, ensure_project_id
 
 ATTACHMENTS_DIRECTORY = ".robozium-attachments"
 
@@ -57,7 +57,7 @@ class Project:
         return self.sandbox.memory
 
     def _metadata_file(self, name: str) -> Path:
-        path = self.root / ".robozium" / name
+        path = self.root / METADATA_DIRECTORY / name
         if (
             path.parent.is_symlink()
             or path.is_symlink()
