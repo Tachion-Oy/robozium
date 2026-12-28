@@ -108,7 +108,7 @@ def link(run: dict, rows: list[dict]) -> list[str]:
     omitted = []
     filtered = not any(e.get("category") == "tool" and e["kind"] == "started"
                        for e in run["runtime_events"])
-    tied = len({row["sequence"] for row in rows}) < len(rows)
+    tied = run.get("schema_version") == 3 and len({row["sequence"] for row in rows}) < len(rows)
     results: dict[str, deque[dict]] = defaultdict(deque)
     events, messages = [], []
     for i, row in enumerate(rows):
