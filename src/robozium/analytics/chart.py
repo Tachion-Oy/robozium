@@ -7,7 +7,7 @@ import math
 from datetime import UTC, datetime, time
 from io import BytesIO
 from threading import Lock
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from roboz.models import Empty
 
@@ -16,8 +16,8 @@ from .query import Snapshot
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
-_RENDER = Lock()
-CROWDED = "Chart too crowded. Shorten labels or narrow the comparison in SQL."
+_RENDER: Final = Lock()
+CROWDED: Final = "Chart too crowded. Shorten labels or narrow the comparison in SQL."
 
 
 class Chart(Empty, extra="forbid"):
@@ -37,6 +37,13 @@ def _label(value: object, limit: int = 40) -> str:
     if len(text) > limit or not text.isprintable():
         raise ValueError(CROWDED)
     return text
+
+
+def _category(value: object, seen: dict[str, object], limit: int = 40) -> str:
+    label = _label(value, limit)
+    if seen.setdefault(label, value) != value:
+        raise ValueError(f"Ambiguous label {label!r}. Give distinct categories unique labels in SQL.")
+    return label
 
 
 def _time(value: object) -> datetime:
@@ -62,10 +69,12 @@ def _draw(ax: Axes, spec: Chart, snapshot: Snapshot) -> None:
     times: set[datetime] = set()
     series: dict[str, dict[str | datetime, float]] = {}
     categories: dict[str, int] = {}
+    group_labels: dict[str, object] = {}
+    x_labels: dict[str, object] = {}
     for row in data["rows"]:
-        group = _label(row[hue], 30) if hue is not None else ""
+        group = _category(row[hue], group_labels, 30) if hue is not None else ""
         points = series.setdefault(group, {})
-        key = _time(row[x]) if spec.chart == "line" else _label(row[x])
+        key = _time(row[x]) if spec.chart == "line" else _category(row[x], x_labels)
         if isinstance(key, datetime):
             times.add(key)
         else:
@@ -167,7 +176,7 @@ def render_chart(spec: Chart, snapshot: Snapshot) -> bytes:
                 canvas.print_png(output)
                 bounds = ax.get_tightbbox(canvas.get_renderer())
                 if (bounds is None or ax.bbox.width < 600 or ax.bbox.height < 400 or
-                        bounds.width > 1440 or bounds.height > 960):
+                        bounds.width > figure.bbox.width or bounds.height > figure.bbox.height):
                     raise ValueError(CROWDED)
                 return output.getvalue()
             finally:

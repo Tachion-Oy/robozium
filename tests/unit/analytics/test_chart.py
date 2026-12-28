@@ -73,6 +73,8 @@ def test_grouped_bars_align_sparse_series():
 
 @pytest.mark.parametrize("spec,data,error", [
     (BAR, snapshot(), "No matching"),
+    (LINE, snapshot(("2026-01-01", 1, 2), ("2026-01-02", "1", 3)), "Ambiguous"),
+    (BAR.model_copy(update={"hue": "day"}), snapshot(("a", 1, 2), ("b", "1", 3)), "Ambiguous"),
     (BAR, snapshot((1, "A", None)), "unavailable"),
     (BAR, snapshot((1, "A", "12")), "numeric"),
     (BAR, snapshot((1, "A", 1), (2, "A", 2)), "Aggregate"),
