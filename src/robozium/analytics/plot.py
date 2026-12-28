@@ -1,0 +1,113 @@
+"""Publish a chart from the current run's query snapshot."""
+
+import os
+import re
+from contextlib import contextmanager
+from itertools import count
+from pathlib import Path
+from typing import Iterator
+from uuid import uuid4
+
+from roboz.models import Empty, Message
+from roboz.shed.models import GuardFileSingle, GuardStatus, Operation
+from roboz.shed.tools.contexts import GuardContext
+from roboz.shed.tools.guard import guard_items
+from roboz.tooling.decorators import factory
+
+from . import EVALUATIONS
+from .chart import Chart, render_chart
+from .query import EvaluationsContext, Snapshot
+
+
+class Plot(Chart):
+    filename: str
+    result_id: str
+
+
+class PlotResult(Empty):
+    path: str | None = None
+    error: str | None = None
+
+
+@contextmanager
+def _directory(folder: Path) -> Iterator[int]:
+    flags = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
+    root = os.open(folder.parent, flags)
+    try:
+        try:
+            os.mkdir(folder.name, mode=0o700, dir_fd=root)
+        except FileExistsError:
+            pass
+        directory = os.open(folder.name, flags, dir_fd=root)
+    finally:
+        os.close(root)
+    try:
+        yield directory
+    finally:
+        os.close(directory)
+
+
+def _check_create(guard: GuardContext, request: Plot, path: Path) -> None:
+    decision = guard_items(
+        items_to_guard=[GuardFileSingle(operation=Operation.CREATE, location=path, value=Empty())],
+        original_input=request, ctx=guard,
+    )
+    if decision.status != GuardStatus.ALLOWED:
+        raise ValueError(decision.message or "Plot creation denied.")
+
+
+def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
+    name = Path(request.filename)
+    if not re.fullmatch(r"[\w-][\w.-]*\.png", request.filename) or len(name.name.encode()) > 220:
+        raise ValueError("Use a plain PNG filename such as comparison.png.")
+    sandbox = ctx.analytics.sandbox
+    project = sandbox.project
+    folder = sandbox.artifact(EVALUATIONS)
+    if folder != project / EVALUATIONS:
+        raise ValueError("Invalid evaluations folder.")
+    policy = sandbox.permissions()
+    guard = GuardContext(
+        base=policy.base, allow=list(policy.allow), deny=list(policy.deny), ask=list(policy.ask),
+        takes_precedence=policy.takes_precedence, default_verdict=policy.default_verdict,
+        pipe=ctx.analytics.pipe,
+    )
+    _check_create(guard, request, folder)
+    png = render_chart(request, snapshot)
+    ctx.analytics.check_stop()
+    with _directory(folder) as directory:
+        temporary = f".{uuid4().hex}.tmp"
+        _check_create(guard, request, folder / temporary)
+        fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "wb") as file:
+                file.write(png)
+            for index in count(1):
+                ctx.analytics.check_stop()
+                target = folder / (name.name if index == 1 else f"{name.stem}-{index}.png")
+                _check_create(guard, request, target)
+                try:
+                    os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
+                except FileExistsError:
+                    continue
+                return target.relative_to(sandbox.root).as_posix()
+        finally:
+            os.unlink(temporary, dir_fd=directory)
+    raise RuntimeError("Plot filenames exhausted.")
+
+
+@factory
+def plot_evaluations(
+    input: Plot, messages: list[Message], ctx: EvaluationsContext,
+) -> PlotResult:
+    """Plot the latest successful query_evaluations result in this run as a new project PNG.
+    Use exact column names, numeric Y and one row per X and optional hue. Lines need ISO
+    dates or timestamps. Bars keep SQL order. Embed the returned path as ![description](path).
+    """
+    snapshot = ctx.latest
+    if snapshot is None or snapshot.result_id != input.result_id:
+        return PlotResult(error="Use the latest successful query_evaluations result_id.")
+    try:
+        ctx.analytics.check_stop()
+        return PlotResult(path=_publish(ctx, input, snapshot))
+    except (OSError, ValueError, OverflowError) as error:
+        return PlotResult(error=f"Cannot plot evaluations: {error}")
