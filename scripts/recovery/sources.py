@@ -82,6 +82,11 @@ def collect(
         digest = sha256(content).hexdigest()
         if cid != Path(path).stem or record["schema_version"] not in (3, 4, 5, 6):
             raise ValueError(f"Unexpected conversation header: {path}")
+        recorded = record.get("metadata", {}).get("custom", {}).get("project_id")
+        if recorded:
+            if project and recorded != project.project_id:
+                raise ValueError(f"Conflicting project: {cid}")
+            project = projects[recorded]
         if cid in found:
             prior = found[cid]
             if prior.digest != digest or (project and prior.project != project):
@@ -93,7 +98,7 @@ def collect(
 
     for folder, original in months(hub, trash):
         for path, content in files(folder, original):
-            add(content, str(path), names[path.parts[1]])
+            add(content, str(path), names.get(path.parts[1]))
 
     for copy in copies:
         for folder in sorted(copy.glob(LEGACY_LOGS)):
@@ -106,8 +111,8 @@ def collect(
                 raise ValueError("Damaged export")
             add(content, source_path, projects[pid])
 
-    for cid, pid, content, path, ready in db.execute(
-        f"""SELECT m.conversation_id, m.project_id, content, source_path,
+    for cid, pid, content, path, digest, ready in db.execute(
+        f"""SELECT m.conversation_id, m.project_id, content, source_path, sha256,
                    c.conversation_id IS NOT NULL
             FROM {relations.METADATA} m JOIN {relations.RAW_LOGS} USING(raw_id)
             LEFT JOIN {relations.CONVERSATION} c USING(conversation_id)"""
@@ -116,5 +121,7 @@ def collect(
             if cid in found:
                 raise ValueError(f"Already present in analytics: {cid}")
         else:
+            if sha256(content).hexdigest() != digest or Path(path).stem != cid:
+                raise ValueError("Damaged archive")
             add(content, path, projects[pid])
     return found
