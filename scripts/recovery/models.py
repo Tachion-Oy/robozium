@@ -38,6 +38,10 @@ def restore_prompts(run: dict, rows: list[dict], estimates: list[str]) -> list[d
     attempt = None
     repair = None
     for i, row in enumerate(rows):
+        if (repair is not None and row.get("category") == "tool"
+                and row["data"]["tool"] == PROMPT
+                and row["kind"] in ("failed", "cancelled", "interrupted", "timed_out")):
+            attempt = repair = None
         if row.get("category") != "llm" or row["data"].get("call_id") not in successes:
             restored.append(row)
             continue

@@ -74,3 +74,18 @@ def test_unrelated_error_does_not_create_a_retry():
     rows[1]["content"] = "user disconnected"
     with pytest.raises(ValueError, match="reply"):
         convert(source([model(2), model(5)], rows))
+
+
+@pytest.mark.parametrize("kind", ["failed", "cancelled", "interrupted", "timed_out"])
+def test_filtered_rejection_followed_by_terminal_prompt_failure(kind):
+    terminal = dict(category="tool", kind=kind, sequence=5, event_id="e5",
+                    created_at=TIME, data={"tool": "prompt_llm"})
+    events = [model(2), model(4, kind), terminal]
+    data, audit = convert(source(events, filtered()[:2]))
+    run = prepare(data)
+    assert audit["estimated_starts"] == ["c2"]
+    first, second = run.calls
+    assert first.invocation == second.invocation == run.messages[-1].invocation
+    assert first.status == "succeeded"
+    assert second.status == kind
+    assert run.tools[-1].status == kind
