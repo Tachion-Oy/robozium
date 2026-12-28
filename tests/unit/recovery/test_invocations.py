@@ -44,3 +44,24 @@ def test_ambiguous_tool_order_stops_recovery():
     run = dict(conversation_id="run", runtime_events=[event(1, "started"), event(2, "started")])
     with pytest.raises(ValueError, match="Overlapping"):
         link(run, run["runtime_events"])
+
+
+def test_terminal_only_provider_failure_is_paired_by_outcome():
+    failure = dict(sequence=1, category="llm", kind="failed", data={"call_id": "request"})
+    tool = event(2, "failed", "prompt_llm")
+    run = dict(conversation_id="run", schema_version=5, runtime_events=[failure, tool])
+    assert not link(run, run["runtime_events"])
+    assert failure["data"]["tool_call_id"] == tool["data"]["tool_call_id"]
+    tool["kind"] = "cancelled"
+    with pytest.raises(ValueError, match="Unresolved"):
+        link(run, run["runtime_events"])
+
+
+def test_auxiliary_result_without_observed_boundaries():
+    reply = dict(sequence=1, role="user", message_id="m", caller="prompt_user",
+                 created_at="2026-01-02T00:00:02Z")
+    run = dict(conversation_id="run", schema_version=5, runtime_events=[])
+    assert not link(run, [reply])
+    tool, = run["runtime_events"]
+    assert tool["data"]["tool_call_id"] == reply["tool_call_id"]
+    assert tool["sequence"] < reply["sequence"]

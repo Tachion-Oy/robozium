@@ -77,11 +77,11 @@ def generated(cid: str, kind: str, seed: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"robozium/{cid}/{kind}/{seed}"))
 
 
-def result_event(cid: str, message: dict, tool: str, kind: str = "succeeded") -> dict:
+def result_event(cid: str, message: dict, tool: str) -> dict:
     """An auxiliary tool result may be the only recorded evidence of invocation."""
     return dict(
-        category="tool", kind=kind, created_at=message["created_at"],
-        event_id=generated(cid, kind, message["message_id"]),
+        category="tool", kind="succeeded", created_at=message["created_at"],
+        event_id=generated(cid, "result", message["message_id"]),
         data={"tool": tool, "tool_type": role(tool)},
     )
 
@@ -111,6 +111,7 @@ def link(run: dict, rows: list[dict]) -> list[str]:
     for i, row in enumerate(rows):
         row["sequence"] = 2 * i + 2
         if "role" not in row:
+            last = None
             events.append(row)
             data = row["data"]
             if row["category"] == "tool":
@@ -139,6 +140,7 @@ def link(run: dict, rows: list[dict]) -> list[str]:
         caller = row.get("caller")
         kind = row.get("message_kind")
         tool = active or last
+        last = None
         if tied and caller:
             if not results[caller]:
                 raise ValueError("No matching v3 result")
@@ -151,14 +153,14 @@ def link(run: dict, rows: list[dict]) -> list[str]:
                 tool = event["data"]
                 tool["tool_call_id"] = generated(cid, "tool", event["event_id"])
                 events.append(event)
-        if kind not in ("startup_context", "auto_load_banner"):
-            if tool:
-                row["tool_call_id"] = tool["tool_call_id"]
-            elif row["role"] in ("assistant", "user"):
-                omitted.append(row["message_id"])
-                continue
+        if tool and (caller or kind not in ("startup_context", "auto_load_banner")):
+            row["tool_call_id"] = tool["tool_call_id"]
+        elif row["role"] == "assistant" or (
+            row["role"] == "user" and kind not in ("startup_context", "auto_load_banner")
+        ):
+            omitted.append(row["message_id"])
+            continue
         messages.append(row)
-        last = None
     if any(results.values()):
         raise ValueError("Unpaired tool results in v3 timeline")
     run.update(messages=messages, runtime_events=events)
