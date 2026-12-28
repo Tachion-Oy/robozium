@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.7.8 - 2026-12-28
+
+- Ask a project agent to compare model responses across conversations. See
+  how often responses needed correction, how long they took, and how many
+  tokens they used. Ask for the SQL or a table to check the results.
+- Show comparisons as inline bar charts or trends as time series. Follow up
+  to change the grouping or date range. Charts are saved as PNG files in the
+  current project's `evaluations/` folder.
+- Explore the Librarian's published evaluation tables and views with read-only
+  SQL. The model output view separates automatic corrections from provider
+  retries and marks unknown validation outcomes as unavailable.
+
 ## 0.7.7 - 2026-12-25
 
 - Conversation analytics now rebuilds every dimension and fact from the three
