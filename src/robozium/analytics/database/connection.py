@@ -1,4 +1,4 @@
-"""Own one writer for the duration of a hub's update."""
+"""Open the hub archive for read-only access or an exclusive update."""
 
 import fcntl
 import os
@@ -9,6 +9,8 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
+
+from .. import CONVERSATION_ANALYTICS
 
 
 def schema(name: str) -> str:
@@ -62,18 +64,35 @@ def create_indexes_and_views(db: sqlite3.Connection) -> None:
     db.executescript(schema("views.sql"))
 
 
-@contextmanager
-def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
-    directory = tool_data_dir / "conversation_analytics"
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+def archive_path(tool_data_dir: Path, *, create: bool = False) -> Path:
+    directory = tool_data_dir / CONVERSATION_ANALYTICS
+    if create:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.is_symlink():
         raise ValueError("Invalid analytics folder")
-    path = directory / "conversations.sqlite3"
+    return directory / "conversations.sqlite3"
+
+
+def _validate_archive(info: os.stat_result) -> None:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Invalid analytics database")
+
+
+@contextmanager
+def read_archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
+    path = archive_path(tool_data_dir)
+    _validate_archive(path.lstat())
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema = OFF")
+        yield db
+
+
+@contextmanager
+def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
+    path = archive_path(tool_data_dir, create=True)
     flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags, 0o600), "rb+") as handle:
-        info = os.fstat(handle.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-            raise ValueError("Invalid analytics database")
+        _validate_archive(os.fstat(handle.fileno()))
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(sqlite3.connect(path)) as db:
             db.execute("PRAGMA foreign_keys = ON")

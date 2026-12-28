@@ -11,7 +11,7 @@ from roboz.runtime.persistence import mark_conversation_active
 from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.context import AnalyticsContext
-from robozium.analytics.database.connection import archive
+from robozium.analytics.database.connection import archive, archive_path
 from robozium.analytics.pipeline import ingest
 
 
@@ -109,4 +109,4 @@ def test_archive_has_one_writer_and_releases_it_after_failure(tmp_path):
         pytest.fail("two writers")
     with archive(tmp_path) as db:
         assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
-    assert (tmp_path / "conversation_analytics/conversations.sqlite3").stat().st_mode & 0o777 == 0o600
+    assert archive_path(tmp_path).stat().st_mode & 0o777 == 0o600

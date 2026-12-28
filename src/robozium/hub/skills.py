@@ -26,12 +26,14 @@ from typing import Final
 
 from roboz.skill import Skill
 
+from robozium.analytics import CONVERSATION_ANALYTICS
+
 ROBOZIUM_SKILL_NAME: Final[str] = "robozium"
 
 robozium = Skill(
     name=ROBOZIUM_SKILL_NAME,
     description="Robozium orientation, project permissions, Librarian memory, and HUD output.",
-    instructions="""## Robozium orientation
+    instructions=f"""## Robozium orientation
 
 The host selects models, capabilities, sandbox layout, and project persistence
 folders. Roboz and Roboshed supply reusable agent, tool, skill, and deployment
@@ -234,7 +236,7 @@ After the final idle sweep, the Librarian's own last events and updates missed
 on cancellation or shutdown can stay provisional until relaunch. A running log
 left by a crash becomes interrupted. For manual backfill of finished logs
 across the hub, including archived projects, and a rebuild of derived tables,
-use the optional `conversation_analytics` capability in Details.
+use the optional `{CONVERSATION_ANALYTICS}` capability in Details.
 
 Do not duplicate that maintenance by writing your own session summaries or memory
 files. Work in the conversation and let the Librarian maintain persistence. This
@@ -258,7 +260,7 @@ Use an inline `<file>` tag:
 
 Map a file written under:
 
-`{file_tool_base}/relative/path.ext`
+`{{file_tool_base}}/relative/path.ext`
 
 to:
 

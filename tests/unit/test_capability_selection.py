@@ -3,10 +3,8 @@
 import json
 import os
 import shutil
-import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from pathlib import Path
 from threading import Event
 
@@ -23,6 +21,7 @@ from roboz.skill import Skill
 from roboz.tooling.decorators import tool
 from roboz.tools import stop
 
+from robozium.analytics.database.connection import archive_path, read_archive
 from robozium.api.app import create_app
 from robozium.hub.utils import load_hub
 
@@ -591,7 +590,7 @@ def test_tool_added_to_a_waiting_run_is_listed_callable_and_saved(launch_api):
 def test_conversation_analytics_enabled_in_details_updates_shared_database(launch_api):
     hub, _, client = launch_api
     data = hub.tool_data_dir(hub.settings.sandbox)
-    database = data / "conversation_analytics" / "conversations.sqlite3"
+    database = archive_path(data)
     assert catalogue(client)["conversation_analytics"] == {
         "name": "conversation_analytics", "selectable": True, "kind": "tool", "loading": None
     }
@@ -626,7 +625,7 @@ def test_conversation_analytics_enabled_in_details_updates_shared_database(launc
         wait_for_status(client, run_id, "completed")
         assert update["action"] in requests[2]
         assert "skipped_active" in requests[3] and "private-history" not in requests[3]
-        with closing(sqlite3.connect(database)) as db:
+        with read_archive(data) as db:
             assert db.execute(
                 """SELECT name, archived FROM dim_conversation JOIN dim_project USING (project_id)
                    WHERE conversation_id = 'old'"""
@@ -725,10 +724,10 @@ def fast_librarian(monkeypatch):
 
 
 def _observed_logs(hub):
-    path = hub.tool_data_dir(hub.settings.sandbox) / "conversation_analytics/conversations.sqlite3"
-    if not path.exists():
+    data = hub.tool_data_dir(hub.settings.sandbox)
+    if not archive_path(data).exists():
         return {}
-    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
+    with read_archive(data) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'dim_conversation'").fetchone():
             return {}
         return {

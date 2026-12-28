@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from threading import Lock
 
 import pytest
@@ -9,7 +10,7 @@ from roboz.shed.sandbox import Sandbox
 from roboz.tools import stop
 
 from robozium.analytics.context import AnalyticsContext
-from robozium.analytics.database.connection import archive
+from robozium.analytics.database.connection import archive, archive_path, read_archive
 from robozium.analytics.pipeline import ingest
 from robozium.analytics.query import EvaluationsContext, Query, query_evaluations
 from robozium.api.run_manager import chat_log_sinks
@@ -45,11 +46,41 @@ def test_preview_and_snapshot_include_archived_corrections(context, outputs):
     assert json.loads(context.latest.data)["rows"] == [list(row) for row in expected]
 
 
+def test_reader_follows_the_writer_without_creating_or_modifying_storage(tmp_path):
+    data = tmp_path / "relocated #1?data"
+    with pytest.raises(FileNotFoundError), read_archive(data):
+        pytest.fail("Opened a missing archive")
+    assert not data.exists()
+    with archive(data) as writer, read_archive(data) as reader:
+        assert reader.execute("PRAGMA database_list").fetchall() == writer.execute(
+            "PRAGMA database_list"
+        ).fetchall()
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            reader.execute("CREATE TABLE forbidden (x)")
+
+
+@pytest.mark.parametrize("link", ["folder", "symlink", "hardlink"])
+def test_reader_rejects_linked_archives(tmp_path, link):
+    path = archive_path(tmp_path)
+    if link == "folder":
+        path.parent.symlink_to(tmp_path)
+    else:
+        path.parent.mkdir()
+        target = tmp_path / "other"
+        target.touch()
+        if link == "symlink":
+            path.symlink_to(target)
+        else:
+            path.hardlink_to(target)
+    with pytest.raises(ValueError, match="Invalid analytics"), read_archive(tmp_path):
+        pytest.fail("Opened a linked archive")
+
+
 def test_missing_database_and_view_are_reported_without_rebuilding(context, tmp_path, outputs):
     query = query_evaluations(context)
     request = Query(sql=f"SELECT count(*) FROM {outputs}")
     assert "database is missing" in query(request, []).error
-    assert not (tmp_path / "conversation_analytics").exists()
+    assert not archive_path(tmp_path).parent.exists()
     with archive(tmp_path) as db, db:
         db.execute(f"DROP VIEW {outputs}")
     assert query(request, []).error

@@ -2,8 +2,6 @@
 
 import json
 import sqlite3
-import stat
-from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -14,7 +12,7 @@ from roboz.models import Empty, Message
 from roboz.tooling.decorators import factory
 
 from .context import AnalyticsContext
-from .database.connection import evaluation_sources, identifier
+from .database.connection import evaluation_sources, identifier, read_archive
 
 MAX_BYTES = 2 * 1024 * 1024
 TOO_LARGE = "Narrow or aggregate the query to at most 5,000 rows and 2 MiB."
@@ -69,14 +67,7 @@ def _authorize(
 
 
 def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, QueryResult]:
-    path = ctx.tool_data_dir / "conversation_analytics" / "conversations.sqlite3"
-    if path.parent.is_symlink():
-        raise ValueError("Invalid analytics folder.")
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-        raise ValueError("Invalid analytics database.")
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-        db.execute("PRAGMA trusted_schema = OFF")
+    with read_archive(ctx.tool_data_dir) as db:
         deadline = monotonic() + 30
 
         def interrupted() -> bool:
