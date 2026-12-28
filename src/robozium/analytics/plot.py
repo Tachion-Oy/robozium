@@ -102,9 +102,10 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
 def plot_evaluations(
     input: Plot, messages: list[Message], ctx: EvaluationsContext,
 ) -> PlotResult:
-    """Plot the latest successful query_evaluations result in this run as a new project PNG.
+    """Plot the latest successful query_evaluations result in this run.
+    Save a .chart.json file for the interactive HUD or .png for a requested static export.
     Use exact column names, numeric Y and one row per X and optional hue. Lines need ISO
-    dates or timestamps. Bars keep SQL order. Embed the returned path as ![description](path).
+    dates or timestamps. Bars keep SQL order. Embed each ![description](path) on its own line.
     """
     snapshot = ctx.latest
     if snapshot is None or snapshot.result_id != input.result_id:

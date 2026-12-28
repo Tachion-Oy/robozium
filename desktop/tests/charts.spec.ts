@@ -1,0 +1,104 @@
+import { expect } from "@playwright/test"
+import { setNativeViewport, waitForPanelLayout } from "./native"
+import { emit, message, output, prepareRun, start, test } from "./run-fixture"
+
+const folder = "projects/demo/evaluations"
+const bar = {
+	version: 1, chart: "bar", title: "First-response rejections", x_label: "Project", y_label: "Rejected (%)",
+	hue: null, x: ["testing", "winter-japan", "gigs", "timesheets"],
+	series: [{ name: "", points: [[0, 2.86], [1, 0.17], [2, 0], [3, null]] }],
+}
+const model = "deepseek/deepseek-v4.1-flash-1214"
+const latency = {
+	version: 1, chart: "line", title: "Daily mean latency", x_label: "Day (UTC)", y_label: "Latency (ms)", hue: "model",
+	x: [22, 23, 25, 27, 28].map(day => `2026-12-${day}T00:00:00Z`),
+	series: [
+		{ name: model, points: [[0, 1442], [1, 3136.1], [2, 1924.7], [3, 1308], [4, 1595.8]] },
+		{ name: "gemini-4-neon", points: [[4, 6768]] },
+	],
+}
+const throughput = {
+	...latency, title: "Daily mean throughput", y_label: "Tokens per second",
+	series: [
+		{ name: "gemini-4-neon", points: [[4, 86.5]] },
+		{ name: model, points: [[0, 236.5], [1, 390], [2, 349.5], [3, 318.9], [4, 238.6]] },
+	],
+}
+const markdown = (name: string) => `![${name}](${folder}/${name}.chart.json)`
+
+test("evaluation charts reflow, switch themes, inspect points and expand in place", async ({ desktop: { app, page }, backend }, testInfo) => {
+	const charts = { bar, latency, throughput }
+	for (const [name, data] of Object.entries(charts)) {
+		backend.handlers.set(`GET /files/${folder}/${name}.chart.json`, response => {
+			response.setHeader("Content-Type", "application/json")
+			response.end(JSON.stringify(data))
+		})
+	}
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await setNativeViewport(app, page, 1600, 1000, 1)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, Object.keys(charts).map(markdown).join("\n")))
+	const group = output(page).locator(".chart-group")
+	const figures = group.getByRole("figure")
+	await expect(figures).toHaveCount(3)
+	const plot = figures.nth(1).getByRole("slider")
+	await expect(plot.locator("circle")).toHaveCount(6)
+	await waitForPanelLayout(page)
+	const columns = () => figures.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().left)).size)
+	const color = () => plot.locator("circle").first().evaluate(dot => getComputedStyle(dot).fill)
+	const dark = await color()
+	expect(await columns()).toBe(3)
+	expect(await figures.last().locator("circle").last().evaluate(dot => getComputedStyle(dot).fill)).toBe(dark)
+	await testInfo.attach("dark", { body: await group.screenshot({ animations: "disabled", caret: "hide" }), contentType: "image/png" })
+	const area = plot.locator("rect[fill=transparent]")
+	const width = await area.evaluate(rect => rect.getBoundingClientRect().width)
+	await area.hover({ position: { x: width / 6, y: 30 } })
+	await expect(plot).toHaveAttribute("aria-valuetext", /12-23.*3136.1/)
+	await plot.press("Home")
+	await expect(plot).toHaveAttribute("aria-valuetext", /12-22.*1442/)
+	await plot.press("ArrowRight")
+	await expect(plot).toHaveAttribute("aria-valuetext", /12-23.*3136.1/)
+	const expand = group.getByRole("button", { name: "Expand Daily mean latency" })
+	await expand.click()
+	const dialog = page.getByRole("dialog", { name: latency.title })
+	await expect(dialog).toBeVisible()
+	await expect(dialog.locator("circle")).toHaveCount(6)
+	await expect(dialog.getByRole("slider")).toHaveAttribute("aria-valuetext", /12-28.*6768/)
+	await page.keyboard.press("Escape")
+	await expect(expand).toBeFocused()
+	await page.getByRole("button", { name: "Toggle color theme" }).click()
+	await waitForPanelLayout(page)
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+	await expect(page.locator("html[data-theme-switching]")).toHaveCount(0)
+	await expect.poll(color).not.toBe(dark)
+	await testInfo.attach("light", { body: await group.screenshot({ animations: "disabled", caret: "hide" }), contentType: "image/png" })
+	await setNativeViewport(app, page, 640, 420, 1.25)
+	expect(await columns()).toBe(1)
+	await expect(figures.nth(1)).toContainText(model)
+	expect(backend.requests.filter(r => r.path.endsWith(".chart.json"))).toHaveLength(3)
+	await expect.poll(() => group.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+})
+
+test("an invalid chart leaves its neighbors usable and history restores the saved values", async ({ desktop: { page }, backend }) => {
+	const run = prepareRun(backend)
+	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify(bar)))
+	backend.handlers.set(`GET /files/${folder}/bad.chart.json`, response => response.end('{"version":99}'))
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, [markdown("bad"), markdown("bar")].join("\n")))
+	const panel = output(page)
+	await expect(panel.getByRole("status").filter({ hasText: "bad" })).toContainText("bad — Chart unavailable")
+	const plot = panel.getByRole("slider")
+	await plot.press("End")
+	await expect(plot).toHaveAttribute("aria-valuetext", /timesheets.*N\/A/)
+	await plot.press("ArrowLeft")
+	await expect(plot).toHaveAttribute("aria-valuetext", /gigs.*0/)
+	await panel.getByRole("button", { name: /Expand/ }).click()
+	emit(run.streams[0], message(2, "Next message"))
+	await expect(panel).toContainText("Next message")
+	await page.keyboard.press("Escape")
+	await expect(panel).toBeFocused()
+	await page.getByRole("button", { name: "Previous agent message" }).click()
+	await expect(plot).toContainText("2.86")
+})

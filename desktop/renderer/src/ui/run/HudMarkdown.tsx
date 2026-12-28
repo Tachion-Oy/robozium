@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react"
+import { useContext, type MouseEvent, type ReactNode } from "react"
 import { openExternalLink, openHubFile } from "../../links/open-link"
 import ReactMarkdown from "react-markdown"
 import rehypeRaw from "rehype-raw"
@@ -6,7 +6,9 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import remarkGfm from "remark-gfm"
 import { joinHubPath } from "../../links/hub-path"
 import { resolveHudImageSource } from "../../links/hud-images"
-import { HudImage, HudImageLinkContext } from "./HudImage"
+import { chartPath } from "../../charts/chart-api"
+import { ChartGroup } from "../charts/ChartGroup"
+import { HudImage, HudImageLinkContext, HubFileUrlContext } from "./HudImage"
 
 type HudMarkdownProps = {
 	children: string
@@ -14,6 +16,7 @@ type HudMarkdownProps = {
 }
 
 type HudRendererProps = {
+	node?: HudHastNode
 	children?: ReactNode
 	href?: string
 	src?: string
@@ -22,6 +25,7 @@ type HudRendererProps = {
 }
 
 type HudHastNode = {
+	properties?: { src?: string; alt?: string }
 	type?: string
 	tagName?: string
 	value?: string
@@ -214,6 +218,19 @@ function HudFileLink({
 	)
 }
 
+function HudParagraph({ children, node }: HudRendererProps) {
+	const fileUrl = useContext(HubFileUrlContext)
+	const items = node?.children?.filter(child => child.type !== "text" || child.value?.trim())
+	if (fileUrl && items?.length && items.every(item => item.tagName === "img")) {
+		const sources = items.flatMap(({ properties }) => {
+			const path = chartPath(properties?.src ?? "")
+			return path ? [{ url: fileUrl(path), alt: properties?.alt || "Chart" }] : []
+		})
+		if (sources.length === items.length) return <ChartGroup key={JSON.stringify(sources)} sources={sources} />
+	}
+	return <p className="agent-hud__markdown-p">{children}</p>
+}
+
 const HUD_MARKDOWN_COMPONENTS: Record<
 	string,
 	(props: HudRendererProps) => ReactNode
@@ -234,7 +251,7 @@ const HUD_MARKDOWN_COMPONENTS: Record<
 			</a>
 		)
 	},
-	p: ({ children }) => <p className="agent-hud__markdown-p">{children}</p>,
+	p: HudParagraph,
 	h1: ({ children }) => <h1 className="agent-hud__markdown-h1">{children}</h1>,
 	h2: ({ children }) => <h2 className="agent-hud__markdown-h2">{children}</h2>,
 	h3: ({ children }) => <h3 className="agent-hud__markdown-h3">{children}</h3>,

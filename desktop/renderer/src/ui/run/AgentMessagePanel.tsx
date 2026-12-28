@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import type { ContentType } from "../../hud/hud-display"
+import { ChartViewer } from "../charts/ChartGroup"
 import { HudImageViewer } from "./HudImage"
 import { HudMarkdown } from "./HudMarkdown"
 
@@ -51,7 +52,9 @@ export function AgentMessagePanel({ message }: AgentMessagePanelProps) {
 					</pre>
 				) : (
 					<HudImageViewer returnFocus={scrollRef}>
-						<HudMarkdown key={message.id}>{message.text}</HudMarkdown>
+						<ChartViewer returnFocus={scrollRef}>
+							<HudMarkdown key={message.id}>{message.text}</HudMarkdown>
+						</ChartViewer>
 					</HudImageViewer>
 				)}
 			</div>

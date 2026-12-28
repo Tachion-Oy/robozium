@@ -26,6 +26,7 @@ TypeScript hooks, contracts and state live in the matching folders outside `ui/`
 | `credentials/` | Secrets status, the unlock request and password prompt, and the locked-secrets notice. |
 | `attachments/` | Image and PDF staging requests for a run's next reply, and the reply's attachment queue. |
 | `dictation/` | Microphone recording, the audio level, and transcription requests. |
+| `charts/` | Evaluation chart file validation and grouped loading for HUD messages. |
 | `links/` | Opening agent links through the desktop bridge, and reporting failures. |
 | `feedback/` | Notifications any owner can raise. |
 | `theme/` | The document theme and saving it through the bridge. |
@@ -48,6 +49,7 @@ TypeScript hooks, contracts and state live in the matching folders outside `ui/`
 | `environment/useEnvironmentMutations` | One write to the saved settings at a time, and whether a restart is needed | Save, import, remove, key file, reset |
 | `dependencies/useDependencies` | The monitor's records with the desktop's host-service states, loading and load failure, and one Check Now at a time | Records and host services (IPC) read when the view opens, check |
 | `credentials/useCredentials` | The backend's secrets status (available, locked), whether first-start setup or a restart is required (each locks the HUD: setup on the guide and Environment, a pending restart on Environment), and the open password prompt | Status read, unlock |
+| `charts/useCharts` | A group of saved charts with consistent series colors | Hub files for the chart paragraph, cancelled on unmount |
 | `feedback/notices` | Notifications and their pause/dismiss lifetimes | None |
 | `theme/theme` | The document's theme, applied before first render from the bridge's saved value | Save through `setTheme` (IPC) |
 | `zoom/useZoom` | Whether the zoom can move in or out; main owns the factor and resets it to 100% on every start | Read on each window resize and step through `getZoom`/`zoom` (IPC) |
