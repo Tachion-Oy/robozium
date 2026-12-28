@@ -176,6 +176,37 @@ test("export saves a high-resolution PNG through the desktop dialog", async ({ d
 	}
 })
 
+test("PNG export shapes wrapped Arabic labels one complete line at a time", async ({ desktop: { app, page }, backend }) => {
+	const title = "زمن الاستجابة اليومي ".repeat(9).trim()
+	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify({ ...bar, title })))
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, markdown("bar")))
+	await output(page).getByRole("button", { name: `Expand ${title}` }).click()
+	const dialog = page.getByRole("dialog", { name: title })
+	const lines = await dialog.getByText(title).evaluateHandle(label => {
+		label.style.direction = "rtl"
+		label.style.width = "15em"
+		const drawn: string[] = []
+		const { fillText } = CanvasRenderingContext2D.prototype
+		CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+			if (this.direction === "rtl") drawn.push(text)
+			fillText.call(this, text, x, y)
+		}
+		return drawn
+	})
+	await app.evaluate(({ dialog }) => {
+		dialog.showSaveDialog = async () => ({ canceled: true, filePath: "" })
+	})
+	const save = dialog.getByRole("button", { name: "Export PNG" })
+	await save.click()
+	await expect(save).toBeEnabled()
+	const drawn = await lines.jsonValue()
+	expect(drawn.length).toBeGreaterThan(1)
+	expect(drawn.join(" ")).toBe(title)
+})
+
 test("chart saving rejects invalid bytes and untrusted documents", async ({ desktop: { app, page } }) => {
 	const save = () => page.evaluate(() => window.robozium.saveChartPng(new Uint8Array([0])))
 	await expect(save()).rejects.toThrow("Invalid chart PNG")

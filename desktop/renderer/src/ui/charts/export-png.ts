@@ -3,22 +3,31 @@ function drawLabel(context: CanvasRenderingContext2D, text: Text) {
 	context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
 	context.fillStyle = style.color
 	context.textBaseline = "middle"
+	context.textAlign = "left"
+	context.direction = style.direction === "rtl" ? "rtl" : "ltr"
 	const range = document.createRange()
-	range.selectNodeContents(text)
-	if (range.getClientRects().length <= 1) {
+	let start = 0
+	function drawLine(end: number) {
+		range.setStart(text, start)
+		range.setEnd(text, end)
 		const box = range.getBoundingClientRect()
-		context.fillText(text.data, box.left, box.top + box.height / 2)
-		return
+		context.fillText(range.toString().trimEnd(), box.left, box.top + box.height / 2)
+		start = end
 	}
 
-	let offset = 0
-	for (const { segment } of new Intl.Segmenter().segment(text.data)) {
-		range.setStart(text, offset)
-		offset += segment.length
-		range.setEnd(text, offset)
-		const box = range.getBoundingClientRect()
-		context.fillText(segment, box.left, box.top + box.height / 2)
+	range.selectNodeContents(text)
+	if (range.getClientRects().length > 1) {
+		let middle = Infinity
+		for (const { index, segment } of new Intl.Segmenter().segment(text.data)) {
+			range.setStart(text, index)
+			range.setEnd(text, index + segment.length)
+			const box = range.getBoundingClientRect()
+			if (!box.height) continue
+			if (box.top > middle) drawLine(index)
+			middle = box.top + box.height / 2
+		}
 	}
+	drawLine(text.length)
 }
 
 async function drawTrend(context: CanvasRenderingContext2D, svg: SVGSVGElement) {
