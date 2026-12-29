@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { withDeadline } from "../api/request"
 import { readChart, type EvaluationChart } from "./chart-api"
+import { seriesKey } from "./chart-schema"
 
 export interface ChartView {
 	chart: EvaluationChart
@@ -12,10 +13,10 @@ const goldenAngle = 137.508
 function assignColors(charts: (EvaluationChart | null)[]) {
 	const names = new Map<string, number>()
 	function color(series: { name: string; segment?: string }) {
-		const name = series.segment ? JSON.stringify([series.name, series.segment]) : series.name
-		if (!name) return "var(--series-0)"
-		const index = names.get(name) ?? names.size
-		names.set(name, index)
+		if (!series.name && !series.segment) return "var(--series-0)"
+		const key = seriesKey(series)
+		const index = names.get(key) ?? names.size
+		names.set(key, index)
 		return index < 8 ? `var(--series-${index})`
 			: `oklch(from var(--series-0) l c calc(h + ${index * goldenAngle}))`
 	}
