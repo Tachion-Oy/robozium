@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS {relations.LLM_CALLS} (
     reasoning_tokens INTEGER,
     duration_ms INTEGER,
     finish_reason TEXT,
-    error_type TEXT,
+    error_type TEXT, first_content_ms INTEGER, last_content_ms INTEGER,
     PRIMARY KEY (conversation_id, call_id),
     FOREIGN KEY (conversation_id, tool_call_id)
         REFERENCES {relations.TOOL_CALLS} (conversation_id, tool_call_id)

@@ -1,9 +1,14 @@
 import sqlite3
+from pathlib import Path
 
 import pytest
 
 from robozium.analytics.database import relations
-from robozium.analytics.database.connection import archive
+from robozium.analytics.database.connection import (
+    archive,
+    archive_path,
+    evaluation_sources,
+)
 from robozium.analytics.models import Ingestion
 from robozium.analytics.transform import rebuild
 from robozium.analytics.transform.aggregates import (
@@ -167,6 +172,7 @@ def test_output_view_matches_only_the_first_outcome_within_each_call(database, o
     ).fetchone() == (
         "a", "Review", "agent", "root", "agent", "now", "start", "endpoint", "model",
         "prompt_llm", "default", None, 20, 7, 2, 400, 17.5, "stop", 1, 0, 1,
+        None, None, None, None, None, None,
     )
     assert database.execute(
         f"""SELECT reprompts, typeof(output_rejected), typeof(reprompts)
@@ -189,3 +195,66 @@ def test_targeted_maintenance_preserves_unrelated_totals(database):
     assert database.execute(
         f"SELECT first_conversation_at FROM {relations.PROJECT} ORDER BY project_id"
     ).fetchall() == [("earlier",), ("now",)]
+
+
+@pytest.mark.parametrize("endpoint,output,reasoning,last,visible,speed,ms", [
+    ("openrouter", 8, 3, 300, 5, 20, 50),
+    ("openrouter", 8, 0, 300, 8, 35, 200 / 7),
+    ("openrouter", 8, 7, 300, 1, None, None),
+    ("openrouter", 8, 3, 100, 5, None, None),
+    ("openrouter", 8, None, 300, None, None, None),
+    ("openrouter", 8, 9, 300, None, None, None),
+    ("openrouter", None, None, 300, None, None, None),
+    ("unknown", 8, 3, 300, None, None, None),
+])
+def test_stream_estimates(database, outputs, endpoint, output, reasoning, last, visible, speed, ms):
+    database.execute(f"UPDATE {relations.MODEL} SET endpoint = ?", (endpoint,))
+    database.execute(f"""
+        INSERT INTO {relations.LLM_CALLS}
+            (conversation_id, call_id, tool_call_id, model_id, sequence, created_at, status,
+             retries, token_output, reasoning_tokens, first_content_ms, last_content_ms)
+        VALUES ('a', 'one', 'invocation', 1, 2, 'start', 'succeeded', 0, ?, ?, 100, ?)
+    """, (output, reasoning, last))
+    assert database.execute(f"""
+        SELECT first_content_ms, last_content_ms, stream_duration_ms, visible_tokens,
+               stream_tokens_per_second, stream_ms_per_token FROM {outputs}
+    """).fetchone() == (100, last, last - 100, visible, speed, ms)
+
+
+def test_timing_upgrade_is_atomic_and_preserves_history(tmp_path, outputs):
+    previous = Path(__file__).with_name("previous_outputs.sql").read_text()
+    with archive(tmp_path) as db, db:
+        db.execute(f"DROP VIEW {outputs}")
+        db.execute(f"DROP TABLE {relations.LLM_CALLS}")
+        db.executescript(previous.format(relations=relations))
+        db.executescript(f"""
+            INSERT INTO {relations.RAW_PROJECTS} VALUES ('p', 'Demo', 0);
+            INSERT INTO {relations.PROJECT} VALUES ('p', 'Demo', 0, NULL);
+            INSERT INTO {relations.RAW_LOGS} (content, sha256, source_path) VALUES (X'AB', 'a', 'x');
+            INSERT INTO {relations.METADATA}
+                VALUES ('p', 'c', 1, 6, 'Demo', 'agent', 'now', NULL, 'running', 0);
+            INSERT INTO {relations.AGENT} VALUES (1, 'agent', 'root', 'agent');
+            INSERT INTO {relations.CONVERSATION} VALUES ('c', 1, 'p', 'now', NULL, 'running', 0);
+            INSERT INTO {relations.TOOL} VALUES (1, 'generate', 'active', 1);
+            INSERT INTO {relations.MODEL} VALUES (1, 'openrouter', 'model');
+            INSERT INTO {relations.TOOL_CALLS}
+                VALUES ('c','e','a',1,1,'now','succeeded',NULL,NULL);
+            INSERT INTO {relations.LLM_CALLS}
+                VALUES ('c','call','a',1,2,'now','succeeded',1,10,8,2,400,'stop',NULL);
+            CREATE TABLE calls_by_model (blocked INTEGER);
+        """)
+    with pytest.raises(sqlite3.OperationalError, match="calls_by_model"), archive(tmp_path):
+        pytest.fail("Conflicting index name must abort the upgrade")
+    with sqlite3.connect(archive_path(tmp_path)) as db:
+        assert len(db.execute(f"SELECT * FROM {outputs}").fetchone()) == 21
+        assert len(db.execute(f"SELECT * FROM {relations.LLM_CALLS}").fetchone()) == 14
+        db.execute("DROP TABLE calls_by_model")
+    db.close()
+    with archive(tmp_path) as db:
+        assert evaluation_sources(db)
+        assert db.execute(f"SELECT content FROM {relations.RAW_LOGS}").fetchone() == (b"\xab",)
+        assert db.execute(f"""
+            SELECT duration_ms, tokens_per_second, first_content_ms, last_content_ms,
+                   stream_tokens_per_second FROM {outputs}
+        """).fetchone() == (400, 20.0, None, None, None)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []

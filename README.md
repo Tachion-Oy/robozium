@@ -336,10 +336,23 @@ including provisional conversations. A manual rebuild replaces its definition.
 | `token_input`, `token_output`, `reasoning_tokens` | INTEGER | Provider-reported token counts |
 | `duration_ms` | INTEGER | Elapsed request time including provider retries |
 | `tokens_per_second` | REAL | Output tokens divided by elapsed seconds, NULL for zero duration |
+| `first_content_ms`, `last_content_ms` | INTEGER | Arrival of the successful stream's first and last content, measured from request start including retries |
+| `stream_duration_ms` | INTEGER | Last content time minus first content time |
+| `visible_tokens` | INTEGER | Completion tokens excluding reported reasoning tokens on supported endpoints |
+| `stream_tokens_per_second` | REAL | Estimated streaming speed, (visible tokens − 1) × 1000 / stream duration in ms |
+| `stream_ms_per_token` | REAL | Stream duration in ms / (visible tokens − 1) |
 | `finish_reason` | TEXT | Provider's reason for ending generation |
 | `provider_retries` | INTEGER | Retries within this request |
 | `reprompts` | INTEGER | Earlier rejected outputs in the same default `prompt_llm` invocation |
 | `output_rejected` | INTEGER | 1 for a validation error, 0 for an accepted action, NULL for an unknown outcome |
+
+The next analytics sync upgrades the previous archive transactionally. Existing
+facts and raw logs stay intact. Historical calls without content timestamps have
+no latency or streaming speed. A single chunk can contain many tokens, so speed
+is an estimate. It needs a positive stream duration and at least two visible
+tokens. The view uses [OpenRouter's reported reasoning breakdown](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+and leaves visible counts and speed NULL for missing or inconsistent breakdowns
+and unsupported endpoints.
 
 Missing token counts, timing and finish reasons are NULL. Only the default
 `prompt_llm` tool has action validation, so other tools have NULL for

@@ -20,6 +20,8 @@ class ModelCall(NamedTuple):
     token_output: int | None
     reasoning_tokens: int | None
     duration_ms: int | None
+    first_content_ms: int | None
+    last_content_ms: int | None
     finish_reason: str | None
     error_type: str | None
 
@@ -51,5 +53,6 @@ def calls_for(run: Conversation, tool_ids: Set[str]) -> Iterator[ModelCall]:
             call_id, invocation, endpoint, model, first.sequence, first.created_at,
             last.outcome, sum(event.kind == "retrying" for event in events),
             data.token_input, data.token_output, data.reasoning_tokens,
-            data.duration_ms, data.finish_reason, data.error_type,
+            data.duration_ms, data.first_content_ms, data.last_content_ms,
+            data.finish_reason, data.error_type,
         )

@@ -70,6 +70,8 @@ class RuntimeEventData(BaseModel):
     token_output: int | None = None
     reasoning_tokens: int | None = None
     duration_ms: int | None = None
+    first_content_ms: int | None = None
+    last_content_ms: int | None = None
     finish_reason: str | None = None
     error_type: str | None = None
 
