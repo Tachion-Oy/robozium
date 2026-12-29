@@ -111,8 +111,13 @@
   --series-3: var(--hud-status-opening, #c99aff);
   --series-4: var(--term-red);
   --series-5: var(--hud-status-syncing, var(--term-lime));
-  --series-6: light-dark(#a53678, #ff96cd);
-  --series-7: light-dark(#006983, #51e4d4);
+  --series-6: #ff96cd;
+  --series-7: #51e4d4;
+}
+
+:root[data-theme="light"] :is(.chart-group, .chart-dialog) {
+  --series-6: #a53678;
+  --series-7: #006983;
 }
 
 .chart-group {

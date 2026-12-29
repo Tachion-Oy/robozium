@@ -78,8 +78,9 @@ latest successful result_id in this run. Reuse it for presentation changes.
 For a new aggregation, query again with the same scope. Keep NULL measurements.
 
 Use one observation per X and optional hue. Compare series of the same quantity
-with hue. Plot different metrics in separate images in the same reply.
-Pass result_id and a plain filename such as daily.png with each chart.
+with hue. Plot different metrics in separate charts in the same reply.
+Pass result_id and a plain filename such as daily.chart.json for the HUD.
+Keep full model and project names. Use .png only for requested static exports.
 - For categorical comparisons, order rows in SQL. For the first query use
   chart="bar", x="model_name", y="rejection_pct", hue="endpoint",
   title="First-response rejections", x_label="Model", y_label="Rejected (%)".
@@ -89,6 +90,11 @@ Pass result_id and a plain filename such as daily.png with each chart.
   Omit hue for one series. For daily rates by model, group the first query by
   UTC day and model within an endpoint and use hue="model_name".
 
-Embed each returned path with descriptive alt text, for example
-![Daily rejection rates by model]({projects}/example/{EVALUATIONS}/daily-rejections.png)""",
+Embed each returned chart path with descriptive alt text. Put charts in
+their own paragraph on consecutive lines without blank lines. The HUD
+arranges them and displays their titles. Omit layout tables and duplicate
+captions. Example
+
+![Daily rejections]({projects}/example/{EVALUATIONS}/daily-rejections.chart.json)
+![Daily latency]({projects}/example/{EVALUATIONS}/daily-latency.chart.json)""",
     )

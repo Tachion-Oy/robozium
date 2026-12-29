@@ -294,10 +294,14 @@ Ask the project agent “Which models needed the most corrections last week?”
 and follow up with “Show that by day.” The on-demand `evaluations` skill reads
 the Librarian's latest hub-wide data. Specify a project to narrow the scope.
 The agent answers simple questions directly and can show inline bar charts or
-time-series charts, grouped by model, endpoint, project or tool. Click a preview
-to expand it or open the original PNG in the current project's `evaluations/`
-folder. Ask for the SQL, a detailed table or a different chart of the latest
-result in the same run.
+time-series charts, grouped by model, endpoint, project or tool. Charts adapt
+to the HUD theme and available space. Hover over a chart or focus it and use
+the arrow keys to inspect values. Click to expand it and press Escape to return.
+
+Each chart saves the plotted labels and values in a `.chart.json` file under
+the current project's `evaluations/` folder. Keep the file there to revisit
+the chart in message history. Ask for a PNG export, SQL, a detailed table or a
+different chart of the latest result in the same run.
 
 Call `query_evaluations` without SQL to list available tables, views and
 columns. Only published [SQL definitions](src/robozium/analytics/database/sql)

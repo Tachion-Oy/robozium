@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import type { ContentType } from "../../hud/hud-display"
+import { ChartViewer } from "../charts/ChartGroup"
 import { HudImageViewer } from "./HudImage"
 import { HudMarkdown } from "./HudMarkdown"
 
@@ -43,17 +44,15 @@ export function AgentMessagePanel({ message }: AgentMessagePanelProps) {
 						aria-label={message.illustration.alt}
 					/>
 				) : null}
-				{message.contentType === "plain-text" ? (
-					<pre
-						className="agent-hud__stream-text"
-						aria-live="polite">
-						{message.text}
-					</pre>
-				) : (
-					<HudImageViewer returnFocus={scrollRef}>
-						<HudMarkdown key={message.id}>{message.text}</HudMarkdown>
-					</HudImageViewer>
-				)}
+				<ChartViewer returnFocus={scrollRef}>
+					{message.contentType === "plain-text" ? (
+						<pre className="agent-hud__stream-text" aria-live="polite">{message.text}</pre>
+					) : (
+						<HudImageViewer returnFocus={scrollRef}>
+							<HudMarkdown key={message.id}>{message.text}</HudMarkdown>
+						</HudImageViewer>
+					)}
+				</ChartViewer>
 			</div>
 			<span className="agent-hud__panel-label" aria-hidden="true">Agent</span>
 		</div>
