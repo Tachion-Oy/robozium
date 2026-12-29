@@ -36,3 +36,26 @@ Compare reported counts and the manifest against the source inventory.
 Select the new directory in **Environment → Hub folder** to run evaluations
 from a new project. Keep the original raw logs outside this Hub's project
 tree to avoid importing two versions of the same conversation.
+
+## Stage selected history for the current Hub
+
+Quit Robozium and check that its backend has stopped. Use a fresh private
+sibling directory on the same filesystem as the current Hub.
+
+```sh
+umask 077
+uv run python -m scripts.recovery.migrate \
+  --hub "$ORIGINAL_HUB" --recovery "$NEW_HUB" --work "$WORK"
+```
+
+This leaves both Hubs untouched. `original` contains the offline database
+backup. `candidate` contains a rebuilt database and the minimum project
+inputs for testing sync. Only conversations in the recovery manifest are
+copied from the standalone archive. Check the counts and `backup.json`
+before installing. A failed run can leave an incomplete work directory.
+
+Keep Robozium stopped. Recheck all hashes and current project inputs.
+Move only the listed originals to the corresponding paths under `original`.
+Atomically replace only the analytics database with the candidate. Keep
+the backup. If verification fails, restore the database from a copy of the
+backup and return the logs to their original paths before reopening.

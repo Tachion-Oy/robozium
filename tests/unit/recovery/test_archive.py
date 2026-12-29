@@ -1,13 +1,17 @@
 import json
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from roboz.shed.sandbox import Sandbox
 
 from robozium.analytics.database import relations as r
 from robozium.analytics.database.connection import archive, archive_path, read_archive
 from robozium.analytics.load.metadata import register_project
 from robozium.analytics.models import ProjectSource
-from scripts.recovery.__main__ import recover, tool_folder
+from robozium.project_identity import PROJECT_ID_FILE
+from scripts.recovery.__main__ import MANIFEST, recover, tool_folder
+from scripts.recovery.migrate import CANDIDATE, INVENTORY, ORIGINAL, digest, prepare
 
 
 def inputs(tmp_path):
@@ -58,7 +62,7 @@ def test_rebuild_uses_converted_bytes_and_preserves_input(tmp_path):
         stats = recover(hub, output_hub, trash, [copy], [])
         assert stats == dict(recovered=1, conversations=1, calls=1, outputs=1)
         folder = output_hub / tool_folder()
-        manifests.append((folder / "recovery.jsonl").read_bytes())
+        manifests.append((folder / MANIFEST).read_bytes())
         with read_archive(folder) as db:
             assert db.execute(f"SELECT action, reprompts FROM {r.OUTPUTS}").fetchall() == [
                 ("stop", 0)
@@ -86,6 +90,43 @@ def test_rebuild_uses_converted_bytes_and_preserves_input(tmp_path):
         assert db.execute(
             f"SELECT * FROM {r.OUTPUTS} WHERE conversation_id = 'run'"
         ).fetchall() == original_rows
+
+    check_staging(hub, combined, record, log.relative_to(copy), content, before)
+
+
+def check_staging(hub, combined, record, relative, content, before):
+    tmp_path = hub.parent
+    live = archive_path(hub / tool_folder())
+    sandbox = Sandbox(hub, logs=Path("conversation_logs"))
+    project = sandbox.for_project("sample")
+    identity = project.project / PROJECT_ID_FILE
+    identity.parent.mkdir(parents=True)
+    identity.write_text(json.dumps({"project_id": record["metadata"]["custom"]["project_id"]}))
+    work = tmp_path / "work"
+    assert prepare(sandbox, combined, work) == dict(
+        recovered=1, moves=0, conversations=1, calls=1, outputs=1,
+    )
+    with read_archive(work / CANDIDATE / tool_folder()) as db:
+        assert db.execute(f"SELECT conversation_id FROM {r.OUTPUTS}").fetchall() == [("another",)]
+
+    conflict = hub / relative
+    conflict.parent.mkdir(parents=True)
+    conflict.write_bytes(content)
+    work = tmp_path / "verified"
+    assert prepare(sandbox, tmp_path / "first", work) == dict(
+        recovered=1, moves=1, conversations=1, calls=1, outputs=1,
+    )
+    inventory = json.loads((work / INVENTORY).read_text())
+    assert inventory["logs"] == {str(conflict.relative_to(hub)): digest(conflict)}
+    assert archive_path(work / ORIGINAL / tool_folder()).read_bytes() == before
+    assert live.read_bytes() == before
+    assert conflict.read_bytes() == content
+
+    conflict.write_bytes(content + b" ")
+    with pytest.raises(ValueError, match="Conflicting log"):
+        prepare(sandbox, tmp_path / "first", tmp_path / "changed")
+    assert live.read_bytes() == before
+    assert conflict.read_bytes() == content + b" "
 
 
 def test_failure_never_publishes_partial_database(tmp_path):

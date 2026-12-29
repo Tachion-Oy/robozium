@@ -25,6 +25,7 @@ from robozium.hub import environment
 from .models import convert
 from .sources import Source, collect
 
+MANIFEST: Final = "recovery.jsonl"
 LAYOUT: Final = Path(__file__).resolve().parents[2] / "desktop/src/backend-layout.json"
 
 
@@ -52,25 +53,29 @@ def store(db: sqlite3.Connection, content: bytes, digest: str, path: str) -> int
 
 def index(db: sqlite3.Connection, source: Source) -> dict:
     content, audit = convert(source)
+    audit["converted_sha256"] = save(db, source, content, audit["version"])
+    return audit
+
+
+def save(db: sqlite3.Connection, source: Source, content: bytes, version: int) -> str:
     header = Header.model_validate_json(content)
     cid = header.conversation_id
     original = store(db, source.content, source.digest, source.path)
     digest = sha256(content).hexdigest()
     converted = store(db, content, digest, f"recovered/{cid}.json")
-    audit["converted_sha256"] = digest
     existing = db.execute(
-        f"SELECT raw_id FROM {r.METADATA} WHERE conversation_id = ?", (cid,)
+        f"SELECT raw_id, project_id FROM {r.METADATA} WHERE conversation_id = ?", (cid,)
     ).fetchone()
     if existing is None:
         insert_metadata(db, converted, source.project, header, header.status == "running")
-    elif audit["version"] == 6 and existing == (original,):
+    elif version == 6 and existing == (original, source.project.project_id):
         db.execute(
             f"UPDATE {r.METADATA} SET raw_id = ? WHERE conversation_id = ? AND raw_id = ?",
             (converted, cid, original),
         )
     else:
         raise ValueError("Conflicting indexed conversation")
-    return audit
+    return digest
 
 
 def recover(
@@ -95,7 +100,7 @@ def recover(
             logs = collect(db, hub, trash, copies, dumps)
             if not logs:
                 raise ValueError("No historical logs")
-            with (stage / "recovery.jsonl").open("x") as manifest:
+            with (stage / MANIFEST).open("x") as manifest:
                 for cid in sorted(logs):
                     audit = index(db, logs[cid])
                     manifest.write(json.dumps(audit) + "\n")
