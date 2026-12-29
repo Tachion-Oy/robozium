@@ -1,6 +1,7 @@
 """Open the hub archive for read-only access or an exclusive update."""
 
 import fcntl
+import hashlib
 import os
 import sqlite3
 import stat
@@ -71,6 +72,25 @@ def create_tables(db: sqlite3.Connection) -> None:
     db.executescript(schema(FACTS_SCHEMA))
 
 
+def _upgrade_stream_timing(db: sqlite3.Connection) -> None:
+    """Match the exact SQLite definitions shipped before content timing."""
+    def fingerprint(name: str) -> str | None:
+        row = db.execute(
+            "SELECT sql FROM sqlite_schema WHERE name = ? AND type IN ('table', 'view')",
+            (name,),
+        ).fetchone()
+        return hashlib.sha256(row[0].encode()).hexdigest() if row else None
+
+    previous_table = "729d407f7913c35f21d322f9a0d1afecc60d04c9fc41f4c653729cdc51c7aaea"
+    previous_view = "e3d33bb79c275cfcb8a44c2bd14d74527dfeeadf6ca88cb3159c2fa1288e5fe1"
+    if fingerprint(relations.LLM_CALLS) != previous_table:
+        return
+    if fingerprint(relations.OUTPUTS) == previous_view:
+        db.execute(f"DROP VIEW {relations.OUTPUTS}")
+    db.execute(f"ALTER TABLE {relations.LLM_CALLS} ADD COLUMN first_content_ms INTEGER")
+    db.execute(f"ALTER TABLE {relations.LLM_CALLS} ADD COLUMN last_content_ms INTEGER")
+
+
 def create_indexes_and_views(db: sqlite3.Connection) -> None:
     db.executescript(schema(INDEXES_SCHEMA))
     db.executescript(schema(EVALUATION_SCHEMA))
@@ -111,6 +131,7 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
             db.autocommit = False
             db.executescript(schema(RAW_SCHEMA))
             create_tables(db)
+            _upgrade_stream_timing(db)
             create_indexes_and_views(db)
             db.commit()
             yield db

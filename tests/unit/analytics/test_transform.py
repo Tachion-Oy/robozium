@@ -394,3 +394,20 @@ def test_prepare_retains_natural_keys_without_a_database(tmp_path):
     assert (tool.name, tool.tool_type) == ("generate", "active")
     assert (call.endpoint, call.model, call.retries) == ("model-route", "same", 1)
     assert call.invocation == tool.invocation == prepared.messages[0].invocation
+
+
+def test_ingestion_uses_successful_stream_boundaries(tmp_path, outputs):
+    sandbox = Sandbox(tmp_path).for_project("metrics")
+    path = _write_run(sandbox, "openrouter")
+    data = json.loads(path.read_bytes())
+    for event in data["runtime_events"]:
+        if event["category"] == "llm" and event["kind"] == "succeeded":
+            event["data"].update(first_content_ms=60, last_content_ms=100)
+    path.write_text(json.dumps(data))
+    ctx = AnalyticsContext(sandbox, tmp_path / "data", EventPipe(), Lock())
+    assert ingest(ctx).imported == 1
+    with archive(ctx.tool_data_dir) as db:
+        assert db.execute(f"""
+            SELECT first_content_ms, last_content_ms, stream_duration_ms, visible_tokens,
+                   stream_tokens_per_second, stream_ms_per_token, duration_ms FROM {outputs}
+        """).fetchone() == (60, 100, 40, 5, 100, 10, 111)

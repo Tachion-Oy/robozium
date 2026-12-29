@@ -50,12 +50,13 @@ def _insert(db: sqlite3.Connection, run: PreparedConversation) -> None:
         f"""INSERT INTO {relations.LLM_CALLS}
            (conversation_id, call_id, tool_call_id, model_id, sequence, created_at,
             status, retries, token_input, token_output, reasoning_tokens, duration_ms,
-            finish_reason, error_type)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            finish_reason, error_type, first_content_ms, last_content_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             (cid, c.call_id, c.invocation, model_ids[c.endpoint, c.model],
              c.sequence, c.created_at, c.status, c.retries, c.token_input, c.token_output,
-             c.reasoning_tokens, c.duration_ms, c.finish_reason, c.error_type)
+             c.reasoning_tokens, c.duration_ms, c.finish_reason, c.error_type,
+             c.first_content_ms, c.last_content_ms)
             for c in run.calls
         ),
     )
