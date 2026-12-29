@@ -118,3 +118,15 @@ def test_plots_do_not_follow_links(context, tmp_path):
     (folder / request.filename).symlink_to(target)
     assert save(request, []).path.endswith("/summary-2.chart.json")
     assert not target.exists()
+
+
+def test_bar_and_line_reuse_saved_values_after_archive_changes(context, tmp_path, outputs):
+    request = chart(context, f"SELECT '2026-12-28' AS model, count(*) AS count FROM {outputs}")
+    save = plot_evaluations(context)
+    bar = save(request, [])
+    with archive(tmp_path) as db, db:
+        db.execute(f"DROP VIEW {outputs}")
+        db.execute(f"CREATE VIEW {outputs} AS SELECT 1")
+    line = save(request.model_copy(update={"chart": "line"}), [])
+    for result in (bar, line):
+        assert json.loads((tmp_path / result.path).read_bytes())["series"][0]["points"] == [[0, 0]]

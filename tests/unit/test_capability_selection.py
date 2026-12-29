@@ -864,7 +864,7 @@ def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outc
 def test_evaluations_conversation(launch_api, outputs):
     from robozium.analytics import EVALUATIONS
     from robozium.analytics.database.connection import archive, identifier
-    from robozium.analytics.skill import DAILY_LATENCY, REJECTION_RATE
+    from robozium.analytics.skill import ERROR_RATE
 
     hub, _, client = launch_api
     assert catalogue(client)["evaluations"]["loading"] == "on_demand"
@@ -896,27 +896,24 @@ def test_evaluations_conversation(launch_api, outputs):
                 ('c','1',3,'now','error','error',NULL,NULL,'','a'),
                 ('c','2',6,'now','assistant','assistant_action','stop',NULL,'','b');
         """)
-        assert ("2026-12-02", "snapshot_conversations", "default", 1, 400) in db.execute(
-            DAILY_LATENCY.format(outputs=outputs)
-        ).fetchall()
 
-    scoped = REJECTION_RATE.replace("WHERE", "WHERE project_name = 'Review' AND")
+    scoped = ERROR_RATE.replace("GROUP BY", "WHERE project_name = 'Review' GROUP BY")
     comparison = scoped.format(outputs=outputs)
     daily = scoped.replace("SELECT", "SELECT date(created_at) AS day,").replace(
         "GROUP BY", "GROUP BY day,"
     ).format(outputs=outputs)
 
-    latency = f"""SELECT date(created_at) AS day, model_name, count(duration_ms) AS timed,
+    duration = f"""SELECT date(created_at) AS day, model_name, count(duration_ms) AS timed,
                         avg(duration_ms) AS mean_ms
                  FROM {outputs}
                  WHERE project_name = 'Review' AND model_name IN ('A', 'B')
                  GROUP BY day, model_name ORDER BY day, model_name"""
-    means = latency.replace("count(duration_ms) AS timed,", "")
+    means = duration.replace("count(duration_ms) AS timed,", "")
     with archive(data) as db:
         assert db.execute(comparison).fetchall() == [
             ("api", "A", 2, 1, 50.0), ("api", "B", 0, None, None),
         ]
-        expected = [[list(row) for row in db.execute(sql)] for sql in (comparison, daily, means, latency)]
+        expected = [[list(row) for row in db.execute(sql)] for sql in (comparison, daily, means, duration)]
 
     previews = []
     paths = []
@@ -959,10 +956,10 @@ def test_evaluations_conversation(launch_api, outputs):
     manager, client, requests = scripted_api(hub, [
         WAIT, {"action": "evaluations", "rationale": "compare models"},
         {"action": "query_evaluations", "rationale": "discover sources"},
-        compare, plot("rejection_pct", "Rejected (%)", trend=False), inline,
-        query(daily), plot("rejection_pct", "Daily rejections (%)"), inline,
-        query(means), plot("mean_ms", "Mean latency (ms)"), inline,
-        query(latency), plot("mean_ms", "Mean latency (ms)"), plot("timed", "Timed calls"), inline,
+        compare, plot("error_pct", "Error rate (%)", trend=False), inline,
+        query(daily), plot("error_pct", "Daily error rate"), inline,
+        query(means), plot("mean_ms", "Mean duration (ms)"), inline,
+        query(duration), plot("mean_ms", "Mean duration (ms)"), plot("timed", "Timed calls"), inline,
         query(f"SELECT sum(output_rejected) FROM {outputs} WHERE project_name='Review'"),
         number,
         query(f"SELECT model_name FROM {outputs} "
@@ -982,10 +979,10 @@ def test_evaluations_conversation(launch_api, outputs):
         assert "query_evaluations" not in requests[0]
         saved = {}
         for question, names in [
-            ("Compare first-response rejection rates by model in Review", ["rejection_pct"]),
-            ("Show that by day", ["rejection_pct-2"]),
-            ("Compare daily latency for models A and B across all calls", ["mean_ms"]),
-            ("Show both mean latency and timed calls", ["mean_ms-2", "timed"]),
+            ("Compare error rates by model in Review", ["error_pct"]),
+            ("Show that by day", ["error_pct-2"]),
+            ("Compare daily duration for models A and B across all calls", ["mean_ms"]),
+            ("Show both mean duration and timed calls", ["mean_ms-2", "timed"]),
         ]:
             folder = hub.project("alpha").artifact_dir(EVALUATIONS)
             relative = folder.relative_to(hub.settings.sandbox.root)
