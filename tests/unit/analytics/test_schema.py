@@ -1,13 +1,15 @@
 import sqlite3
-from pathlib import Path
 
 import pytest
 
 from robozium.analytics.database import relations
 from robozium.analytics.database.connection import (
+    PRE_STREAM_TIMING_SCHEMA,
+    STREAM_TIMING_VERSION,
     archive,
     archive_path,
     evaluation_sources,
+    schema,
 )
 from robozium.analytics.models import Ingestion
 from robozium.analytics.transform import rebuild
@@ -221,12 +223,16 @@ def test_stream_estimates(database, outputs, endpoint, output, reasoning, last, 
     """).fetchone() == (100, last, last - 100, visible, speed, ms)
 
 
+def _install_legacy_outputs(db):
+    db.execute(f"DROP VIEW {relations.OUTPUTS}")
+    db.execute(f"DROP TABLE {relations.LLM_CALLS}")
+    db.executescript(schema(PRE_STREAM_TIMING_SCHEMA))
+    db.execute("PRAGMA user_version = 0")
+
+
 def test_timing_upgrade_is_atomic_and_preserves_history(tmp_path, outputs):
-    previous = Path(__file__).with_name("previous_outputs.sql").read_text()
     with archive(tmp_path) as db, db:
-        db.execute(f"DROP VIEW {outputs}")
-        db.execute(f"DROP TABLE {relations.LLM_CALLS}")
-        db.executescript(previous.format(relations=relations))
+        _install_legacy_outputs(db)
         db.executescript(f"""
             INSERT INTO {relations.RAW_PROJECTS} VALUES ('p', 'Demo', 0);
             INSERT INTO {relations.PROJECT} VALUES ('p', 'Demo', 0, NULL);
@@ -246,11 +252,13 @@ def test_timing_upgrade_is_atomic_and_preserves_history(tmp_path, outputs):
     with pytest.raises(sqlite3.OperationalError, match="calls_by_model"), archive(tmp_path):
         pytest.fail("Conflicting index name must abort the upgrade")
     with sqlite3.connect(archive_path(tmp_path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (0,)
         assert len(db.execute(f"SELECT * FROM {outputs}").fetchone()) == 21
         assert len(db.execute(f"SELECT * FROM {relations.LLM_CALLS}").fetchone()) == 14
         db.execute("DROP TABLE calls_by_model")
     db.close()
     with archive(tmp_path) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (STREAM_TIMING_VERSION,)
         assert evaluation_sources(db)
         assert db.execute(f"SELECT content FROM {relations.RAW_LOGS}").fetchone() == (b"\xab",)
         assert db.execute(f"""
@@ -258,3 +266,43 @@ def test_timing_upgrade_is_atomic_and_preserves_history(tmp_path, outputs):
                    stream_tokens_per_second FROM {outputs}
         """).fetchone() == (400, 20.0, None, None, None)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_unversioned_archive_with_timing_columns_is_adopted_once(tmp_path):
+    with archive(tmp_path) as db, db:
+        assert db.execute("PRAGMA user_version").fetchone() == (STREAM_TIMING_VERSION,)
+        db.execute("PRAGMA user_version = 0")
+    for _ in range(2):
+        with archive(tmp_path) as db:
+            assert db.execute("PRAGMA user_version").fetchone() == (STREAM_TIMING_VERSION,)
+            assert evaluation_sources(db)
+
+
+def test_migration_preserves_a_custom_view(tmp_path, outputs):
+    with archive(tmp_path) as db, db:
+        _install_legacy_outputs(db)
+        db.execute(f"DROP VIEW {outputs}")
+        db.execute(f"CREATE VIEW {outputs} AS SELECT 42 AS custom")
+    with archive(tmp_path) as db:
+        assert db.execute(f"SELECT custom FROM {outputs}").fetchone() == (42,)
+        assert db.execute(f"SELECT first_content_ms FROM {relations.LLM_CALLS}").fetchall() == []
+        with pytest.raises(ValueError, match="Rebuild"):
+            evaluation_sources(db)
+
+
+def test_migration_leaves_a_modified_legacy_table_unversioned(tmp_path):
+    with archive(tmp_path) as db, db:
+        _install_legacy_outputs(db)
+        db.execute(f"ALTER TABLE {relations.LLM_CALLS} ADD COLUMN custom TEXT")
+    with archive(tmp_path) as db:
+        columns = [row[1] for row in db.execute(f"PRAGMA table_info({relations.LLM_CALLS})")]
+        assert "custom" in columns
+        assert "first_content_ms" not in columns
+        assert db.execute("PRAGMA user_version").fetchone() == (0,)
+
+
+def test_writer_rejects_an_unknown_schema_version(tmp_path):
+    with archive(tmp_path) as db, db:
+        db.execute("PRAGMA user_version = 99")
+    with pytest.raises(ValueError, match="archive version 99"), archive(tmp_path):
+        pytest.fail("Opened an unsupported archive for writing")

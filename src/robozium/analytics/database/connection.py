@@ -1,7 +1,6 @@
 """Open the hub archive for read-only access or an exclusive update."""
 
 import fcntl
-import hashlib
 import os
 import sqlite3
 import stat
@@ -10,7 +9,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 from .. import CONVERSATION_ANALYTICS
 from ..models import LOG_VERSION
@@ -23,6 +22,8 @@ FACTS_SCHEMA: Final = "facts.sql"
 INDEXES_SCHEMA: Final = "indexes.sql"
 EVALUATION_SCHEMA: Final = "views.sql"
 RESET_SCHEMA: Final = "reset.sql"
+PRE_STREAM_TIMING_SCHEMA: Final = "pre_stream_timing.sql"
+STREAM_TIMING_VERSION: Final = 1
 
 
 def schema(name: str) -> str:
@@ -41,12 +42,18 @@ class EvaluationSource:
     columns: tuple[str, ...]
 
 
-def _definitions(db: sqlite3.Connection) -> set[tuple[str, str, str]]:
+class _Definition(NamedTuple):
+    name: str
+    kind: str
+    sql: str
+
+
+def _definitions(db: sqlite3.Connection) -> set[_Definition]:
     rows = db.execute(
         "SELECT name, type, sql FROM main.sqlite_schema "
         "WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*'"
     )
-    return set(rows)
+    return {_Definition(*row) for row in rows}
 
 
 def evaluation_sources(archive_db: sqlite3.Connection | None = None) -> list[EvaluationSource]:
@@ -72,28 +79,47 @@ def create_tables(db: sqlite3.Connection) -> None:
     db.executescript(schema(FACTS_SCHEMA))
 
 
-def _upgrade_stream_timing(db: sqlite3.Connection) -> None:
-    """Match the exact SQLite definitions shipped before content timing."""
-    def fingerprint(name: str) -> str | None:
-        row = db.execute(
-            "SELECT sql FROM sqlite_schema WHERE name = ? AND type IN ('table', 'view')",
-            (name,),
-        ).fetchone()
-        return hashlib.sha256(row[0].encode()).hexdigest() if row else None
+def _shipped_definitions(filename: str) -> set[_Definition]:
+    with closing(sqlite3.connect(":memory:")) as reference:
+        reference.executescript(schema(filename))
+        return _definitions(reference)
 
-    previous_table = "729d407f7913c35f21d322f9a0d1afecc60d04c9fc41f4c653729cdc51c7aaea"
-    previous_view = "e3d33bb79c275cfcb8a44c2bd14d74527dfeeadf6ca88cb3159c2fa1288e5fe1"
-    if fingerprint(relations.LLM_CALLS) != previous_table:
+
+def _add_stream_timing(db: sqlite3.Connection) -> None:
+    """Only alter the shipped legacy table. Keep any custom view until a rebuild."""
+    existing = _definitions(db)
+    legacy = {entry.kind: entry for entry in _shipped_definitions(PRE_STREAM_TIMING_SCHEMA)}
+    if legacy["table"] not in existing:
         return
-    if fingerprint(relations.OUTPUTS) == previous_view:
+    if legacy["view"] in existing:
         db.execute(f"DROP VIEW {relations.OUTPUTS}")
     db.execute(f"ALTER TABLE {relations.LLM_CALLS} ADD COLUMN first_content_ms INTEGER")
     db.execute(f"ALTER TABLE {relations.LLM_CALLS} ADD COLUMN last_content_ms INTEGER")
 
 
+def _migrate_unversioned_archive(db: sqlite3.Connection) -> None:
+    current_facts = _shipped_definitions(FACTS_SCHEMA)
+    if not current_facts.issubset(_definitions(db)):
+        _add_stream_timing(db)
+        if not current_facts.issubset(_definitions(db)):
+            return
+    db.execute(f"PRAGMA user_version = {STREAM_TIMING_VERSION}")
+
+
 def create_indexes_and_views(db: sqlite3.Connection) -> None:
     db.executescript(schema(INDEXES_SCHEMA))
     db.executescript(schema(EVALUATION_SCHEMA))
+
+
+def _initialize_schema(db: sqlite3.Connection) -> None:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0, STREAM_TIMING_VERSION):
+        raise ValueError(f"Unsupported analytics archive version {version}.")
+    db.executescript(schema(RAW_SCHEMA))
+    create_tables(db)
+    if version == 0:
+        _migrate_unversioned_archive(db)
+    create_indexes_and_views(db)
 
 
 def archive_path(tool_data_dir: Path, *, create: bool = False) -> Path:
@@ -129,9 +155,6 @@ def archive(tool_data_dir: Path) -> Generator[sqlite3.Connection]:
         with closing(sqlite3.connect(path)) as db:
             db.execute("PRAGMA foreign_keys = ON")
             db.autocommit = False
-            db.executescript(schema(RAW_SCHEMA))
-            create_tables(db)
-            _upgrade_stream_timing(db)
-            create_indexes_and_views(db)
+            _initialize_schema(db)
             db.commit()
             yield db
