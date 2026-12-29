@@ -6,7 +6,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from robozium.analytics.chart import Chart, _draw, render_chart
+from robozium.analytics.chart import Chart, _draw, chart_document, render_chart
 from robozium.analytics.query import Snapshot
 
 BAR = Chart(chart="bar", x="model", y="pct", title=r"First $\invalid$ & <all>", y_label="Rate (%)")
@@ -38,6 +38,19 @@ def test_lines_sort_utc_dates_and_break_at_missing_measurements():
     assert (first, last) == (1, 3) and math.isnan(gap)
     assert b.get_ydata().tolist() == [8] and a.get_color() != b.get_color()
     assert [t.get_text() for t in ax.legend_.texts] == ["_A", "B"]
+
+
+def test_hud_series_keep_long_names_utc_order_and_explicit_gaps():
+    model = "deepseek/deepseek-v4.1-flash-1214"
+    data = snapshot(("2026-03-03", model, 3), ("2026-03-02", model, None),
+                    ("2026-03-02T01:00+02:00", model, 1), ("2026-03-01", "B", 8))
+    doc = json.loads(chart_document(LINE, data))
+    assert doc["x"] == ["2026-03-01T00:00:00Z", "2026-03-01T23:00:00Z",
+                        "2026-03-02T00:00:00Z", "2026-03-03T00:00:00Z"]
+    assert doc["series"] == [
+        {"name": model, "points": [[1, 1], [2, None], [3, 3]]},
+        {"name": "B", "points": [[0, 8]]},
+    ]
 
 
 def test_bars_keep_query_order_and_unavailable_values():
@@ -89,6 +102,8 @@ def test_grouped_bars_align_sparse_series():
 def test_actionable_errors(spec, data, error):
     with pytest.raises(ValueError, match=error):
         render_chart(spec, data)
+    with pytest.raises(ValueError, match=error):
+        chart_document(spec, data)
 
 
 def test_concurrent_literal_png_charts_leave_no_open_figures():

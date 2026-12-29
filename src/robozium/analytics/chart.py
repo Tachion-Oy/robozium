@@ -1,9 +1,10 @@
-"""Render SQL observations directly, without statistical estimation or resampling."""
+"""Prepare SQL observations for the HUD or a standalone PNG export."""
 
 from __future__ import annotations
 
 import json
 import math
+from dataclasses import dataclass
 from datetime import UTC, datetime, time
 from io import BytesIO
 from threading import Lock
@@ -56,7 +57,16 @@ def _time(value: object) -> datetime:
     raise ValueError("Use ISO dates or timestamps for line charts, e.g. date(created_at).")
 
 
-def _draw(ax: Axes, spec: Chart, snapshot: Snapshot) -> None:
+@dataclass
+class _Observations:
+    series: dict[str, dict[str | datetime, float]]
+    categories: dict[str, int]
+    times: set[datetime]
+
+
+def _observations(
+    spec: Chart, snapshot: Snapshot, *, category_limit: int, hue_limit: int,
+) -> _Observations:
     data = json.loads(snapshot.data)
     columns = data["columns"]
     if not data["rows"]:
@@ -72,9 +82,9 @@ def _draw(ax: Axes, spec: Chart, snapshot: Snapshot) -> None:
     group_labels: dict[str, object] = {}
     x_labels: dict[str, object] = {}
     for row in data["rows"]:
-        group = _category(row[hue], group_labels, 30) if hue is not None else ""
+        group = _category(row[hue], group_labels, hue_limit) if hue is not None else ""
         points = series.setdefault(group, {})
-        key = _time(row[x]) if spec.chart == "line" else _category(row[x], x_labels)
+        key = _time(row[x]) if spec.chart == "line" else _category(row[x], x_labels, category_limit)
         if isinstance(key, datetime):
             times.add(key)
         else:
@@ -94,7 +104,39 @@ def _draw(ax: Axes, spec: Chart, snapshot: Snapshot) -> None:
     if not any(math.isfinite(v) for points in series.values() for v in points.values()):
         raise ValueError("All measurements unavailable. Select a different metric or scope.")
 
-    _plot(ax, spec, series, categories, times)
+    return _Observations(series, categories, times)
+
+
+def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
+    """Store only plotted fields. An omitted point differs from an explicit NULL gap."""
+    observations = _observations(spec, snapshot, category_limit=256, hue_limit=256)
+    keys: list[str | datetime] = list(observations.categories)
+    keys.extend(sorted(observations.times))
+    document = {
+        "version": 1,
+        "chart": spec.chart,
+        "title": _label(spec.title, 256),
+        "x_label": _label(spec.x if spec.x_label is None else spec.x_label, 256),
+        "y_label": _label(spec.y if spec.y_label is None else spec.y_label, 256),
+        "hue": _label(spec.hue, 256) if spec.hue is not None else None,
+        "x": [k.isoformat().replace("+00:00", "Z") if isinstance(k, datetime) else k for k in keys],
+        "series": [
+            {
+                "name": name,
+                "points": [
+                    (index, None if math.isnan(points[key]) else points[key])
+                    for index, key in enumerate(keys) if key in points
+                ],
+            }
+            for name, points in observations.series.items()
+        ],
+    }
+    return json.dumps(document, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def _draw(ax: Axes, spec: Chart, snapshot: Snapshot) -> None:
+    data = _observations(spec, snapshot, category_limit=40, hue_limit=30)
+    _plot(ax, spec, data.series, data.categories, data.times)
 
 
 def _plot(
