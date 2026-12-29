@@ -15,12 +15,34 @@ FROM {outputs}
 GROUP BY endpoint, model_name
 ORDER BY endpoint, model_name"""
 
-WEEKLY: Final = """SELECT date(created_at, '-6 days', 'weekday 1') AS week, model_name,
-       count(output_rejected) AS validated, sum(output_rejected) AS rejected,
-       round(100.0 * sum(output_rejected) / nullif(count(output_rejected), 0), 2) AS error_pct
-FROM {outputs}
-GROUP BY week, model_name
-ORDER BY week, model_name"""
+WEEKLY: Final = """WITH scoped AS (
+  SELECT date(created_at, '-6 days', 'weekday 1') AS week,
+         CASE WHEN lower(model_name) LIKE '%deepseek%' THEN 'DeepSeek'
+              WHEN lower(model_name) LIKE '%glm%' THEN 'GLM' END AS family,
+         output_rejected, first_content_ms AS latency, stream_tokens_per_second AS speed
+  FROM {outputs}
+), ranked AS (
+  SELECT *, count(latency) OVER w AS nl, count(speed) OVER w AS ns,
+         row_number() OVER (w ORDER BY latency NULLS LAST) AS il,
+         row_number() OVER (w ORDER BY speed NULLS LAST) AS ispeed
+  FROM scoped WHERE family IS NOT NULL
+  WINDOW w AS (PARTITION BY week, family)
+)
+SELECT week, family,
+       count(output_rejected) AS error_pct_n,
+       round(100.0 * sum(output_rejected) / nullif(count(output_rejected), 0), 2) AS error_pct,
+       count(latency) AS latency_ms_n,
+       count(speed) AS speed_tps_n,
+       {metrics}
+FROM ranked
+GROUP BY week, family
+ORDER BY week, family"""
+
+MEDIAN: Final = """avg(latency) FILTER (WHERE il IN ((nl+1)/2, (nl+2)/2)) AS latency_ms,
+       avg(speed) FILTER (WHERE ispeed IN ((ns+1)/2, (ns+2)/2)) AS speed_tps"""
+MEAN: Final = "avg(latency) AS latency_ms, avg(speed) AS speed_tps"
+P95: Final = """max(latency) FILTER (WHERE il = (95*nl+99)/100) AS latency_ms,
+       max(speed) FILTER (WHERE ispeed = (95*ns+99)/100) AS speed_tps"""
 
 
 def evaluations(ctx: EvaluationsContext) -> Skill:
@@ -28,7 +50,7 @@ def evaluations(ctx: EvaluationsContext) -> Skill:
     projects = sandbox.projects.relative_to(sandbox.root)
     return Skill(
         name=EVALUATIONS,
-        description="Compare model error rates, token counts and timing across "
+        description="Compare model error rates, latency and streaming speed across "
         "project conversations. Answer questions and show inline charts.",
         tools=[query_evaluations(ctx), plot_evaluations(ctx)],
         instructions=f"""First call query_evaluations without sql to discover the Librarian's current
@@ -53,7 +75,12 @@ and each automatic correction. Failed and incomplete provider calls are excluded
   accepted action. TEXT finish_reason comes from the provider.
 - INTEGER token_input, token_output, reasoning_tokens and duration_ms may be NULL.
   REAL tokens_per_second uses output tokens and elapsed seconds. INTEGER
-  provider_retries counts retries within that duration.
+  provider_retries counts retries within that duration. These whole-call metrics
+  are available by name. Never substitute them for missing stream measurements.
+- Latency is first_content_ms, time until non-reasoning content including retries.
+  Streaming speed is stream_tokens_per_second, an estimate of visible tokens/s
+  after the first token. Use these per-call fields before aggregating. Missing
+  timings or unreliable usage can leave gaps, especially for historical calls.
 - Error rate is rejected outputs divided by all validated outputs. Count every
   corrective attempt. Four errors followed by success give 4/5 = 80%. For default
   prompt_llm calls output_rejected is 1 for rejection and 0 for acceptance even
@@ -67,9 +94,20 @@ Error rate by endpoint and model
 {ERROR_RATE}
 ```
 
-Weekly comparison (Monday UTC)
+Default comparison for "Compare DeepSeek and GLM weekly" (Monday UTC).
+Adapt the family expressions to the requested models and apply project and date
+filters in scoped. Use medians unless asked otherwise. Keep all successful calls
+for timing. Each metric has its own sample count.
 ```sql
-{WEEKLY}
+{WEEKLY.format(outputs="{outputs}", metrics=MEDIAN)}
+```
+For mean or nearest-rank P95 replace the two median expressions respectively with
+```sql
+{MEAN}
+```
+or
+```sql
+{P95}
 ```
 
 Answer simple questions directly. Give the SQL or a detailed table on request.
@@ -87,9 +125,11 @@ with hue. Plot different metrics in separate charts in the same reply.
 Pass result_id and a plain filename such as daily.chart.json for the HUD.
 Keep full model and project names. For PNG requests, show the chart and
 point the user to Export PNG in the expanded view.
-For weekly comparisons use chart="bar", orientation="vertical", bar_mode="grouped",
-x="week", hue="model_name",
-y="error_pct", title="Weekly error rate", x_label="Week (UTC)", y_label="%".
+For the weekly comparison plot three charts from the same result_id using
+x="week", hue="family", x_label="Week (UTC)" and the same model names throughout.
+- Grouped bar, orientation="vertical", y="error_pct", title="Weekly error rate", y_label="%".
+- Line, y="latency_ms", title="Weekly latency", y_label="ms".
+- Line, y="speed_tps", title="Weekly streaming speed", y_label="tokens/s".
 Use horizontal bars for long category labels. For additive counts such as
 accepted and rejected outputs, group by week, model and outcome in SQL.
 Use segment="outcome" with bar_mode="stacked" for counts or "percent" for shares.
@@ -101,5 +141,7 @@ their own paragraph on consecutive lines without blank lines. The HUD
 arranges them and displays their titles. Omit layout tables and duplicate
 captions. Example
 
-![Weekly error rate]({projects}/example/{EVALUATIONS}/weekly-errors.chart.json)""",
+![Weekly error rate]({projects}/example/{EVALUATIONS}/weekly-errors.chart.json)
+![Weekly latency]({projects}/example/{EVALUATIONS}/weekly-latency.chart.json)
+![Weekly streaming speed]({projects}/example/{EVALUATIONS}/weekly-speed.chart.json)""",
     )

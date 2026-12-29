@@ -205,19 +205,43 @@ def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, publish
     assert context.latest is None
 
 
-def test_weekly_errors_count_corrections_and_use_monday_utc(context, tmp_path):
-    from robozium.analytics.skill import WEEKLY
+@pytest.mark.parametrize("statistic,latency,speed", [
+    ("median", 25, 5), ("mean", 40, 6), ("p95", 100, 11),
+])
+def test_weekly_dashboard_uses_monday_utc_and_independent_samples(
+    context, tmp_path, statistic, latency, speed,
+):
+    from robozium.analytics.skill import MEAN, MEDIAN, P95, WEEKLY
 
-    sql = WEEKLY.format(outputs="""(
-        SELECT '2026-12-28' AS created_at, 'A' AS model_name, 1 AS output_rejected
-        UNION ALL SELECT '2026-12-29', 'A', 1
-        UNION ALL SELECT '2026-12-30', 'A', 1
-        UNION ALL SELECT '2027-01-01', 'A', 1
-        UNION ALL SELECT '2027-01-03T23:59:59Z', 'A', 0
-        UNION ALL SELECT '2027-01-04T01:00+02:00', 'A', NULL
-        UNION ALL SELECT '2027-01-04', 'A', NULL
+    sql = WEEKLY.format(metrics={"median": MEDIAN, "mean": MEAN, "p95": P95}[statistic], outputs="""(
+        SELECT '2026-12-28' AS created_at, 'deepseek/flash' AS model_name, 1 AS output_rejected,
+               100 AS first_content_ms, 2 AS stream_tokens_per_second
+        UNION ALL SELECT '2026-12-29', 'deepseek/flash', 1, 10, NULL
+        UNION ALL SELECT '2026-12-30', 'deepseek/flash', 1, 30, 11
+        UNION ALL SELECT '2027-01-01', 'deepseek/flash', 1, NULL, 5
+        UNION ALL SELECT '2027-01-03T23:59:59Z', 'DeepSeek/Pro', 0, NULL, NULL
+        UNION ALL SELECT '2027-01-04T01:00+02:00', 'DeepSeek/Pro', NULL, 20, NULL
+        UNION ALL SELECT '2027-01-03', 'other', 0, 1000, 12
+        UNION ALL SELECT '2027-01-04', 'z-ai/glm-5.4', NULL, NULL, NULL
+    )""")
+    with archive(tmp_path):
+        result = query_evaluations(context)(Query(sql=sql), [])
+        assert result.error is None
+        assert result.preview == [
+            ("2026-12-28", "DeepSeek", 5, 80.0, 4, 3, latency, speed),
+            ("2027-01-04", "GLM", 0, None, 0, 0, None, None),
+        ]
+
+
+def test_p95_excludes_the_highest_of_twenty_observations(context, tmp_path):
+    from robozium.analytics.skill import P95, WEEKLY
+
+    sql = WEEKLY.format(metrics=P95, outputs="""(
+        WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < 20)
+        SELECT '2026-12-28' AS created_at, 'GLM' AS model_name, 0 AS output_rejected,
+               i AS first_content_ms, 21-i AS stream_tokens_per_second FROM n
     )""")
     with archive(tmp_path):
         assert query_evaluations(context)(Query(sql=sql), []).preview == [
-            ("2026-12-28", "A", 5, 4, 80.0), ("2027-01-04", "A", 0, None, None),
+            ("2026-12-28", "GLM", 20, 0.0, 20, 20, 19, 19),
         ]

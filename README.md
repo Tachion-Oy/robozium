@@ -293,6 +293,11 @@ excluded. `observed_llm_calls` counts calls per tool name and type.
 Ask the project agent “Compare DeepSeek and GLM weekly.”
 and follow up with “Show that by day.” The on-demand `evaluations` skill reads
 the Librarian's latest hub-wide data. Specify a project to narrow the scope.
+The weekly comparison uses one saved result for grouped error-rate columns
+and lines for median latency (ms) and median streaming speed (tokens/s).
+Ask for the mean or nearest-rank P95 to change the timing summaries.
+Charts with no usable measurements are omitted.
+
 The agent answers simple questions directly and can show inline bar charts or
 time-series charts, grouped by model, endpoint, project or tool. Charts adapt
 to the HUD theme and available space. Hover over a chart or focus it and use

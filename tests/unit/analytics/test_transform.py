@@ -97,7 +97,7 @@ def test_output_view_tracks_automatic_corrections(tmp_path, exhausted, outputs):
     if exhausted:
         responses.extend(["", ""])
     else:
-        responses.append({"action": "stop", "rationale": "done", "value": "ok"})
+        responses.extend(["", {"action": "stop", "rationale": "done", "value": "ok"}])
     agent = Agent(
         name="reviewer",
         mode=AgentMode.AUTONOMOUS,
@@ -118,9 +118,12 @@ def test_output_view_tracks_automatic_corrections(tmp_path, exhausted, outputs):
             f"""SELECT action, provider_retries, reprompts, output_rejected
                FROM {outputs} ORDER BY reprompts"""
         ).fetchall()
-        expected = [(None, 0, i, 1) for i in range(5 if exhausted else 3)]
+        expected = [(None, 0, i, 1) for i in range(5 if exhausted else 4)]
         if not exhausted:
-            expected.append(("stop", 0, 3, 0))
+            from robozium.analytics.skill import ERROR_RATE
+
+            expected.append(("stop", 0, 4, 0))
+            assert db.execute(ERROR_RATE.format(outputs=outputs)).fetchone()[2:] == (5, 4, 80.0)
         assert results == expected
 
 
