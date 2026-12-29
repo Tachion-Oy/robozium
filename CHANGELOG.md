@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.7.9 - 2026-12-30
+
+- Evaluation charts now resize with the HUD and follow the active theme.
+  Inspect values with the keyboard or pointer, expand a chart, or export it
+  as a PNG. New charts save their underlying data by default.
+- Compare weekly first-response rejection rates, time to first content, and
+  streaming throughput with sample counts. Existing archives retain their
+  rows when upgraded. Calls without content timing still show it as
+  unavailable.
+- Use RoboZ 0.37.2 to record the first and last content arrival times on
+  successful chat streams.
+
 ## 0.7.8 - 2026-12-28
 
 - Ask a project agent to compare model responses across conversations. See
