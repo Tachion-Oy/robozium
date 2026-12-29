@@ -7,6 +7,7 @@ import { toast, waitForPanelLayout } from "./native"
 const waiting = (prompt = "p1", overrides: Record<string, unknown> = {}) =>
 	snapshot({ status: "awaiting_user_input", current_prompt_id: prompt, current_prompt: `Question ${prompt}`, ...overrides })
 const send = (page: Page) => page.locator(".agent-hud__send")
+const earlierHistory = { message_trace: [message(1, "Earlier")] }
 const replies = (backend: Backend) => backend.requests.filter(request => request.path.endsWith("/reply"))
 const queuedLabel = (page: Page) => page.locator(".agent-hud__panel-label--queued")
 const record = (page: Page) => page.locator(".agent-hud__dictate")
@@ -18,6 +19,11 @@ const geometry = (page: Page) => page.evaluate(() =>
 			const { left, top, width, height } = element.getBoundingClientRect()
 			return [left, top, width, height]
 		}))
+
+async function selectEarlier(page: Page) {
+	await page.getByRole("button", { name: "Previous agent message", exact: true }).click()
+	await expect(output(page)).toHaveText("Earlier")
+}
 
 test("Enter and Send post one trimmed reply; Shift+Enter and IME composition do not send", async ({ desktop: { page }, backend }) => {
 	prepareRun(backend)
@@ -73,45 +79,32 @@ test("a wait with an empty prompt keeps the last output, shows its cause as a to
 	await expect.poll(() => sent).toEqual([{ prompt_id: "p1", content: "Go on" }, { prompt_id: "p2", content: "retry" }])
 })
 
-test("live output after an acknowledged reply streams instead of waiting for the completed message", async ({ desktop: { page }, backend }) => {
+test("replying from history shows the agent working and follows live output until manual navigation", async ({ desktop: { page }, backend }) => {
 	const run = prepareRun(backend)
-	let current = waiting()
+	let current = waiting("p1", earlierHistory)
 	backend.handlers.set("GET /run/run-one", response => json(response, current))
 	backend.handlers.set("POST /run/run-one/reply", response => {
-		current = snapshot()
-		json(response, { ok: true })
-	})
-	await start(page, backend)
-	await expect(output(page)).toHaveText("Question p1")
-	await replyBox(page).fill("Go on")
-	await send(page).click()
-	await expect(replyBox(page)).toHaveValue("")
-	emit(run.streams[0], delta(1, "Streaming", 0))
-	emit(run.streams[0], delta(2, " after reply", 1))
-	await expect(output(page)).toHaveText("Streaming after reply")
-	emit(run.streams[0], message(3, "Streaming after reply, done", "live"))
-	await expect(output(page)).toHaveText("Streaming after reply, done")
-})
-
-test("an acknowledged reply clears the panel and shows the agent working in the streaming style", async ({ desktop: { page }, backend }) => {
-	const run = prepareRun(backend)
-	let current = waiting()
-	backend.handlers.set("GET /run/run-one", response => json(response, current))
-	backend.handlers.set("POST /run/run-one/reply", response => {
-		current = snapshot()
+		current = snapshot(earlierHistory)
 		json(response, { ok: true })
 	})
 	await start(page, backend)
 	const section = page.locator(".agent-hud__replySection")
 	await expect(output(page)).toHaveText("Question p1")
 	await expect(section).not.toHaveAttribute("data-streaming")
+	await selectEarlier(page)
 	await replyBox(page).fill("Go on")
 	await send(page).click()
+	await expect(replyBox(page)).toHaveValue("")
 	await expect(output(page)).toHaveText("Agent is working...")
 	await expect(section).toHaveAttribute("data-streaming")
-	emit(run.streams[0], delta(1, "Answer", 0))
-	await expect(output(page)).toHaveText("Answer")
+	emit(run.streams[0], delta(2, "Streaming", 0))
+	await expect(output(page)).toHaveText("Streaming")
 	await expect(section).toHaveAttribute("data-streaming")
+	emit(run.streams[0], delta(3, " after reply", 1))
+	await expect(output(page)).toHaveText("Streaming after reply")
+	emit(run.streams[0], message(4, "Streaming after reply, done", "live"))
+	await expect(output(page)).toHaveText("Streaming after reply, done")
+	await selectEarlier(page)
 })
 
 for (const edited of [false, true]) {
@@ -132,9 +125,9 @@ for (const edited of [false, true]) {
 	})
 }
 
-test("a late snapshot cannot revive an answered prompt, and the next prompt can be answered", async ({ desktop: { page }, backend }) => {
+test("a queued reply stays on history through a stale prompt and jumps to the next prompt on delivery", async ({ desktop: { page }, backend }) => {
 	prepareRun(backend)
-	let current = waiting()
+	let current = waiting("p1", earlierHistory)
 	backend.handlers.set("GET /run/run-one", response => json(response, current))
 	backend.handlers.set("POST /run/run-one/reply", response => json(response, { ok: true }))
 	await page.clock.install()
@@ -143,12 +136,14 @@ test("a late snapshot cannot revive an answered prompt, and the next prompt can 
 	await editor.fill("Answer")
 	await send(page).click()
 	await expect(editor).toHaveValue("")
+	await selectEarlier(page)
 	await page.clock.fastForward(2001)
 	await editor.fill("Too early")
 	await send(page).click()
 	await expect(send(page)).toHaveText("Edit")
+	await expect(output(page)).toHaveText("Earlier")
 	expect(replies(backend)).toHaveLength(1)
-	current = waiting("p2")
+	current = waiting("p2", earlierHistory)
 	let held: ServerResponse | undefined
 	backend.handlers.set("POST /run/run-one/reply", response => { held = response })
 	await page.clock.fastForward(2001)
@@ -259,19 +254,24 @@ for (const theme of ["dark", "light"]) {
 
 test("Edit turns a queued reply back into a draft, which is not sent when the agent asks", async ({ desktop: { page }, backend }) => {
 	prepareRun(backend)
-	let current = snapshot()
+	let current = snapshot({ message_trace: [message(1, "Earlier"), message(2, "Latest")] })
 	backend.handlers.set("GET /run/run-one", response => json(response, current))
 	await start(page, backend)
+	await selectEarlier(page)
 	const editor = replyBox(page)
 	await editor.fill("Not yet")
 	await send(page).click()
 	await expect(send(page)).toHaveText("Edit")
 	await send(page).click()
 	await expect(send(page)).toHaveText("Send")
+	await expect(output(page)).toHaveText("Earlier")
 	await expect(queuedLabel(page)).toHaveCount(0)
 	await expect(editor).toBeEditable()
 	for (const control of [record(page), addFiles(page), clear(page)]) await expect(control).toBeEnabled()
 	current = waiting()
+	await expect(runStatus(page)).toContainText("Awaiting input")
+	await expect(output(page)).toHaveText("Earlier")
+	await page.getByRole("button", { name: "Jump to latest agent message" }).click()
 	await expect(output(page)).toHaveText("Question p1")
 	await expect(send(page)).toBeEnabled()
 	await expect(editor).toHaveValue("Not yet")
