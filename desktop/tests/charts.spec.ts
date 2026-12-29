@@ -5,7 +5,7 @@ import { delta, emit, message, output, prepareRun, start, test } from "./run-fix
 
 const folder = "projects/demo/evaluations"
 const bar = {
-	version: 1, chart: "bar", title: "First-response rejections", x_label: "Project", y_label: "Rejected (%)",
+	version: 1, chart: "bar", title: "Error rate", x_label: "Project", y_label: "Errors (%)",
 	hue: null, x: ["testing", "winter-japan", "gigs", "timesheets"],
 	series: [{ name: "", points: [[0, 2.86], [1, 0.17], [2, 0], [3, null]] }],
 }

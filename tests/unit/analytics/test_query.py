@@ -203,3 +203,21 @@ def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, publish
     assert query(Query(sql='SELECT day FROM "new""name"'), []).error
     assert query(Query(), []).error
     assert context.latest is None
+
+
+def test_weekly_errors_count_corrections_and_use_monday_utc(context, tmp_path):
+    from robozium.analytics.skill import WEEKLY
+
+    sql = WEEKLY.format(outputs="""(
+        SELECT '2026-12-28' AS created_at, 'A' AS model_name, 1 AS output_rejected
+        UNION ALL SELECT '2026-12-29', 'A', 1
+        UNION ALL SELECT '2026-12-30', 'A', 1
+        UNION ALL SELECT '2027-01-01', 'A', 1
+        UNION ALL SELECT '2027-01-03T23:59:59Z', 'A', 0
+        UNION ALL SELECT '2027-01-04T01:00+02:00', 'A', NULL
+        UNION ALL SELECT '2027-01-04', 'A', NULL
+    )""")
+    with archive(tmp_path):
+        assert query_evaluations(context)(Query(sql=sql), []).preview == [
+            ("2026-12-28", "A", 5, 4, 80.0), ("2027-01-04", "A", 0, None, None),
+        ]

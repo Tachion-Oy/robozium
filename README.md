@@ -290,7 +290,7 @@ excluded. `observed_llm_calls` counts calls per tool name and type.
 
 #### Evaluating LLM outputs
 
-Ask the project agent “Which models needed the most corrections last week?”
+Ask the project agent “Compare DeepSeek and GLM weekly.”
 and follow up with “Show that by day.” The on-demand `evaluations` skill reads
 the Librarian's latest hub-wide data. Specify a project to narrow the scope.
 The agent answers simple questions directly and can show inline bar charts or
@@ -337,19 +337,19 @@ Missing token counts, timing and finish reasons are NULL. Only the default
 `action`, `reprompts` and `output_rejected`. A later tool execution failure
 does not change an accepted action's outcome.
 
+Error rate counts every rejected output, including corrections, divided by
+all validated outputs. Four errors followed by one success give 80%.
+Use `reprompts` for diagnostics. Weeks begin on Monday in UTC.
+For related charts, select all metrics in one query and reuse its `result_id`.
 Replace `{outputs}` with the double-quoted model output source from discovery.
-To compare models on their first response to each prompt, filter on
-`reprompts = 0`. Remove that condition to include corrective responses.
 
 ```sql
-SELECT endpoint, model_name, count(*) AS outputs,
-       round(100.0 * avg(output_rejected), 2) AS rejection_pct,
-       round(avg(duration_ms)) AS avg_latency_ms,
-       round(avg(tokens_per_second), 1) AS avg_tokens_per_second
+SELECT date(created_at, '-6 days', 'weekday 1') AS week, model_name,
+       count(output_rejected) AS validated, sum(output_rejected) AS rejected,
+       round(100.0 * sum(output_rejected) / nullif(count(output_rejected), 0), 2) AS error_pct
 FROM {outputs}
-WHERE output_rejected IS NOT NULL AND reprompts = 0
-GROUP BY endpoint, model_name
-ORDER BY rejection_pct;
+GROUP BY week, model_name
+ORDER BY week, model_name;
 ```
 
 <details>
