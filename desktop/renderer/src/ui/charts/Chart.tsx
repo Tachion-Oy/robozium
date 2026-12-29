@@ -22,6 +22,7 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 	const trend = chart.chart === "line"
 	const [active, select] = useState(trend ? chart.x.length - 1 : 0)
 	const label = trend ? chart.x[active].replace(/T00:00:00Z$/, "").replace("T", " ") : chart.x[active]
+	const percent = chart.version === 2 && chart.bar_mode === "percent"
 	const inspect = trend || (chart.version === 2 && (chart.orientation === "vertical" || chart.segment
 		|| chart.series.some(s => s.points.some(p => p.length === 3))))
 	const readings = chart.series.map(s => {
@@ -40,7 +41,7 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 					</svg>
 				</button>}
 			</figcaption>
-			<div className="chart-units">{chart.y_label} · {chart.x_label}</div>
+			<div className="chart-units">{percent && "100% stacked · "}{chart.y_label} · {chart.x_label}</div>
 			<div className="chart-plot" role="slider" aria-labelledby={id} tabIndex={0}
 				aria-valuemin={1} aria-valuemax={chart.x.length} aria-valuenow={active + 1}
 				aria-valuetext={`${label}, ${readings.filter(r => r.present).map(r => r.name + " " + r.value).join(", ")} ${chart.y_label}`}

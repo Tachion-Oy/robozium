@@ -176,3 +176,13 @@
   font-size: 0.86em;
   color: var(--chart-muted);
 }
+
+.chart-dialog select {
+  max-width: 100%;
+  border: 1px solid var(--hud-rule, var(--term-blue));
+  border-radius: 0.3em;
+  padding: 0.25em 0.4em;
+  color: var(--hud-input-text);
+  background: var(--hud-input-bg);
+  font: inherit;
+}

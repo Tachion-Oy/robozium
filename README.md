@@ -298,6 +298,15 @@ time-series charts, grouped by model, endpoint, project or tool. Charts adapt
 to the HUD theme and available space. Hover over a chart or focus it and use
 the arrow keys to inspect values. Click to expand it, use **Export PNG** to
 save the chart in the current theme and press Escape to return.
+Switch between vertical columns and horizontal bars in the expanded chart.
+For additive parts, choose grouped, stacked or 100% stacked bars. These controls
+use the saved data. They leave the original chart unchanged.
+
+For example, to compare weekly outcomes in `plot_evaluations`, select one row
+per week, model and outcome with a count. Set `x="week"`, `y="calls"`,
+`hue="model_name"`, `segment="outcome"`, `orientation="vertical"` and
+`bar_mode="stacked"`. Use `bar_mode="percent"` for shares within each model.
+For any metric, include its sample count as `<y>_n` to show it during inspection.
 
 Each chart saves the plotted labels and values in a `.chart.json` file under
 the current project's `evaluations/` folder. Keep the file there to revisit

@@ -82,13 +82,18 @@ Use identical saved values for bar and line versions of a metric. Skip charts
 with no usable measurements and briefly explain gaps.
 For a new aggregation, query again with the same scope. Keep NULL measurements.
 
-Use one observation per X and optional hue. Compare series of the same quantity
+Use one row per x, optional hue and optional segment. Compare series of the same quantity
 with hue. Plot different metrics in separate charts in the same reply.
 Pass result_id and a plain filename such as daily.chart.json for the HUD.
 Keep full model and project names. For PNG requests, show the chart and
 point the user to Export PNG in the expanded view.
-For weekly comparisons use chart="bar", x="week", hue="model_name",
+For weekly comparisons use chart="bar", orientation="vertical", bar_mode="grouped",
+x="week", hue="model_name",
 y="error_pct", title="Weekly error rate", x_label="Week (UTC)", y_label="%".
+Use horizontal bars for long category labels. For additive counts such as
+accepted and rejected outputs, group by week, model and outcome in SQL.
+Use segment="outcome" with bar_mode="stacked" for counts or "percent" for shares.
+Never stack rates, timing or speed. Alias sample counts as <y>_n for inspection.
 Bars keep SQL order. Lines need ISO dates. Omit hue for one series.
 
 Embed each returned chart path with descriptive alt text. Put charts in

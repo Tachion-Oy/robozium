@@ -103,8 +103,11 @@ def plot_evaluations(
 ) -> PlotResult:
     """Plot the latest successful query_evaluations result in this run.
     Save a .chart.json file for the interactive HUD.
-    Use exact column names, numeric Y and one row per X and optional hue. Lines need ISO
-    dates or timestamps. Bars keep SQL order. Embed each ![description](path) on its own line.
+    Select one numeric y per x, optional hue and optional segment. Include a column
+    named <y>_n for sample counts. Lines need ISO dates or timestamps. Bars keep SQL
+    order in either orientation. Supply segment only for nonnegative additive parts
+    to enable stacked or percent mode per x and hue. Embed each ![description](path)
+    on its own line.
     """
     snapshot = ctx.latest
     if snapshot is None or snapshot.result_id != input.result_id:
