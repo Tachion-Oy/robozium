@@ -67,7 +67,7 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		secrets: credentials,
 	})
 	const runMutations = useRunMutations(client, runSession, credentials)
-	const run = runSession.run
+	const { run, display } = runSession
 	const runEnded = Boolean(run?.synchronized && isTerminal(run.status))
 	const replyAttachments = useReplyAttachments(client, run?.runId ?? null, runEnded)
 	const fileUrl = useMemo(() => (path: string) => hubFileUrl(client, path), [client])
@@ -81,19 +81,17 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 		setQueued(false)
 	}
 	const sendDraft = async () => {
-		const submittedDraft = draft
-		if (await runMutations.reply(draft, replyAttachments) === "acknowledged") {
-			setDraft(current => current === submittedDraft ? "" : current)
-		}
+		if (await runMutations.reply(draft, replyAttachments) !== "acknowledged") return
+		setDraft(current => current === draft ? "" : current)
 	}
 	const deliverable = queued && runMutations.canReply
 	useLayoutEffect(() => {
 		if (!deliverable) return
 		setQueued(false)
+		runSession.select(display.currentIndex)
 		void sendDraft()
 	}, [deliverable])
 	const [layout, setLayout] = useState<LayoutMode>("top")
-	const display = runSession.display
 	const statusLabel = run?.unavailable ? "Run unavailable" : run ? runLabels[run.status] : "Awaiting input"
 	const setupRequired = Boolean(credentials.status?.setupRequired)
 	const restartRequired = Boolean(credentials.status?.restartRequired)
