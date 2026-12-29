@@ -40,3 +40,21 @@ test("UTC ticks are distinct instants at the precision of the SQL dates", () => 
 	x[1] = "2026-03-01T00:00:00.000001Z"
 	expect(parseChart({ ...data, x }).x).toEqual(x)
 })
+
+test("version two validates the bar layout, segment identity and sample counts", () => {
+	const bars = {
+		...data, version: 2, chart: "bar", orientation: "vertical", bar_mode: "stacked", segment: "outcome",
+		x: Array.from({ length: 20 }, (_, i) => String(i)),
+		series: ["A", "B"].flatMap(name => ["accepted", "rejected"].map(segment => ({
+			name, segment, points: Array.from({ length: 20 }, (_, i) => [i, i, 20]),
+		}))),
+	}
+	expect(parseChart(bars)).toEqual(bars)
+	for (const change of [
+		{ segment: null }, { orientation: null }, { bar_mode: "unknown" }, { chart: "line" },
+		{ series: [...bars.series, bars.series[0]] },
+		{ series: [...bars.series, { name: "C", segment: "accepted", points: [[0, 1, -3]] }] },
+		{ series: [...bars.series, { name: "C", segment: "accepted", points: [[0, -1]] }] },
+		{ series: [...bars.series, ...bars.series.map(s => ({ ...s, name: s.name + "2" }))] },
+	]) expect(() => parseChart({ ...bars, ...change })).toThrow("Invalid evaluation chart")
+})

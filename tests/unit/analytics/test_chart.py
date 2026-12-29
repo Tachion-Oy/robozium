@@ -57,3 +57,38 @@ def test_grouped_bars_keep_query_order_and_sparse_values():
 def test_actionable_errors(spec, data, error):
     with pytest.raises(ValueError, match=error):
         chart_document(spec, data)
+
+
+def test_twenty_week_grouped_stacks_preserve_counts_and_segment_identity():
+    spec = Chart(chart="bar", x="week", hue="model", segment="outcome", y="calls",
+                 orientation="vertical", bar_mode="percent", title="Weekly outcomes")
+    data = snapshot(*[(week, model, outcome, value, 10)
+                      for week in range(20) for model in ("A", "B")
+                      for outcome, value in (("accepted", 10), ("rejected", 0))],
+                    columns=["week", "model", "outcome", "calls", "calls_n"])
+    doc = json.loads(chart_document(spec, data))
+    assert doc["orientation"] == "vertical" and doc["bar_mode"] == "percent"
+    assert doc["segment"] == "outcome" and len(doc["series"]) == 4
+    assert doc["series"][1] == {
+        "name": "A", "segment": "rejected", "points": [[i, 0, 10] for i in range(20)],
+    }
+
+
+@pytest.mark.parametrize("spec,error", [
+    (LINE.model_copy(update={"orientation": "horizontal"}), "Only bars"),
+    (BAR.model_copy(update={"bar_mode": "stacked"}), "segment"),
+    (BAR.model_copy(update={"segment": "day"}), "nonnegative"),
+])
+def test_incompatible_presentations(spec, error):
+    with pytest.raises(ValueError, match=error):
+        chart_document(spec, snapshot(("2026-01-01", "A", -1)))
+
+
+def test_capacity_counts_observations_and_limits_samples():
+    spec = BAR.model_copy(update={"hue": "day"})
+    sparse = [(i % 8, i % 23, 1) for i in range(121)]
+    chart_document(spec, snapshot(*sparse[:-1]))
+    with pytest.raises(ValueError, match="crowded"):
+        chart_document(spec, snapshot(*sparse))
+    with pytest.raises(ValueError, match="sample"):
+        chart_document(BAR, snapshot(("A", 5, -1), columns=["model", "pct", "pct_n"]))
