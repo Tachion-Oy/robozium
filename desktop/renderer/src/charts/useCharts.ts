@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { withDeadline } from "../api/request"
-import { readChart, type EvaluationChart } from "./chart-api"
+import { readChart } from "./chart-api"
+import type { EvaluationChart } from "./chart-model"
 import { seriesKey } from "./chart-schema"
 
 export interface ChartView {

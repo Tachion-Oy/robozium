@@ -37,21 +37,24 @@ function ExpandedChart({ view, dialog, close }: {
 	dialog: RefObject<HTMLDialogElement | null>
 	close: () => void
 }) {
-	const [chart, setChart] = useState(() => view.chart.version === 2 ? view.chart : {
-		...view.chart, version: 2 as const, orientation: "horizontal" as const, bar_mode: "grouped" as const, segment: null,
-	})
-	const original = view.chart.version === 1 && chart.orientation === "horizontal"
+	const [chart, setChart] = useState(view.chart)
+	function changeOrientation(value: string) {
+		if (chart.kind !== "bar") return
+		if (value === "horizontal" || value === "vertical") setChart({ ...chart, orientation: value })
+	}
+	function changeMode(value: string) {
+		if (chart.kind !== "bar" || !chart.segment) return
+		if (value === "grouped" || value === "stacked" || value === "percent") setChart({ ...chart, mode: value })
+	}
 	return <>
 		<div className="agent-hud__image-toolbar">
-			{chart.chart === "bar" && <select aria-label="Bar orientation" value={chart.orientation!}
-				onChange={event => setChart({ ...chart, orientation: event.target.value === "vertical" ? "vertical" : "horizontal" })}>
+			{chart.kind === "bar" && <select aria-label="Bar orientation" value={chart.orientation}
+				onChange={event => changeOrientation(event.target.value)}>
 				<option value="horizontal">Horizontal</option>
 				<option value="vertical">Vertical</option>
 			</select>}
-			{chart.segment && <select aria-label="Bar layout" value={chart.bar_mode!} onChange={event => {
-				const mode = event.target.value
-				if (mode === "grouped" || mode === "stacked" || mode === "percent") setChart({ ...chart, bar_mode: mode })
-			}}>
+			{chart.kind === "bar" && chart.segment && <select aria-label="Bar layout" value={chart.mode}
+				onChange={event => changeMode(event.target.value)}>
 				<option value="grouped">Grouped</option>
 				<option value="stacked">Stacked</option>
 				<option value="percent">100% stacked</option>
@@ -59,7 +62,7 @@ function ExpandedChart({ view, dialog, close }: {
 			<ExportChart dialog={dialog} />
 			<button type="button" onClick={close}>Close</button>
 		</div>
-		<div className="chart-scroll"><Chart chart={original ? view.chart : chart} colors={view.colors} /></div>
+		<div className="chart-scroll"><Chart chart={chart} colors={view.colors} /></div>
 	</>
 }
 

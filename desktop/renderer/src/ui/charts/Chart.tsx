@@ -1,5 +1,5 @@
-import { lazy, Suspense, useId, useRef, useState, type ReactElement } from "react"
-import type { EvaluationChart } from "../../charts/chart-api"
+import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent, type ReactElement } from "react"
+import type { EvaluationChart } from "../../charts/chart-model"
 import { Bars } from "./Bars"
 import "./chart.css"
 
@@ -16,21 +16,51 @@ function measurement(value: number | null | undefined) {
 	return value === null ? "N/A" : String(value)
 }
 
+function activeReadings(chart: EvaluationChart, active: number) {
+	const tick = chart.x[active]
+	const label = chart.kind === "line" ? tick.replace(/T00:00:00Z$/, "").replace("T", " ") : tick
+	const spoken: string[] = []
+	const readings = []
+	for (const series of chart.series) {
+		const point = series.points.get(active)
+		const name = [series.name, series.segment].filter(Boolean).join(" · ")
+		let value = measurement(point?.value)
+		if (point?.sampleCount != null) value += ` (n=${point.sampleCount})`
+		if (point) spoken.push(`${name} ${value}`.trim())
+		readings.push({ name, value })
+	}
+	return { label, readings, description: `${label}, ${spoken.join(", ")} ${chart.yLabel}` }
+}
+
+function nextIndex(key: string, active: number, last: number) {
+	switch (key) {
+		case "ArrowRight":
+		case "ArrowUp": return Math.min(last, active + 1)
+		case "ArrowLeft":
+		case "ArrowDown": return Math.max(0, active - 1)
+		case "Home": return 0
+		case "End": return last
+	}
+}
+
 export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 	const id = useId()
 	const trigger = useRef<HTMLButtonElement>(null)
-	const trend = chart.chart === "line"
-	const [active, select] = useState(trend ? chart.x.length - 1 : 0)
-	const label = trend ? chart.x[active].replace(/T00:00:00Z$/, "").replace("T", " ") : chart.x[active]
-	const percent = chart.version === 2 && chart.bar_mode === "percent"
-	const inspect = trend || (chart.version === 2 && (chart.orientation === "vertical" || chart.segment
-		|| chart.series.some(s => s.points.some(p => p.length === 3))))
-	const readings = chart.series.map(s => {
-		const point = s.points.find(([i]) => i === active)
-		const n = point?.[2]
-		const name = [s.name, "segment" in s && s.segment].filter(Boolean).join(" · ")
-		return { name, value: measurement(point?.[1]) + (n == null ? "" : ` (n=${n})`), present: Boolean(point) }
-	})
+	const trend = chart.kind === "line"
+	const last = chart.x.length - 1
+	const [active, select] = useState(trend ? last : 0)
+	const { label, readings, description } = activeReadings(chart, active)
+	const percent = !trend && chart.mode === "percent"
+	const inspect = trend || chart.orientation === "vertical" || chart.segment !== null ||
+		chart.series.some(series => series.hasSampleCounts)
+
+	function navigate(event: KeyboardEvent) {
+		const next = nextIndex(event.key, active, last)
+		if (next === undefined) return
+		event.preventDefault()
+		select(next)
+	}
+
 	return (
 		<figure className="evaluation-chart" aria-labelledby={id} onClick={() => trigger.current && expand?.(trigger.current)}>
 			<figcaption>
@@ -41,20 +71,10 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 					</svg>
 				</button>}
 			</figcaption>
-			<div className="chart-units">{percent && "100% stacked · "}{chart.y_label} · {chart.x_label}</div>
+			<div className="chart-units">{percent && "100% stacked · "}{chart.yLabel} · {chart.xLabel}</div>
 			<div className="chart-plot" role="slider" aria-labelledby={id} tabIndex={0}
 				aria-valuemin={1} aria-valuemax={chart.x.length} aria-valuenow={active + 1}
-				aria-valuetext={`${label}, ${readings.filter(r => r.present).map(r => r.name + " " + r.value).join(", ")} ${chart.y_label}`}
-				onKeyDown={event => {
-					const next: Record<string, number> = {
-						ArrowRight: active + 1, ArrowLeft: active - 1,
-						ArrowUp: active + 1, ArrowDown: active - 1,
-						Home: 0, End: chart.x.length - 1,
-					}
-					if (!Object.hasOwn(next, event.key)) return
-					event.preventDefault()
-					select(Math.max(0, Math.min(chart.x.length - 1, next[event.key])))
-				}}>
+				aria-valuetext={description} onKeyDown={navigate}>
 				{trend ? (
 					<Suspense fallback={<div className="chart-trend">Loading…</div>}>
 						<Trend chart={chart} colors={colors} active={active} select={select} />
@@ -66,7 +86,7 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 				{readings.map(({ name, value }, i) => (
 					<div key={i}>
 						<span style={{ background: colors[i] }} />
-						<span>{name || chart.y_label}</span>
+						<span>{name || chart.yLabel}</span>
 						{inspect && <span>{value}</span>}
 					</div>
 				))}

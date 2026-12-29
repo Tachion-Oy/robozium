@@ -253,7 +253,13 @@ test("saved version one bars retain absent series slots", async ({ desktop: { pa
 	const labels = ["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"]
 	await expect(output(page).locator(".chart-bar")).toHaveText(labels)
 	await output(page).getByRole("button", { name: "Expand Error rate" }).click()
-	await expect(page.getByRole("dialog").locator(".chart-bar")).toHaveText(labels)
+	const dialog = page.getByRole("dialog")
+	const orientation = dialog.getByLabel("Bar orientation")
+	await expect(dialog.locator(".chart-bar")).toHaveText(labels)
+	await orientation.selectOption("vertical")
+	await expect(dialog.locator(".chart-bar")).toHaveCount(5)
+	await orientation.selectOption("horizontal")
+	await expect(dialog.locator(".chart-bar")).toHaveText(labels)
 })
 
 test("expanded bar controls reflow and export the selected layout without reloading", async ({ desktop: { app, page }, backend }, testInfo) => {

@@ -1,9 +1,9 @@
 import { useMemo, type ReactElement } from "react"
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, usePlotArea, XAxis, YAxis } from "recharts"
-import type { EvaluationChart } from "../../charts/chart-api"
+import type { LineChart as TrendChart } from "../../charts/chart-model"
 
 interface TrendProps {
-	chart: EvaluationChart
+	chart: TrendChart
 	colors: string[]
 	active: number
 	select: (index: number) => void
@@ -37,7 +37,7 @@ function TrackingArea({ times, select }: { times: number[]; select: TrendProps["
 export default function Trend({ chart, colors, active, select }: TrendProps): ReactElement {
 	const { times, labels, inset } = useMemo(() => timeline(chart.x), [chart.x])
 	const lines = useMemo(() => chart.series.map(({ points }) =>
-		points.map(([i, value]) => ({ time: times[i], value }))), [chart, times])
+		Array.from(points, ([index, point]) => ({ time: times[index], value: point.value }))), [chart, times])
 	const domain = times.length === 1 ? [times[0] - 1, times[0] + 1] : [times[0], times.at(-1)!]
 	return (
 		<div className="chart-trend">
