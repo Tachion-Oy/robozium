@@ -301,8 +301,8 @@ save the chart in the current theme and press Escape to return.
 
 Each chart saves the plotted labels and values in a `.chart.json` file under
 the current project's `evaluations/` folder. Keep the file there to revisit
-the chart in message history. Ask for a PNG export, SQL, a detailed table or a
-different chart of the latest result in the same run.
+the chart in message history. Ask for SQL, a detailed table or a different
+chart of the latest result in the same run.
 
 Call `query_evaluations` without SQL to list available tables, views and
 columns. Only published [SQL definitions](src/robozium/analytics/database/sql)

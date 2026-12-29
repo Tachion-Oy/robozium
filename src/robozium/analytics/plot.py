@@ -15,7 +15,7 @@ from roboz.shed.tools.guard import guard_items
 from roboz.tooling.decorators import factory
 
 from . import EVALUATIONS
-from .chart import Chart, chart_document, render_chart
+from .chart import Chart, chart_document
 from .query import EvaluationsContext, Snapshot
 
 
@@ -58,10 +58,10 @@ def _check_create(guard: GuardContext, request: Plot, path: Path) -> None:
 
 def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
     name = request.filename
-    match = re.fullmatch(r"([\w-][\w.-]*)(\.chart\.json|\.png)", name)
+    match = re.fullmatch(r"([\w-][\w.-]*)\.chart\.json", name)
     if not match or len(name.encode()) > 220:
-        raise ValueError("Use a plain filename such as comparison.chart.json or comparison.png.")
-    stem, suffix = match.groups()
+        raise ValueError("Use a plain filename such as comparison.chart.json.")
+    stem = match[1]
     sandbox = ctx.analytics.sandbox
     project = sandbox.project
     folder = sandbox.artifact(EVALUATIONS)
@@ -74,8 +74,7 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
         pipe=ctx.analytics.pipe,
     )
     _check_create(guard, request, folder)
-    render = chart_document if suffix == ".chart.json" else render_chart
-    content = render(request, snapshot)
+    content = chart_document(request, snapshot)
     ctx.analytics.check_stop()
     with _directory(folder) as directory:
         temporary = f".{uuid4().hex}.tmp"
@@ -86,7 +85,7 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
                 file.write(content)
             for index in count(1):
                 ctx.analytics.check_stop()
-                target = folder / (name if index == 1 else f"{stem}-{index}{suffix}")
+                target = folder / (name if index == 1 else f"{stem}-{index}.chart.json")
                 _check_create(guard, request, target)
                 try:
                     os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
@@ -103,7 +102,7 @@ def plot_evaluations(
     input: Plot, messages: list[Message], ctx: EvaluationsContext,
 ) -> PlotResult:
     """Plot the latest successful query_evaluations result in this run.
-    Save a .chart.json file for the interactive HUD or .png for a requested static export.
+    Save a .chart.json file for the interactive HUD.
     Use exact column names, numeric Y and one row per X and optional hue. Lines need ISO
     dates or timestamps. Bars keep SQL order. Embed each ![description](path) on its own line.
     """

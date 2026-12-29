@@ -1,17 +1,14 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from io import BytesIO
 from threading import Lock
 
 import pytest
-from PIL import Image, ImageChops
 from pydantic import ValidationError
 from roboz.runtime import EventPipe
 from roboz.shed.sandbox import PermissionPolicy, Sandbox
 
 from robozium.analytics import EVALUATIONS
-from robozium.analytics.chart import render_chart
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
 from robozium.analytics.plot import Plot, plot_evaluations
@@ -29,7 +26,7 @@ def context(tmp_path):
 
 def chart(context, sql="SELECT 'A' AS model, 1 AS count"):
     result = query_evaluations(context)(Query(sql=sql), [])
-    return Plot(filename="summary.png", result_id=result.result_id, title="Corrections",
+    return Plot(filename="summary.chart.json", result_id=result.result_id, title="Corrections",
                 chart="bar", x="model", y="count")
 
 
@@ -38,20 +35,19 @@ def test_complete_snapshot_survives_database_change_and_concurrent_saves(context
         WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < 21)
         SELECT i AS model, CASE WHEN i = 21 THEN 100 END AS count FROM n
     """)
-    expected = render_chart(request, context.latest)
     with archive(tmp_path) as db, db:
         db.execute(f"DROP VIEW {outputs}")
     save = plot_evaluations(context)
     with ThreadPoolExecutor(max_workers=2) as pool:
         paths = {result.path for result in pool.map(lambda _: save(request, []), range(2))}
     assert paths == {
-        f"workspaces/review/{EVALUATIONS}/summary.png",
-        f"workspaces/review/{EVALUATIONS}/summary-2.png",
+        f"workspaces/review/{EVALUATIONS}/summary.chart.json",
+        f"workspaces/review/{EVALUATIONS}/summary-2.chart.json",
     }
     for path in paths:
-        with Image.open(tmp_path / path) as image, Image.open(BytesIO(expected)) as reference:
-            assert image.format == "PNG"
-            assert not ImageChops.difference(image.convert("RGB"), reference.convert("RGB")).getbbox()
+        doc = json.loads((tmp_path / path).read_bytes())
+        assert doc["x"] == [str(i) for i in range(1, 22)]
+        assert doc["series"][0]["points"][-1] == [20, 100]
 
 
 def test_hud_chart_keeps_plotted_fields_and_suffix_on_collision(context, tmp_path):
@@ -59,7 +55,6 @@ def test_hud_chart_keeps_plotted_fields_and_suffix_on_collision(context, tmp_pat
         SELECT 'Zulu' AS model, 0 AS count, 'unplotted' AS other
         UNION ALL SELECT 'Alpha', NULL, 'unplotted'
     """)
-    request.filename = "summary.chart.json"
     save = plot_evaluations(context)
     for name in ("summary", "summary-2"):
         path = save(request, []).path
@@ -82,8 +77,8 @@ def test_stale_and_cross_run_ids(context):
 
 
 @pytest.mark.parametrize("filename", [
-    "../escape.chart.json", "other.json", ".chart.json",
-    "../escape.png", "/absolute.png", "other.txt", "a\\b.png", ".hidden.png", "a.png\x00.png",
+    "summary.png", "other.json", ".chart.json", "../escape.chart.json", "/absolute.chart.json",
+    "a\\b.chart.json", ".hidden.chart.json", "a\x00.chart.json", "x" * 210 + ".chart.json",
 ])
 def test_invalid_filenames_leave_no_files(context, filename):
     request = chart(context).model_copy(update={"filename": filename})
@@ -119,7 +114,7 @@ def test_plots_do_not_follow_links(context, tmp_path):
     assert save(request, []).error
     folder.unlink()
     folder.mkdir()
-    target = tmp_path / "outside.png"
+    target = tmp_path / "outside.chart.json"
     (folder / request.filename).symlink_to(target)
-    assert save(request, []).path.endswith("/summary-2.png")
+    assert save(request, []).path.endswith("/summary-2.chart.json")
     assert not target.exists()
