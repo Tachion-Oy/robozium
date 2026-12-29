@@ -1,8 +1,8 @@
 import type { ReactElement } from "react"
-import type { EvaluationChart } from "../../charts/chart-api"
+import type { BarChart } from "../../charts/chart-model"
 
 interface BarProps {
-	chart: EvaluationChart
+	chart: BarChart
 	colors: string[]
 	expanded: boolean
 	active: number
@@ -10,14 +10,15 @@ interface BarProps {
 }
 
 export function Bars({ chart, colors, expanded, active, select }: BarProps): ReactElement {
-	const vertical = chart.version === 2 && chart.orientation === "vertical"
-	const mode = chart.version === 2 ? chart.bar_mode : "grouped"
+	const vertical = chart.orientation === "vertical"
+	const mode = chart.mode
+	const reserveSlots = !vertical && chart.reserveMissingHorizontalSlots
 	const stacked = mode !== "grouped"
 	const groups = chart.x.map((_, index) => {
 		const parts = chart.series.flatMap(({ name, points }, i) => {
-			const point = points.find(([x]) => x === index)
-			if (!point && chart.version === 2) return []
-			return [{ name, value: point?.[1], color: colors[i], i }]
+			const point = points.get(index)
+			if (!point && !reserveSlots) return []
+			return [{ name, value: point?.value, color: colors[i], i }]
 		})
 		const bars = new Map<string | number, typeof parts>()
 		for (const part of parts) {

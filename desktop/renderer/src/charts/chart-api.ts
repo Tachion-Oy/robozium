@@ -1,15 +1,14 @@
 import { parsePayload } from "../api/payload"
 import { resolveHudImageSource } from "../links/hud-images"
+import { chartForDisplay, type EvaluationChart } from "./chart-model"
 import { chartSchema, type ChartDocument } from "./chart-schema"
-
-export type EvaluationChart = ChartDocument
 
 export function chartPath(src: string): string | null {
 	const source = resolveHudImageSource(src)
 	return source?.kind === "hub" && /\/evaluations\/[^/]+\.chart\.json$/.test(source.path) ? source.path : null
 }
 
-export function parseChart(value: unknown): EvaluationChart {
+export function parseChart(value: unknown): ChartDocument {
 	return parsePayload(chartSchema, value, "Invalid evaluation chart.")
 }
 
@@ -20,5 +19,6 @@ export async function readChart(url: string, signal: AbortSignal): Promise<Evalu
 		await response.body?.cancel()
 		throw new Error("Chart unavailable.")
 	}
-	return parseChart(await response.json())
+	const document = parseChart(await response.json())
+	return chartForDisplay(document)
 }
