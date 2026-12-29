@@ -250,5 +250,71 @@ test("saved version one bars retain absent series slots", async ({ desktop: { pa
 	await start(page, backend)
 	await expect.poll(() => run.streams.length).toBe(1)
 	emit(run.streams[0], message(1, markdown("saved")))
-	await expect(output(page).locator(".chart-bar")).toHaveText(["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"])
+	const labels = ["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"]
+	await expect(output(page).locator(".chart-bar")).toHaveText(labels)
+	await output(page).getByRole("button", { name: "Expand Error rate" }).click()
+	await expect(page.getByRole("dialog").locator(".chart-bar")).toHaveText(labels)
+})
+
+test("expanded bar controls reflow and export the selected layout without reloading", async ({ desktop: { app, page }, backend }, testInfo) => {
+	for (const [name, data] of Object.entries({ bar, outcomes })) {
+		backend.handlers.set(`GET /files/${folder}/${name}.chart.json`, response => response.end(JSON.stringify(data)))
+	}
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, [markdown("bar"), markdown("outcomes")].join("\n")))
+	const dialog = page.getByRole("dialog")
+	const orientation = dialog.getByLabel("Bar orientation")
+	const layout = dialog.getByLabel("Bar layout")
+	await output(page).getByRole("button", { name: "Expand Error rate" }).click()
+	await expect(orientation).toHaveValue("horizontal")
+	await expect(layout).toHaveCount(0)
+	await orientation.selectOption("vertical")
+	await expect(dialog.locator(".chart-columns")).toBeVisible()
+	await page.keyboard.press("Escape")
+	await setNativeViewport(app, page, 640, 420, 1.25)
+	for (const theme of ["dark", "light"]) {
+		if (theme === "light") await page.getByRole("button", { name: "Toggle color theme" }).click()
+		await waitForPanelLayout(page)
+		await output(page).getByRole("button", { name: "Expand Weekly outcomes" }).click()
+		await expect(orientation).toHaveValue("vertical")
+		await expect(layout).toHaveValue("percent")
+		await layout.selectOption("grouped")
+		await expect(dialog.locator(".chart-track")).toHaveCount(5)
+		await layout.selectOption("stacked")
+		await expect(dialog.locator(".chart-track")).toHaveCount(3)
+		await orientation.selectOption("horizontal")
+		const first = dialog.locator(".chart-track span").first()
+		expect(await first.evaluate(el => (el as HTMLElement).style.width)).toBe("50%")
+		await layout.selectOption("percent")
+		expect(await first.evaluate(el => (el as HTMLElement).style.width)).toBe("75%")
+		expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+		const path = testInfo.outputPath(theme + ".png")
+		await app.evaluate(({ dialog }, filePath) => {
+			dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+		}, path)
+		await dialog.getByRole("button", { name: "Export PNG" }).click()
+		await expect.poll(() => existsSync(path)).toBe(true)
+		await testInfo.attach(theme, { path, contentType: "image/png" })
+		await page.keyboard.press("Escape")
+	}
+	expect(backend.requests.filter(r => r.path.endsWith(".chart.json"))).toHaveLength(2)
+})
+
+test("twenty weeks retain the complete category key in the exported figure", async ({ desktop: { page }, backend }) => {
+	const x = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2026, 0, 5 + i * 7)).toISOString().slice(0, 10))
+	const series = ["GLM", model].flatMap(name => ["accepted", "rejected"].map(segment => ({
+		name, segment, points: x.map((_, i) => [i, i]),
+	})))
+	backend.handlers.set(`GET /files/${folder}/weeks.chart.json`, response =>
+		response.end(JSON.stringify({ ...outcomes, x, series })))
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, markdown("weeks")))
+	await output(page).getByRole("button", { name: "Expand Weekly outcomes" }).click()
+	const figure = page.getByRole("dialog").getByRole("figure")
+	await expect(figure.locator(".chart-track")).toHaveCount(40)
+	await expect(figure.locator(".chart-categories span")).toHaveText(x.map((name, i) => `${i + 1}. ${name}`))
 })
