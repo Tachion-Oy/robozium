@@ -294,8 +294,23 @@ test("expanded bar controls reflow and export the selected layout without reload
 		await app.evaluate(({ dialog }, filePath) => {
 			dialog.showSaveDialog = async () => ({ canceled: false, filePath })
 		}, path)
+		const rectangles = await page.evaluateHandle(() => {
+			const drawn: number[][] = []
+			const { fillRect } = CanvasRenderingContext2D.prototype
+			CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+				drawn.push([x, y, width, height])
+				fillRect.call(this, x, y, width, height)
+			}
+			return drawn
+		})
 		await dialog.getByRole("button", { name: "Export PNG" }).click()
 		await expect.poll(() => existsSync(path)).toBe(true)
+		const [, track, accepted, rejected] = await rectangles.jsonValue()
+		expect(track[2]).toBeGreaterThan(track[3])
+		expect(accepted[2] / track[2]).toBeCloseTo(0.75)
+		expect(rejected[2] / track[2]).toBeCloseTo(0.25)
+		expect(rejected[0]).toBeCloseTo(accepted[0] + accepted[2])
+		expect(rejected[1]).toBe(accepted[1])
 		await testInfo.attach(theme, { path, contentType: "image/png" })
 		await page.keyboard.press("Escape")
 	}
