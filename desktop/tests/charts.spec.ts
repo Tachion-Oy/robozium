@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { setNativeViewport, waitForPanelLayout } from "./native"
 import { delta, emit, message, output, prepareRun, start, test } from "./run-fixture"
@@ -127,4 +128,89 @@ test("an invalid chart leaves its neighbors usable and history restores the save
 	await expect(panel).toBeFocused()
 	await page.getByRole("button", { name: "Previous agent message" }).click()
 	await expect(plot).toContainText("2.86")
+})
+
+test("export saves a high-resolution PNG through the desktop dialog", async ({ desktop: { app, page }, backend }, testInfo) => {
+	for (const [name, data] of Object.entries({ bar, latency })) {
+		backend.handlers.set(`GET /files/${folder}/${name}.chart.json`, response => response.end(JSON.stringify(data)))
+	}
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	await setNativeViewport(app, page, 1260, 780, 1)
+	emit(run.streams[0], message(1, [markdown("bar"), markdown("latency")].join("\n")))
+	for (const chart of [latency, bar]) {
+		if (chart === bar) {
+			await page.getByRole("button", { name: "Toggle color theme" }).click()
+			await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+			await expect(page.locator("html[data-theme-switching]")).toHaveCount(0)
+		}
+		await output(page).getByRole("button", { name: `Expand ${chart.title}` }).click()
+		const dialog = page.getByRole("dialog", { name: chart.title })
+		if (chart === latency) await expect(dialog.locator("circle")).toHaveCount(6)
+		const path = testInfo.outputPath(`${chart.chart}.png`)
+		const save = dialog.getByRole("button", { name: "Export PNG" })
+		if (chart === bar) {
+			await app.evaluate(({ dialog }, filePath) => {
+				let count = 0
+				dialog.showSaveDialog = async () => ({ canceled: count++ > 0, filePath })
+			}, path + ".txt")
+			await save.click()
+			await expect(dialog.getByRole("alert")).toBeVisible()
+			await save.click()
+			await expect(save).toBeEnabled()
+			await expect(dialog.getByRole("alert")).toHaveCount(0)
+			expect(existsSync(path + ".txt")).toBe(false)
+		}
+		await app.evaluate(({ dialog }, filePath) => {
+			dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+		}, path)
+		const size = await dialog.getByRole("figure").evaluate(node => {
+			const box = node.getBoundingClientRect()
+			return { width: Math.ceil(box.width * 2), height: Math.ceil(box.height * 2) }
+		})
+		await save.click()
+		await expect.poll(() => app.evaluate(({ nativeImage }, file) => nativeImage.createFromPath(file).getSize(), path)).toEqual(size)
+		await testInfo.attach(chart.chart, { path, contentType: "image/png" })
+		await page.keyboard.press("Escape")
+	}
+})
+
+test("PNG export shapes wrapped Arabic labels one complete line at a time", async ({ desktop: { app, page }, backend }) => {
+	const title = "زمن الاستجابة اليومي ".repeat(9).trim()
+	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify({ ...bar, title })))
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, markdown("bar")))
+	await output(page).getByRole("button", { name: `Expand ${title}` }).click()
+	const dialog = page.getByRole("dialog", { name: title })
+	const lines = await dialog.getByText(title).evaluateHandle(label => {
+		label.style.direction = "rtl"
+		label.style.width = "15em"
+		const drawn: string[] = []
+		const { fillText } = CanvasRenderingContext2D.prototype
+		CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+			if (this.direction === "rtl") drawn.push(text)
+			fillText.call(this, text, x, y)
+		}
+		return drawn
+	})
+	await app.evaluate(({ dialog }) => {
+		dialog.showSaveDialog = async () => ({ canceled: true, filePath: "" })
+	})
+	const save = dialog.getByRole("button", { name: "Export PNG" })
+	await save.click()
+	await expect(save).toBeEnabled()
+	const drawn = await lines.jsonValue()
+	expect(drawn.length).toBeGreaterThan(1)
+	expect(drawn.join(" ")).toBe(title)
+})
+
+test("chart saving rejects invalid bytes and untrusted documents", async ({ desktop: { app, page } }) => {
+	const save = () => page.evaluate(() => window.robozium.saveChartPng(new Uint8Array([0])))
+	await expect(save()).rejects.toThrow("Invalid chart PNG")
+	await app.evaluate(async ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].loadURL("data:text/html,untrusted"))
+	await page.waitForURL("data:text/html,untrusted")
+	await expect(save()).rejects.toThrow("Unauthorized desktop operation")
 })

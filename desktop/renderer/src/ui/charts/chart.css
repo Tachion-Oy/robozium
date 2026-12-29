@@ -127,6 +127,7 @@
   margin-bottom: 0.75em;
 }
 
+.chart-group > .evaluation-chart:only-child { max-width: 48em; }
 .chart-dialog[open] { width: min(86rem, 95vw); }
 .chart-dialog .agent-hud__image-toolbar { justify-content: flex-end; }
 .chart-scroll { overflow: auto; }
