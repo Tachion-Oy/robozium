@@ -58,7 +58,7 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 					<Suspense fallback={<div className="chart-trend">Loading…</div>}>
 						<Trend chart={chart} colors={colors} active={active} select={select} />
 					</Suspense>
-				) : <Bars chart={chart} colors={colors} active={active} select={select} />}
+				) : <Bars expanded={!expand} chart={chart} colors={colors} active={active} select={select} />}
 			</div>
 			{(inspect || chart.hue) && <div className="chart-key">
 				{inspect && <div>{label}</div>}

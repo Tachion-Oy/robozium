@@ -167,3 +167,12 @@
 
 .chart-dialog .chart-columns .chart-track { height: clamp(14em, 48dvh, 36em); }
 .chart-columns .chart-track span { inset: auto 0; }
+
+.chart-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  gap: 0.3em 1em;
+  margin-top: 1em;
+  font-size: 0.86em;
+  color: var(--chart-muted);
+}

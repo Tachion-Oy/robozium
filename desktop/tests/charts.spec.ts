@@ -240,3 +240,15 @@ test("weekly stacks normalize within each model and skip absent bars", async ({ 
 	await expect(plot).toHaveAttribute("aria-valuetext", /accepted 0.*rejected N\/A/)
 	await expect(plot).not.toHaveAttribute("aria-valuetext", /GLM/)
 })
+
+test("saved version one bars retain absent series slots", async ({ desktop: { page }, backend }) => {
+	const saved = { ...bar, hue: "model", series: [
+		{ name: "A", points: bar.series[0].points }, { name: "B", points: [[1, 2]] },
+	] }
+	backend.handlers.set(`GET /files/${folder}/saved.chart.json`, response => response.end(JSON.stringify(saved)))
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, markdown("saved")))
+	await expect(output(page).locator(".chart-bar")).toHaveText(["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"])
+})

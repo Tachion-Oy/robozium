@@ -4,18 +4,20 @@ import type { EvaluationChart } from "../../charts/chart-api"
 interface BarProps {
 	chart: EvaluationChart
 	colors: string[]
+	expanded: boolean
 	active: number
 	select: (i: number) => void
 }
 
-export function Bars({ chart, colors, active, select }: BarProps): ReactElement {
+export function Bars({ chart, colors, expanded, active, select }: BarProps): ReactElement {
 	const vertical = chart.version === 2 && chart.orientation === "vertical"
 	const mode = chart.version === 2 ? chart.bar_mode : "grouped"
 	const stacked = mode !== "grouped"
 	const groups = chart.x.map((_, index) => {
 		const parts = chart.series.flatMap(({ name, points }, i) => {
 			const point = points.find(([x]) => x === index)
-			return point ? [{ name, value: point[1], color: colors[i], i }] : []
+			if (!point && chart.version === 2) return []
+			return [{ name, value: point?.[1], color: colors[i], i }]
 		})
 		const bars = new Map<string | number, typeof parts>()
 		for (const part of parts) {
@@ -24,7 +26,7 @@ export function Bars({ chart, colors, active, select }: BarProps): ReactElement 
 		}
 		return Array.from(bars.values(), items => ({
 			items,
-			total: items.some(p => p.value === null) ? null : items.reduce((sum, p) => sum + (p.value ?? 0), 0),
+			total: items[0].value === undefined ? undefined : items.some(p => p.value === null) ? null : items.reduce((sum, p) => sum + (p.value ?? 0), 0),
 		}))
 	})
 	const values = groups.flat().map(bar => bar.total ?? 0)
@@ -32,7 +34,8 @@ export function Bars({ chart, colors, active, select }: BarProps): ReactElement 
 	const range = Math.max(0, ...values) - low || 1
 	const origin = -low / range * 100
 	const compact = vertical && (groups.length > 8 || chart.x.some(x => x.length > 16))
-	return <div className={vertical ? "chart-bars chart-columns" : "chart-bars"}>
+	return <>
+	<div className={vertical ? "chart-bars chart-columns" : "chart-bars"}>
 		{groups.map((bars, index) => (
 			<div key={chart.x[index]} data-active={index === active} onPointerEnter={() => select(index)}>
 				<div>{compact ? index + 1 : chart.x[index]}</div>
@@ -50,10 +53,14 @@ export function Bars({ chart, colors, active, select }: BarProps): ReactElement 
 								return <span key={i} style={{ ...style, background: color }} />
 							})}
 						</span>
-						{!vertical && <span>{total ?? "N/A"}</span>}
+						{!vertical && <span>{total === undefined ? "—" : total ?? "N/A"}</span>}
 					</div>
 				})}
 			</div>
 		))}
 	</div>
+	{expanded && compact && <div className="chart-categories">
+		{chart.x.map((name, i) => <span key={name}>{i + 1}. {name}</span>)}
+	</div>}
+	</>
 }
