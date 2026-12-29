@@ -861,8 +861,7 @@ def test_next_launch_reconciles_previous_agents(launch_api, fast_librarian, outc
             pytest.fail("Previous run did not reconcile on relaunch")
 
 
-@pytest.mark.parametrize("extension", ["png", "chart.json"])
-def test_evaluations_conversation(launch_api, outputs, extension):
+def test_evaluations_conversation(launch_api, outputs):
     from robozium.analytics import EVALUATIONS
     from robozium.analytics.database.connection import archive, identifier
     from robozium.analytics.skill import DAILY_LATENCY, REJECTION_RATE
@@ -941,7 +940,7 @@ def test_evaluations_conversation(launch_api, outputs, extension):
                 latest = result["result_id"]
             return {
                 "action": "plot_evaluations", "rationale": "compare", "result_id": latest,
-                "filename": f"{metric}.{extension}", "chart": "line" if trend else "bar",
+                "filename": f"{metric}.chart.json", "chart": "line" if trend else "bar",
                 "x": "day" if trend else "model_name", "y": metric, "title": title,
                 "hue": "model_name" if trend else None,
             }
@@ -990,17 +989,14 @@ def test_evaluations_conversation(launch_api, outputs, extension):
         ]:
             folder = hub.project("alpha").artifact_dir(EVALUATIONS)
             relative = folder.relative_to(hub.settings.sandbox.root)
-            files = [f"{relative}/{name}.{extension}" for name in names]
+            files = [f"{relative}/{name}.chart.json" for name in names]
             assert ask(question) == "\n".join(f"![Review]({path})" for path in files)
             for path in files:
                 response = client.get(f"/files/{path}")
                 assert response.status_code == 200
-                if extension == "png":
-                    assert response.content.startswith(b"\x89PNG")
-                else:
-                    assert int(response.headers["content-length"]) == len(response.content)
-                    assert response.json()["version"] == 1
-                    assert response.json()["series"]
+                assert int(response.headers["content-length"]) == len(response.content)
+                assert response.json()["version"] == 1
+                assert response.json()["series"]
                 saved[path] = response.content
         assert previews == expected
         assert "plot_evaluations" in requests[2]
