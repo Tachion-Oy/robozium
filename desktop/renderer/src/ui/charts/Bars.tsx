@@ -1,5 +1,7 @@
-import type { ReactElement } from "react"
+import { useMemo, type ReactElement } from "react"
+import { layoutBars, type PositionedBar } from "../../charts/bar-layout"
 import type { BarChart } from "../../charts/chart-model"
+import { measurement } from "./measurement"
 
 interface BarProps {
 	chart: BarChart
@@ -9,55 +11,38 @@ interface BarProps {
 	select: (i: number) => void
 }
 
+interface TrackProps {
+	bar: PositionedBar
+	vertical: boolean
+	colors: string[]
+}
+
+function BarTrack({ bar, vertical, colors }: TrackProps) {
+	return <div className="chart-bar">
+		<span className="chart-track">
+			{bar.segments.map(({ series, start, length }) => {
+				const position = vertical
+					? { bottom: start + "%", height: length + "%" }
+					: { left: start + "%", width: length + "%" }
+				return <span key={series} style={{ ...position, background: colors[series] }} />
+			})}
+		</span>
+		{!vertical && <span>{measurement(bar.total)}</span>}
+	</div>
+}
+
 export function Bars({ chart, colors, expanded, active, select }: BarProps): ReactElement {
 	const vertical = chart.orientation === "vertical"
-	const mode = chart.mode
-	const reserveSlots = !vertical && chart.reserveMissingHorizontalSlots
-	const stacked = mode !== "grouped"
-	const groups = chart.x.map((_, index) => {
-		const parts = chart.series.flatMap(({ name, points }, i) => {
-			const point = points.get(index)
-			if (!point && !reserveSlots) return []
-			return [{ name, value: point?.value, color: colors[i], i }]
-		})
-		const bars = new Map<string | number, typeof parts>()
-		for (const part of parts) {
-			const key = stacked ? part.name : part.i
-			bars.set(key, [...(bars.get(key) ?? []), part])
-		}
-		return Array.from(bars.values(), items => ({
-			items,
-			total: items.length === 1 ? items[0].value
-				: items.some(p => p.value === null) ? null : items.reduce((sum, p) => sum + (p.value ?? 0), 0),
-		}))
-	})
-	const values = groups.flat().map(bar => bar.total ?? 0)
-	const low = Math.min(0, ...values)
-	const range = Math.max(0, ...values) - low || 1
-	const origin = -low / range * 100
+	const groups = useMemo(() => layoutBars(chart), [chart])
 	const compact = vertical && (groups.length > 8 || chart.x.some(x => x.length > 16))
 	return <>
 		<div className={vertical ? "chart-bars chart-columns" : "chart-bars"}>
 			{groups.map((bars, index) => (
 				<div key={chart.x[index]} data-active={index === active} onPointerEnter={() => select(index)}>
 					<div>{compact ? index + 1 : chart.x[index]}</div>
-					{bars.map(({ items, total }) => {
-						let offset = origin
-						return <div className="chart-bar" key={items[0].i}>
-							<span className="chart-track">
-								{items.map(({ value, color, i }) => {
-									const scale = mode === "percent" ? total : range
-									const size = total === null || !scale ? 0 : (value ?? 0) / scale * 100
-									const start = offset + Math.min(0, size) + "%"
-									offset += size
-									const length = Math.abs(size) + "%"
-									const style = vertical ? { bottom: start, height: length } : { left: start, width: length }
-									return <span key={i} style={{ ...style, background: color }} />
-								})}
-							</span>
-							{!vertical && <span>{total === undefined ? "—" : total ?? "N/A"}</span>}
-						</div>
-					})}
+					{bars.map(bar => (
+						<BarTrack key={bar.segments[0].series} bar={bar} vertical={vertical} colors={colors} />
+					))}
 				</div>
 			))}
 		</div>

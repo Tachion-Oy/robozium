@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { utcSortKey } from "./chart-time"
 
 const maxSeriesNames = 8
 const maxSegments = 8
@@ -69,12 +70,6 @@ export type ChartDocument = z.infer<typeof document>
 export type SavedSeries = z.infer<typeof series>
 
 const utcTimestamp = z.iso.datetime().min(20).max(27)
-
-function utcSortKey(timestamp: string): string {
-	const seconds = timestamp.slice(0, 19)
-	const microseconds = timestamp.slice(20, -1).padEnd(6, "0")
-	return seconds + microseconds
-}
 
 function validAxis(chart: ChartDocument): boolean {
 	if (chart.chart === "bar") {
