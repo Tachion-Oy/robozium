@@ -11,7 +11,8 @@ const goldenAngle = 137.508
 
 function assignColors(charts: (EvaluationChart | null)[]) {
 	const names = new Map<string, number>()
-	function color({ name }: { name: string }) {
+	function color(series: { name: string; segment?: string }) {
+		const name = series.segment ? JSON.stringify([series.name, series.segment]) : series.name
 		if (!name) return "var(--series-0)"
 		const index = names.get(name) ?? names.size
 		names.set(name, index)

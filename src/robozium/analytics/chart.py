@@ -17,6 +17,9 @@ class Chart(Empty, extra="forbid"):
     x: str
     y: str
     hue: str | None = None
+    orientation: Literal["horizontal", "vertical"] | None = None
+    bar_mode: Literal["grouped", "stacked", "percent"] | None = None
+    segment: str | None = None
     title: str
     x_label: str | None = None
     y_label: str | None = None
@@ -54,18 +57,28 @@ def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
     columns = data["columns"]
     if not data["rows"]:
         raise ValueError("No matching rows. Broaden the query.")
-    for name in (spec.x, spec.y, spec.hue):
+    bars = spec.chart == "bar"
+    if not bars and any(v is not None for v in (spec.orientation, spec.bar_mode, spec.segment)):
+        raise ValueError("Only bars support orientation, bar_mode and segment.")
+    if spec.bar_mode in ("stacked", "percent") and spec.segment is None:
+        raise ValueError("Select an additive segment column for stacks.")
+    sample = f"{spec.y}_n" if f"{spec.y}_n" in columns else None
+    for name in (spec.x, spec.y, spec.hue, spec.segment, sample):
         if name is not None and columns.count(name) != 1:
             raise ValueError(f"Select a unique result column for {name!r}. Use SQL aliases.")
     x, y = columns.index(spec.x), columns.index(spec.y)
     hue = columns.index(spec.hue) if spec.hue is not None else None
+    segment = columns.index(spec.segment) if spec.segment is not None else None
+    count = columns.index(sample) if sample is not None else None
     times: set[datetime] = set()
-    series: dict[str, dict[str | datetime, float | None]] = {}
+    series: dict[tuple[str, str | None], dict[str | datetime, list[float | None]]] = {}
+    parts: dict[str, object] = {}
     group_labels: dict[str, object] = {}
     x_labels: dict[str, object] = {}
     for row in data["rows"]:
         group = _category(row[hue], group_labels) if hue is not None else ""
-        points = series.setdefault(group, {})
+        part = _category(row[segment], parts) if segment is not None else None
+        points = series.setdefault((group, part), {})
         key = _time(row[x]) if spec.chart == "line" else _category(row[x], x_labels)
         if isinstance(key, datetime):
             times.add(key)
@@ -74,19 +87,29 @@ def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
         value = row[y]
         if value is not None and (not isinstance(value, (int, float)) or not math.isfinite(value)):
             raise ValueError("Use a finite numeric Y column, with NULL for missing values.")
-        points[key] = value
+        if segment is not None and value is not None and value < 0:
+            raise ValueError("Use nonnegative additive measurements for segments.")
+        points[key] = [value]
+        if count is not None:
+            n = row[count]
+            if n is not None and (type(n) is not int or not 0 <= n < 2**53):
+                raise ValueError("Use a nonnegative integer sample count.")
+            points[key].append(n)
 
     if (
-        len(times) > 1000 or len(series) > 8
-        or len(x_labels) > 24 or len(x_labels) * len(series) > 60
+        len(times) > 1000 or len(group_labels) > 8 or len(parts) > 8
+        or len(x_labels) > 24 or (bars and len(data["rows"]) > 120)
     ):
         raise ValueError(CROWDED)
-    if not any(v is not None for points in series.values() for v in points.values()):
+    if not any(v[0] is not None for points in series.values() for v in points.values()):
         raise ValueError("All measurements unavailable. Select a different metric or scope.")
 
     keys: list[str | datetime] = sorted(times) if times else list(x_labels)
     document = {
-        "version": 1,
+        "version": 2,
+        "orientation": (spec.orientation or "horizontal") if bars else None,
+        "bar_mode": (spec.bar_mode or "grouped") if bars else None,
+        "segment": _label(spec.segment) if segment is not None else None,
         "chart": spec.chart,
         "title": _label(spec.title),
         "x_label": _label(spec.x if spec.x_label is None else spec.x_label),
@@ -96,9 +119,10 @@ def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
         "series": [
             {
                 "name": name,
-                "points": [(i, points[key]) for i, key in enumerate(keys) if key in points],
+                **({"segment": part} if part is not None else {}),
+                "points": [(i, *points[key]) for i, key in enumerate(keys) if key in points],
             }
-            for name, points in series.items()
+            for (name, part), points in series.items()
         ],
     }
     return json.dumps(document, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()

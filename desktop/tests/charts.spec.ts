@@ -214,3 +214,29 @@ test("chart saving rejects invalid bytes and untrusted documents", async ({ desk
 	await page.waitForURL("data:text/html,untrusted")
 	await expect(save()).rejects.toThrow("Unauthorized desktop operation")
 })
+
+const outcomes = {
+	...bar, version: 2, orientation: "vertical", bar_mode: "percent", title: "Weekly outcomes",
+	x_label: "Week", y_label: "Outputs", x: ["2026-12-21", "2026-12-28"], hue: "model", segment: "outcome",
+	series: [
+		{ name: model, segment: "accepted", points: [[0, 3, 4], [1, 0, 0]] },
+		{ name: model, segment: "rejected", points: [[0, 1, 4], [1, null, 0]] },
+		{ name: "GLM", segment: "accepted", points: [[0, 6, 6]] },
+	],
+}
+
+test("weekly stacks normalize within each model and skip absent bars", async ({ desktop: { page }, backend }) => {
+	backend.handlers.set(`GET /files/${folder}/outcomes.chart.json`, response => response.end(JSON.stringify(outcomes)))
+	const run = prepareRun(backend)
+	await start(page, backend)
+	await expect.poll(() => run.streams.length).toBe(1)
+	emit(run.streams[0], message(1, markdown("outcomes")))
+	const plot = output(page).getByRole("slider")
+	await expect(plot.locator(".chart-track")).toHaveCount(3)
+	expect(await plot.locator(".chart-track span").evaluateAll(items => items.map(el => (el as HTMLElement).style.height)))
+		.toEqual(["75%", "25%", "100%", "0%", "0%"])
+	await expect(plot).toHaveAttribute("aria-valuetext", /accepted 3 \(n=4\).*rejected 1.*GLM/)
+	await plot.press("End")
+	await expect(plot).toHaveAttribute("aria-valuetext", /accepted 0.*rejected N\/A/)
+	await expect(plot).not.toHaveAttribute("aria-valuetext", /GLM/)
+})

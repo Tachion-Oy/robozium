@@ -60,7 +60,8 @@ def test_hud_chart_keeps_plotted_fields_and_suffix_on_collision(context, tmp_pat
         path = save(request, []).path
         assert path == f"workspaces/review/{EVALUATIONS}/{name}.chart.json"
         assert json.loads((tmp_path / path).read_bytes()) == {
-            "version": 1, "chart": "bar", "title": "Corrections", "hue": None,
+            "version": 2, "orientation": "horizontal", "bar_mode": "grouped", "segment": None,
+            "chart": "bar", "title": "Corrections", "hue": None,
             "x_label": "model", "y_label": "count", "x": ["Zulu", "Alpha"],
             "series": [{"name": "", "points": [[0, 0], [1, None]]}],
         }
