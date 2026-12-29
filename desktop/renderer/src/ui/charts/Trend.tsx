@@ -1,6 +1,7 @@
 import { useMemo, type ReactElement } from "react"
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, usePlotArea, XAxis, YAxis } from "recharts"
 import type { LineChart as TrendChart } from "../../charts/chart-model"
+import { relativeMilliseconds } from "../../charts/chart-time"
 
 interface TrendProps {
 	chart: TrendChart
@@ -10,11 +11,11 @@ interface TrendProps {
 }
 
 function timeline(dates: string[]) {
-	const start = Date.parse(dates[0].slice(0, 19) + "Z")
-	const times = dates.map(date => Date.parse(date.slice(0, 19) + "Z") - start + Number("0" + date.slice(19, -1)) * 1000)
+	const times = relativeMilliseconds(dates)
 	const day = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" })
-	const sameDay = dates[0].slice(0, 10) === dates.at(-1)!.slice(0, 10)
-	const sameYear = dates[0].slice(0, 4) === dates.at(-1)!.slice(0, 4)
+	const last = dates[dates.length - 1]
+	const sameDay = dates[0].slice(0, 10) === last.slice(0, 10)
+	const sameYear = dates[0].slice(0, 4) === last.slice(0, 4)
 	const labels = new Map(times.map((time, i) => {
 		const date = dates[i]
 		if (!sameYear) return [time, date.slice(0, 10)]
@@ -24,13 +25,22 @@ function timeline(dates: string[]) {
 	return { times, labels, inset: !sameYear ? 48 : 36 }
 }
 
+function nearestTick(times: number[], target: number) {
+	let closest = 0
+	for (let i = 1; i < times.length; i++) {
+		if (Math.abs(times[i] - target) < Math.abs(times[closest] - target)) closest = i
+	}
+	return closest
+}
+
 function TrackingArea({ times, select }: { times: number[]; select: TrendProps["select"] }) {
 	const area = usePlotArea()
 	if (!area) return null
 	return <rect {...area} fill="transparent" onPointerMove={event => {
 		const bounds = event.currentTarget.getBoundingClientRect()
-		const time = times[0] + (event.clientX - bounds.left) / bounds.width * (times.at(-1)! - times[0])
-		select(times.reduce((best, t, i) => Math.abs(t - time) < Math.abs(times[best] - time) ? i : best, 0))
+		const fraction = (event.clientX - bounds.left) / bounds.width
+		const time = times[0] + fraction * (times[times.length - 1] - times[0])
+		select(nearestTick(times, time))
 	}} />
 }
 
@@ -38,7 +48,7 @@ export default function Trend({ chart, colors, active, select }: TrendProps): Re
 	const { times, labels, inset } = useMemo(() => timeline(chart.x), [chart.x])
 	const lines = useMemo(() => chart.series.map(({ points }) =>
 		Array.from(points, ([index, point]) => ({ time: times[index], value: point.value }))), [chart, times])
-	const domain = times.length === 1 ? [times[0] - 1, times[0] + 1] : [times[0], times.at(-1)!]
+	const domain = times.length === 1 ? [times[0] - 1, times[0] + 1] : [times[0], times[times.length - 1]]
 	return (
 		<div className="chart-trend">
 			<ResponsiveContainer>

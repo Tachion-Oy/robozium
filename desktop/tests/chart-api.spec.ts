@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { chartPath, parseChart } from "../renderer/src/charts/chart-api"
+import { relativeMilliseconds } from "../renderer/src/charts/chart-time"
 
 const data = {
 	version: 1, chart: "line", title: "Daily rates", x_label: "Day", y_label: "Rate (%)", hue: "model",
@@ -39,6 +40,7 @@ test("UTC ticks are distinct instants at the precision of the SQL dates", () => 
 	expect(() => parseChart({ ...data, x })).toThrow("Invalid evaluation chart")
 	x[1] = "2026-03-01T00:00:00.000001Z"
 	expect(parseChart({ ...data, x }).x).toEqual(x)
+	expect(relativeMilliseconds(x)).toEqual([0, 0.001, 86400000, 172800000])
 })
 
 test("points cover the axis and increase within each series", () => {

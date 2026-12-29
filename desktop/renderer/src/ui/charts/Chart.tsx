@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent, type ReactElement } from "react"
 import type { EvaluationChart } from "../../charts/chart-model"
 import { Bars } from "./Bars"
+import { measurement } from "./measurement"
 import "./chart.css"
 
 const Trend = lazy(async () => import("./Trend"))
@@ -9,11 +10,6 @@ interface ChartProps {
 	chart: EvaluationChart
 	colors: string[]
 	expand?: (trigger: HTMLElement) => void
-}
-
-function measurement(value: number | null | undefined) {
-	if (value === undefined) return "—"
-	return value === null ? "N/A" : String(value)
 }
 
 function activeReadings(chart: EvaluationChart, active: number) {
