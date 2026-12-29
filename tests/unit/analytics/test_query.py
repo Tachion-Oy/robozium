@@ -205,11 +205,13 @@ def test_replaced_dependency_blocks_an_unchanged_view(context, tmp_path, publish
     assert context.latest is None
 
 
-@pytest.mark.parametrize("statistic,latency,speed", [
-    ("median", 25, 5), ("mean", 40, 6), ("p95", 100, 11),
+@pytest.mark.parametrize("statistic,deepseek,glm", [
+    ("median", (25, 5), (500, 60)),
+    ("mean", (40, 6), (600, 60)),
+    ("p95", (100, 11), (900, 80)),
 ])
 def test_weekly_dashboard_uses_monday_utc_and_independent_samples(
-    context, tmp_path, statistic, latency, speed,
+    context, tmp_path, statistic, deepseek, glm,
 ):
     from robozium.analytics.skill import MEAN, MEDIAN, P95, WEEKLY
 
@@ -221,6 +223,9 @@ def test_weekly_dashboard_uses_monday_utc_and_independent_samples(
         UNION ALL SELECT '2027-01-01', 'deepseek/flash', 1, NULL, 5
         UNION ALL SELECT '2027-01-03T23:59:59Z', 'DeepSeek/Pro', 0, NULL, NULL
         UNION ALL SELECT '2027-01-04T01:00+02:00', 'DeepSeek/Pro', NULL, 20, NULL
+        UNION ALL SELECT '2026-12-28', 'z-ai/glm-5.4', 0, 400, NULL
+        UNION ALL SELECT '2026-12-29', 'z-ai/glm-5.4', 0, 500, 40
+        UNION ALL SELECT '2027-01-03', 'z-ai/glm-5.4', 0, 900, 80
         UNION ALL SELECT '2027-01-03', 'other', 0, 1000, 12
         UNION ALL SELECT '2027-01-04', 'z-ai/glm-5.4', NULL, NULL, NULL
     )""")
@@ -228,7 +233,8 @@ def test_weekly_dashboard_uses_monday_utc_and_independent_samples(
         result = query_evaluations(context)(Query(sql=sql), [])
         assert result.error is None
         assert result.preview == [
-            ("2026-12-28", "DeepSeek", 5, 80.0, 4, 3, latency, speed),
+            ("2026-12-28", "DeepSeek", 5, 80.0, 4, 3, *deepseek),
+            ("2026-12-28", "GLM", 3, 0.0, 3, 2, *glm),
             ("2027-01-04", "GLM", 0, None, 0, 0, None, None),
         ]
 
