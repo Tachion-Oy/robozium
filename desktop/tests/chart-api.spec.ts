@@ -41,6 +41,39 @@ test("UTC ticks are distinct instants at the precision of the SQL dates", () => 
 	expect(parseChart({ ...data, x }).x).toEqual(x)
 })
 
+test("points cover the axis and increase within each series", () => {
+	for (const points of [
+		[[1, 1], [1, 2], [2, 1], [3, 1]],
+		[[2, 1], [1, 1], [3, 1]],
+		[[1, 1], [2, 1], [4, 1]],
+		[[1, 1], [3, 1]],
+	]) {
+		const series = [{ name: "A", points }, data.series[1]]
+		expect(() => parseChart({ ...data, series })).toThrow("Invalid evaluation chart")
+	}
+})
+
+test("an ungrouped line needs an unnamed series and at least one measurement", () => {
+	const line = { ...data, hue: null, x: [data.x[0]] }
+	const series = [{ name: "", points: [[0, 0]] }]
+	expect(parseChart({ ...line, series }).series).toEqual(series)
+	expect(() => parseChart({ ...line, series: [{ name: "A", points: [[0, 0]] }] })).toThrow()
+	expect(() => parseChart({ ...line, series: [{ name: "", points: [[0, null]] }] })).toThrow()
+})
+
+test("series names and segments each have an independent limit", () => {
+	const bars = {
+		...data, version: 2, chart: "bar", orientation: "horizontal", bar_mode: "percent", segment: "outcome", x: ["x"],
+	}
+	const names = Array.from({ length: 9 }, (_, i) => String(i))
+	const groups = names.map(name => ({ name, segment: "a", points: [[0, 1]] }))
+	const segments = names.map(segment => ({ name: "A", segment, points: [[0, 1]] }))
+	for (const series of [groups, segments]) {
+		expect(parseChart({ ...bars, series: series.slice(0, 8) }).series).toHaveLength(8)
+		expect(() => parseChart({ ...bars, series })).toThrow("Invalid evaluation chart")
+	}
+})
+
 test("version two validates the bar layout, segment identity and sample counts", () => {
 	const bars = {
 		...data, version: 2, chart: "bar", orientation: "vertical", bar_mode: "stacked", segment: "outcome",
