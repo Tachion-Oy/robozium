@@ -46,6 +46,16 @@ def digest(path: Path) -> str:
         return file_digest(stream, "sha256").hexdigest()
 
 
+def output_rows(db: sqlite3.Connection) -> Counter:
+    """Compare by project ID because display names can change between snapshots."""
+    rows = db.execute(
+        f"""SELECT c.conversation_id, c.project_id, v.* FROM {r.OUTPUTS} v
+            JOIN {r.CONVERSATION} c USING(conversation_id)"""
+    )
+    name = [field[0] for field in rows.description].index("project_name")
+    return Counter(row[:name] + row[name + 1:] for row in rows)
+
+
 def verify(folder: Path) -> Counter:
     with read_archive(folder) as db:
         if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
@@ -53,7 +63,7 @@ def verify(folder: Path) -> Counter:
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("Broken foreign keys")
         evaluation_sources(db)
-        return Counter(db.execute(f"SELECT conversation_id, * FROM {r.OUTPUTS}"))
+        return output_rows(db)
 
 
 def historical(db: sqlite3.Connection, ids: dict) -> tuple[Counter, Counter]:
@@ -63,10 +73,8 @@ def historical(db: sqlite3.Connection, ids: dict) -> tuple[Counter, Counter]:
                    duration_ms, finish_reason, error_type
             FROM {r.LLM_CALLS} JOIN {r.MODEL} USING(model_id)"""
     )
-    outputs = db.execute(f"SELECT conversation_id, * FROM {r.OUTPUTS}")
-    return Counter(row for row in calls if row[0] in ids), Counter(
-        row for row in outputs if row[0] in ids
-    )
+    outputs = {row: count for row, count in output_rows(db).items() if row[0] in ids}
+    return Counter(row for row in calls if row[0] in ids), Counter(outputs)
 
 
 def merge(db: sqlite3.Connection, source: sqlite3.Connection, audit: dict) -> str:

@@ -70,8 +70,9 @@ def save(db: sqlite3.Connection, source: Source, content: bytes, version: int) -
         insert_metadata(db, converted, source.project, header, header.status == "running")
     elif version == 6 and existing == (original, source.project.project_id):
         db.execute(
-            f"UPDATE {r.METADATA} SET raw_id = ? WHERE conversation_id = ? AND raw_id = ?",
-            (converted, cid, original),
+            f"""UPDATE {r.METADATA} SET raw_id = ?, interrupted = ?
+                WHERE conversation_id = ? AND raw_id = ?""",
+            (converted, header.status == "running", cid, original),
         )
     else:
         raise ValueError("Conflicting indexed conversation")

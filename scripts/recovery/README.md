@@ -39,8 +39,7 @@ tree to avoid importing two versions of the same conversation.
 
 ## Stage selected history for the current Hub
 
-Quit Robozium and check that its backend has stopped. Use a fresh private
-sibling directory on the same filesystem as the current Hub.
+Quit Robozium, confirm the backend stopped and choose a new sibling folder.
 
 ```sh
 umask 077
@@ -48,14 +47,10 @@ uv run python -m scripts.recovery.migrate \
   --hub "$ORIGINAL_HUB" --recovery "$NEW_HUB" --work "$WORK"
 ```
 
-This leaves both Hubs untouched. `original` contains the offline database
-backup. `candidate` contains a rebuilt database and the minimum project
-inputs for testing sync. Only conversations in the recovery manifest are
-copied from the standalone archive. Check the counts and `backup.json`
-before installing. A failed run can leave an incomplete work directory.
-
-Keep Robozium stopped. Recheck all hashes and current project inputs.
-Move only the listed originals to the corresponding paths under `original`.
+Both Hubs stay untouched. `original` holds the offline backup. `candidate`
+adds only manifest entries to the current archive and rehearses sync.
+Keep Robozium stopped. Verify the counts, project inputs and hashes in
+`backup.json`. Move only the listed files to matching paths under `original`.
 Atomically replace only the analytics database with the candidate. Keep
-the backup. If verification fails, restore the database from a copy of the
-backup and return the logs to their original paths before reopening.
+the backup. If verification fails, restore a copy of the database and
+return the logs to their original paths before reopening.

@@ -81,7 +81,7 @@ def test_rebuild_uses_converted_bytes_and_preserves_input(tmp_path):
     v6 = extra / log.relative_to(copy).with_name("another.json")
     v6.parent.mkdir(parents=True)
     record = json.loads(native)
-    record["conversation_id"] = "another"
+    record.update(conversation_id="another", status="running")
     v6.write_text(json.dumps(record))
     combined = tmp_path / "combined"
     stats = recover(tmp_path / "first", combined, trash, [extra], [])
@@ -98,7 +98,7 @@ def check_staging(hub, combined, record, relative, content, before):
     tmp_path = hub.parent
     live = archive_path(hub / tool_folder())
     sandbox = Sandbox(hub, logs=Path("conversation_logs"))
-    project = sandbox.for_project("sample")
+    project = sandbox.for_project("renamed")
     identity = project.project / PROJECT_ID_FILE
     identity.parent.mkdir(parents=True)
     identity.write_text(json.dumps({"project_id": record["metadata"]["custom"]["project_id"]}))
@@ -106,10 +106,15 @@ def check_staging(hub, combined, record, relative, content, before):
     assert prepare(sandbox, combined, work) == dict(
         recovered=1, moves=0, conversations=1, calls=1, outputs=1,
     )
-    with read_archive(work / CANDIDATE / tool_folder()) as db:
-        assert db.execute(f"SELECT conversation_id FROM {r.OUTPUTS}").fetchall() == [("another",)]
+    staged = sandbox.copy(root=work / CANDIDATE)
+    with archive(staged.root / tool_folder()) as db, db:
+        assert db.execute(f"SELECT conversation_id, project_name FROM {r.OUTPUTS}").fetchall() == [
+            ("another", "renamed")
+        ]
+        db.execute(f"UPDATE {r.METADATA} SET interrupted = 0")
+    assert prepare(staged, combined, tmp_path / "interrupted")["calls"] == 1
 
-    conflict = hub / relative
+    conflict = project.project / relative.relative_to("projects/sample")
     conflict.parent.mkdir(parents=True)
     conflict.write_bytes(content)
     work = tmp_path / "verified"
