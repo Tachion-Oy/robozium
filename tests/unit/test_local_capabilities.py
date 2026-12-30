@@ -141,8 +141,9 @@ _KEEPER = (
 )
 
 
-def test_imported_capabilities_get_the_hub_folder_for_what_they_save(tmp_path):
+def test_imported_capabilities_get_the_hub_folder_for_what_they_save(tmp_path, monkeypatch):
     """One folder for every project and run, the one the backend layout names."""
+    monkeypatch.setenv(env.TOOL_DATA_DIR, str(Path(os.environ[env.HUB_ROOT]) / "saved"))
     config = write_config(tmp_path)
     _package(tmp_path, source=_KEEPER)
     hub = load_hub(config_file=config)
@@ -158,7 +159,7 @@ def test_imported_capabilities_get_the_hub_folder_for_what_they_save(tmp_path):
     definition.set_agent_endpoint(MockLLMEndpoint([]))
     agent = foreground_agent(definition.build())
     marker = next(tool for tool in agent.tools if tool.name == "tool_data_marker")
-    assert marker.description == str(Path(os.environ[env.TOOL_DATA_DIR]).resolve())
+    assert marker.description == str(project.sandbox.root / "saved")
     assert project.attachments_dir == project.root / ".robozium-attachments"
 
 

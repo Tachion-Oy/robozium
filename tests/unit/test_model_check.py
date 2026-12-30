@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from roboz.agent import Agent
 from roboz.endpoints.adapters.openai_compatible import OpenAICompatibleAdapter
@@ -339,6 +341,7 @@ def test_the_check_runs_without_the_container_layout(monkeypatch) -> None:
     model_check._hub.cache_clear()
     assert model_check.configured_models()
     assert model_check.build_orchestrator(_models()["Text · Deep reasoning"]).tools
+    assert env.TOOL_DATA_DIR not in os.environ
 
 
 def test_the_orchestrator_prompt_comes_from_the_application_deployment() -> None:

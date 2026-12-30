@@ -99,7 +99,6 @@ def _endpoint(name):
 def _define_recipe(sandbox, **choices):
     return robozium(
         sandbox,
-        tool_data_dir=sandbox.root / "tool-data",
         analytics_lock=Lock(),
         endpoint_getter=choices.pop("endpoint_getter", lambda: _endpoint("selected")),
         memory_endpoint=choices.pop("memory_endpoint", _endpoint("memory")),

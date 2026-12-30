@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from roboz.models import Empty, Message
 from roboz.shed.models import GuardFileSingle, GuardStatus, Operation
-from roboz.shed.tools.contexts import GuardContext
+from roboz.shed.tools import FilesystemContext
 from roboz.shed.tools.guard import guard_items
 from roboz.tooling.decorators import factory
 
@@ -76,12 +76,7 @@ class _ChartFiles:
         self.folder = ctx.sandbox.artifact(EVALUATIONS)
         if self.folder != ctx.sandbox.project / EVALUATIONS:
             raise ValueError("Invalid evaluations folder.")
-        policy = ctx.sandbox.permissions()
-        self.guard = GuardContext(
-            base=policy.base, allow=list(policy.allow), deny=list(policy.deny), ask=list(policy.ask),
-            takes_precedence=policy.takes_precedence, default_verdict=policy.default_verdict,
-            pipe=ctx.pipe,
-        )
+        self.guard = FilesystemContext(permissions=ctx.sandbox.permissions(), pipe=ctx.pipe)
 
     def check(self, path: Path, operation: Operation) -> None:
         decision = guard_items(

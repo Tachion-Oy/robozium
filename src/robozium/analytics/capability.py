@@ -1,6 +1,5 @@
 """Bind Librarian maintenance, explicit updates and project evaluations."""
 
-from pathlib import Path
 from threading import Lock
 from typing import cast
 
@@ -25,12 +24,13 @@ from .tool import sync_project_analytics, update_conversation_analytics
 class _AnalyticsCapability(Capability):
     @property
     def required_attributes(self) -> RequiredAttributes:
-        return {"sandbox": Sandbox, "tool_data_dir": Path, "analytics_lock": Lock}
+        return {"sandbox": Sandbox, "analytics_lock": Lock}
 
     def context(self, agent: DeployableAgent, pipe: EventPipe) -> AnalyticsContext:
+        sandbox = cast(Sandbox, agent.sandbox)
         return AnalyticsContext(
-            cast(Sandbox, agent.sandbox),
-            cast(Path, agent.tool_data_dir),
+            sandbox,
+            sandbox.tool_data_dir,
             pipe,
             cast(Lock, agent.analytics_lock),
         )

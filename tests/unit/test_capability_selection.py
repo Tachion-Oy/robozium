@@ -595,7 +595,7 @@ def test_tool_added_to_a_waiting_run_is_listed_callable_and_saved(launch_api):
 
 def test_conversation_analytics_enabled_in_details_updates_shared_database(launch_api):
     hub, _, client = launch_api
-    data = hub.tool_data_dir(hub.settings.sandbox)
+    data = hub.settings.sandbox.tool_data_dir
     database = archive_path(data)
     assert catalogue(client)["conversation_analytics"] == {
         "name": "conversation_analytics", "selectable": True, "kind": "tool", "loading": None
@@ -730,7 +730,7 @@ def fast_librarian(monkeypatch):
 
 
 def _observed_logs(hub):
-    data = hub.tool_data_dir(hub.settings.sandbox)
+    data = hub.settings.sandbox.tool_data_dir
     if not archive_path(data).exists():
         return {}
     with read_archive(data) as db:
@@ -868,7 +868,7 @@ def test_evaluations_conversation(launch_api, outputs):
 
     hub, _, client = launch_api
     assert catalogue(client)["evaluations"]["loading"] == "on_demand"
-    data = hub.tool_data_dir(hub.settings.sandbox)
+    data = hub.settings.sandbox.tool_data_dir
     with archive(data) as db, db:
         db.executescript(f"""
             INSERT INTO {relations.RAW_PROJECTS} VALUES ('p', 'Review', 0);

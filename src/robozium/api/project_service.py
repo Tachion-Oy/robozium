@@ -37,10 +37,10 @@ class ProjectService:
         """Discard activity markers left by a previous process before accepting work."""
         sandbox = self._hub.settings.sandbox
         root = sandbox.root
-        allowed = {sandbox.readonly.name, sandbox.shared.name, sandbox.projects.name}
-        tool_data = self._hub.tool_data_dir(sandbox)
-        if tool_data.parent == root:
-            allowed.add(tool_data.name)
+        allowed = {
+            area.relative_to(root).parts[0]
+            for area in (sandbox.readonly, sandbox.shared, sandbox.projects, sandbox.tool_data_dir)
+        }
         if root.exists():
             unexpected = sorted(
                 child.name

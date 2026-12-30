@@ -170,9 +170,10 @@ operating-system sandbox; custom Python tools must enforce their own bounds.
 
 A tool or skill that keeps something of its own between runs saves it in its
 subfolder of `tool-data/`, where only that tool changes it. Use a real directory
-for tool storage. Robozium rejects symlinks in its path so saved files stay
-at the configured location. Removing or importing
-tools again leaves the folder alone, so a saved email signature stays.
+for tool storage. Robozium gives RoboZ’s `Sandbox` the hub-relative name of
+the backend’s `ROBOZIUM_TOOL_DATA_DIR`. The folder must stay inside the hub,
+separate from projects, shared and read-only areas, without crossing symlinks. Removing
+or replacing an import preserves its saved data, such as an email signature.
 
 ![Three example projects and their permitted, prompted, and denied file paths inside the hub sandbox](docs/assets/sandbox-permissions.svg)
 
@@ -432,7 +433,7 @@ what to import:
 ```json
 {
   "version": "1.0.0",
-  "requires_roboz": ">=0.37.1,<0.38",
+  "requires_roboz": ">=0.37.3,<0.38",
   "tools": ["tools/search"],
   "skills": ["skills/email"],
   "env": ["skills/email/.env.example"]

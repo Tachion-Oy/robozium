@@ -20,6 +20,7 @@ from roboz.shed.tools.cli_commands import Token
 
 from robozium.api.app import create_app
 from robozium.api.projects import Project
+from robozium.hub import environment as env
 from robozium.hub.application import Hub
 from robozium.hub.utils import load_hub
 
@@ -81,6 +82,23 @@ def wait_for_status(client: TestClient, run_id: str, *statuses: str):
     raise AssertionError(f"run did not reach {statuses}: {view}")
 
 
+def test_trash_uses_configured_tool_storage(tmp_path: Path, monkeypatch) -> None:
+    storage = tmp_path / "sandbox" / "custom-storage"
+    monkeypatch.setenv(env.HUB_ROOT, str(storage.parent))
+    monkeypatch.setenv(env.TOOL_DATA_DIR, str(storage))
+    source = load_hub(start=tmp_path).project("alpha").root / "old.txt"
+    source.parent.mkdir(parents=True)
+    source.write_text("recover me")
+
+    tokens: list[Token] = [("trash", "CMD"), ("projects/alpha/old.txt", "PTH")]
+    with command_run(tmp_path, tokens) as (_, client, run_id):
+        wait_for_status(client, run_id, "completed")
+
+    assert not source.exists()
+    recovered, = (storage / "trash").glob("*/projects/alpha/old.txt")
+    assert recovered.read_text() == "recover me"
+
+
 def test_project_file_writes_transfers_and_pipeline(tmp_path: Path) -> None:
     folder = "projects/alpha/generated"
     content = "TAGGED-CLI-MARKER\nsecond line\n"
@@ -101,9 +119,6 @@ def test_project_file_writes_transfers_and_pipeline(tmp_path: Path) -> None:
         (f"{folder}/copy.txt", "PTH"),
         (f"{folder}/result.txt", "PTH"),
         ("&&", "CTL"),
-        ("rm", "CMD"),
-        (f"{folder}/source.txt", "PTH"),
-        ("&&", "CTL"),
         ("cat", "CMD"),
         (f"{folder}/result.txt", "PTH"),
         ("|", "CTL"),
@@ -119,7 +134,7 @@ def test_project_file_writes_transfers_and_pipeline(tmp_path: Path) -> None:
         output = hub.settings.sandbox.root / folder
         assert (output / "result.txt").read_text() == content
         assert (output / "first-line.txt").read_text() == "TAGGED-CLI-MARKER\n"
-        assert not (output / "source.txt").exists()
+        assert (output / "source.txt").read_text() == content
         assert not (output / "copy.txt").exists()
         assert any(
             "TAGGED-CLI-MARKER" in entry.get("payload", {}).get("content", "")

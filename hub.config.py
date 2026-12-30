@@ -11,14 +11,16 @@ from robozium.hub.logging import HubLoggingConfig
 from robozium.model_catalogue.providers import cerebras, groq, openrouter
 
 NAME: Final = "Robozium"
+HUB_ROOT: Final = Path(__file__).parent / environ.get(env.HUB_ROOT, f"../{NAME}-Hub")
 SANDBOX: Final = Sandbox(
-    root=Path(__file__).parent / environ.get(env.HUB_ROOT, f"../{NAME}-Hub"),
+    root=HUB_ROOT,
     readonly="readonly",
     shared="workspace",
     projects="projects",
     logs=Path("conversation_logs"),
     snapshots=Path("conversation_snapshots"),
     memory=Path("persistent_memory"),
+    **env.tool_storage(HUB_ROOT),
 )
 LOGGING: Final = HubLoggingConfig(
     path=Path(environ.get(env.LOG_DIR, str(HubLoggingConfig.path.parent)))

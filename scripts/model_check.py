@@ -32,7 +32,6 @@ from roboz.agent import Agent
 from roboz.endpoints.specs import ChatModelSpec
 from roboz.llm import LLMEndpoint, call_llm_api, with_request_options
 from roboz.models import Image, Message, Role
-from roboz.shed.sandbox import Sandbox
 
 from robozium.api.projects import Project
 from robozium.hub import environment as env
@@ -270,24 +269,24 @@ def configured_models() -> dict[str, LLMEndpoint]:
 
 def build_orchestrator(endpoint: LLMEndpoint) -> Agent:
     """Build the application's orchestrator for one model in a throwaway project."""
-    with (
-        _build_lock,
-        tempfile.TemporaryDirectory(prefix="model-check-") as hub_dir,
-        tempfile.TemporaryDirectory(prefix="model-check-tool-data-") as tool_data_dir,
-    ):
-        os.environ[env.TOOL_DATA_DIR] = tool_data_dir
-        sandbox = Sandbox(Path(hub_dir)).for_project(CHECK_PROJECT)
+    with _build_lock, tempfile.TemporaryDirectory(prefix="model-check-") as hub_dir:
+        hub = _hub()
+        sandbox = hub.settings.sandbox.copy(root=Path(hub_dir)).for_project(CHECK_PROJECT)
         project = Project(sandbox=sandbox, slug=CHECK_PROJECT)
-        root, _ = (
-            _hub()
-            .configure_deployment(
+        previous = os.environ.get(env.TOOL_DATA_DIR)
+        os.environ[env.TOOL_DATA_DIR] = str(sandbox.tool_data_dir)
+        try:
+            root, _ = hub.configure_deployment(
                 sandbox,
                 CHECK_PROJECT,
                 endpoint_getter=lambda: endpoint,
                 downloads_dir=project.attachments_dir,
-            )
-            .build()
-        )
+            ).build()
+        finally:
+            if previous is None:
+                del os.environ[env.TOOL_DATA_DIR]
+            else:
+                os.environ[env.TOOL_DATA_DIR] = previous
     return root
 
 
