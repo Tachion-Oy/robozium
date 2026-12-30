@@ -1,0 +1,58 @@
+@page { size: A4; margin: 15mm; background: white; }
+
+@media screen {
+  #reply-print { position: fixed; top: 0; right: 100%; }
+}
+
+@media print {
+  html:root[data-theme], :root body {
+    color-scheme: light;
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: white;
+    print-color-adjust: exact;
+  }
+  body > :not(#reply-print) { display: none; }
+}
+
+body #reply-print {
+  width: 180mm;
+  background: white;
+  font: 11pt/1.5 system-ui, sans-serif;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+#reply-print .agent-hud__markdown { animation: none; line-height: inherit; }
+#reply-print :is(h1, h2, h3, h4, h5, h6, strong, th) {
+  color: inherit;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  font-weight: bold;
+  break-after: avoid;
+}
+#reply-print h1 { font-size: 1.6em; }
+#reply-print h2 { font-size: 1.3em; }
+#reply-print h3 { font-size: 1.1em; }
+#reply-print :is(th, pre) { background: #f5f4fa; }
+#reply-print a { color: var(--hud-link); }
+#reply-print pre { white-space: pre-wrap; }
+#reply-print code { font: 10pt/1.4 monospace; }
+#reply-print .agent-hud__markdown-table-scroll { overflow: visible; }
+#reply-print :is(th, td) { min-width: 0; }
+#reply-print :is(tr, img, figure) { break-inside: avoid; }
+#reply-print .agent-hud__image-preview { display: contents; }
+#reply-print img { max-height: 240mm; }
+#reply-print .chart-group { display: block; }
+#reply-print .evaluation-chart {
+  display: block;
+  max-width: none;
+  background: white;
+  box-shadow: none;
+  margin: 1em 0;
+  font-size: 10pt;
+}
+#reply-print :is(.chart-trend, .chart-columns .chart-track) { height: 50mm; }
+#reply-print .chart-categories { grid-template-columns: repeat(3, 1fr); font-size: 0.92em; }
+#reply-print .chart-bars { row-gap: 0.4em; }

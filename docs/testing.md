@@ -101,8 +101,9 @@ npm --prefix desktop run test:electron
 ```
 
 On Linux, `test:electron` and `test:backend:electron` run Playwright on a private
-Xvfb display (`scripts/virtual-display.ts`; install `xvfb`), so test windows
-never take over your screen, with or without a desktop session. The suite uses one
+Xvfb display, so test windows never take over your screen. Install `xvfb`
+and `poppler-utils` for native testing. The PDF tests use Poppler to check
+the page size, text and images in the exported reply. The suite uses one
 worker and no retries, checks the version bridge and renderer isolation,
 rejects untrusted IPC senders and navigation, and verifies native close and
 reopening. Resource checks cover built JavaScript/CSS, unknown resources,

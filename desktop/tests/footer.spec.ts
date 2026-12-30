@@ -3,9 +3,8 @@ import type { Page } from "@playwright/test"
 import { test, captureNative, chooseModel, chooseView, documentUrl, preload, previewMessages, waitForPanelLayout, reloadApp } from "./native"
 import { expectFooterGeometry } from "./footer-geometry"
 
-const copyButtons = (page: Page) => page.locator(".agent-hud__copy-text:not(.agent-hud__clear-reply)")
-const copyAgentButton = (page: Page) => copyButtons(page).nth(0)
-const copyReplyButton = (page: Page) => copyButtons(page).nth(1)
+const copyAgentButton = (page: Page) => page.getByRole("button", { name: /Copy agent output|Agent output copied/ })
+const copyReplyButton = (page: Page) => page.getByRole("button", { name: /Copy user reply|User reply copied/ })
 const agentText = (page: Page) => page.locator(".agent-hud__replyBox--agent .agent-hud__replyBox-scroll")
 
 test("fixture history navigates without wrapping and retains selection with draft and divider", async ({ desktop: { page } }) => {
@@ -218,7 +217,7 @@ for (const theme of ["dark", "light"]) {
 			expect(await page.locator(".edge-controls").evaluate(column => {
 				const toggle = column.querySelector(".message-log-toggle")!.getBoundingClientRect()
 				const copies = [...column.querySelectorAll(".agent-hud__copy-controls button")].map(button => button.getBoundingClientRect())
-				return copies.length === 3 && copies.every((rect, index) => rect.top >= (index ? copies[index - 1] : toggle).bottom
+				return copies.length === 4 && copies.every((rect, index) => rect.top >= (index ? copies[index - 1] : toggle).bottom
 					&& Math.abs(rect.x + rect.width / 2 - toggle.x - toggle.width / 2) < 1)
 			})).toBe(true)
 			const edges = await page.locator(".agent-hud__actions").evaluate(root => {

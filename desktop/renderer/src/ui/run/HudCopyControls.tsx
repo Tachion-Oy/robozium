@@ -4,9 +4,10 @@ import {
 	type CopyTextButtonProps,
 } from "./CopyTextButton"
 import { HudEdgeButton } from "../hud/HudEdgeButton"
+import { ExportPdfButton } from "./ExportPdfButton"
 
 type HudCopyControlsProps = {
-	message: Pick<HudDisplay, "id" | "text" | "working"> | null
+	message: HudDisplay | null
 	replyDraft: string
 	hasAttachments: boolean
 	queued?: boolean
@@ -41,6 +42,7 @@ export function HudCopyControls({
 			className="agent-hud__copy-controls"
 			role="group"
 			aria-label="Reply text actions">
+			{message && <ExportPdfButton message={message} disabled={disabled} />}
 			{targets.map((target) => (
 				<CopyTextButton
 					key={target.target}

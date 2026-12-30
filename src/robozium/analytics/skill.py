@@ -137,7 +137,9 @@ Keep titles and axis labels short. In caption, define the metric, aggregation
 and relevant limitations, e.g. "Median time to first visible content per week.
 Calls without content timestamps are excluded."
 Keep full model and project names. For PNG requests, show the chart and
-point the user to Export PNG in the expanded view.
+point the user to Export PNG in the expanded view. For a dashboard PDF,
+keep the charts and explanation in one reply and point to Export PDF beside
+Copy agent output. Users can also export a previous reply from history.
 For the weekly comparison plot three charts from the same result_id using
 x="week", hue="family", x_label="Week (UTC)" and the same model names throughout.
 - Grouped bar, orientation="vertical", y="error_pct", title="Weekly error rate", y_label="%".

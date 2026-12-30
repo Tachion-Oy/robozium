@@ -11,7 +11,7 @@
     --tune-line: 1;
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"], #reply-print {
     color-scheme: light;
     --light-stream-shade-color: 31 36 44;
     --light-stream-shade-opacity: 0.1;

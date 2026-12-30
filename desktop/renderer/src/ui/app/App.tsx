@@ -155,8 +155,10 @@ export function App({ client, connected, covered, operating, backend }: AppProps
 	const runError = screen === "run" ? run?.error : ""
 	let copyControls: ReactNode = null
 	if (screen === "run" && run && !selectorOpen) {
-		copyControls = <HudCopyControls key={run.runId} message={display} replyDraft={draft} hasAttachments={replyAttachments.items.length > 0}
-			queued={queued} onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
+		copyControls = <HubFileUrlContext value={fileUrl}>
+			<HudCopyControls key={run.runId} message={display} replyDraft={draft} hasAttachments={replyAttachments.items.length > 0}
+				queued={queued} onClearReply={() => { setDraft(""); replyAttachments.onClear() }} />
+		</HubFileUrlContext>
 	} else if (screen === "onboarding") {
 		copyControls = <HudCopyControls message={null} replyDraft="" hasAttachments={false} disabled onClearReply={() => {}} />
 	}

@@ -40,6 +40,7 @@ export interface DesktopBridge {
 	painted(): Promise<void>
 	writeClipboardText(text: string): Promise<void>
 	saveChartPng(bytes: Uint8Array): Promise<void>
+	saveReplyPdf(): Promise<void>
 	getMessageLog(): Promise<{ open: boolean }>
 	setMessageLog(open: boolean): Promise<{ open: boolean }>
 	getZoom(): Promise<ZoomState>
