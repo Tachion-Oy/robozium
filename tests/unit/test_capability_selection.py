@@ -953,10 +953,16 @@ def test_evaluations_conversation(launch_api, outputs):
     def matches(result):
         return dict(WAIT, value=f'{result["row_count"]} matching responses in Review.')
 
+    folder = hub.project("alpha").artifact_dir(EVALUATIONS)
+    relative = folder.relative_to(hub.settings.sandbox.root)
+    first = f"{relative}/error_pct.chart.json"
     manager, client, requests = scripted_api(hub, [
         WAIT, {"action": "evaluations", "rationale": "compare models"},
         {"action": "query_evaluations", "rationale": "discover sources"},
         compare, plot("error_pct", "Error rate (%)", trend=False), inline,
+        dict(WAIT, value=f"![Review]({first})"),
+        {"action": "revise_evaluation_chart", "rationale": "rotate", "path": first,
+         "orientation": "vertical"}, inline,
         query(daily), plot("error_pct", "Daily error rate"), inline,
         query(means), plot("mean_ms", "Mean duration (ms)"), inline,
         query(duration), plot("mean_ms", "Mean duration (ms)"), plot("timed", "Timed calls"), inline,
@@ -980,12 +986,12 @@ def test_evaluations_conversation(launch_api, outputs):
         saved = {}
         for question, names in [
             ("Compare error rates by model in Review", ["error_pct"]),
-            ("Show that by day", ["error_pct-2"]),
+            ("Show the same chart again", ["error_pct"]),
+            ("Make the bars vertical", ["error_pct-2"]),
+            ("Show that by day", ["error_pct-3"]),
             ("Compare daily duration for models A and B across all calls", ["mean_ms"]),
             ("Show both mean duration and timed calls", ["mean_ms-2", "timed"]),
         ]:
-            folder = hub.project("alpha").artifact_dir(EVALUATIONS)
-            relative = folder.relative_to(hub.settings.sandbox.root)
             files = [f"{relative}/{name}.chart.json" for name in names]
             assert ask(question) == "\n".join(f"![Review]({path})" for path in files)
             for path in files:
