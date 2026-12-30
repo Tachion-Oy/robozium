@@ -11,8 +11,9 @@ from roboz.shed.sandbox import PermissionPolicy, Sandbox
 from robozium.analytics import EVALUATIONS
 from robozium.analytics.context import AnalyticsContext
 from robozium.analytics.database.connection import archive
-from robozium.analytics.plot import Plot, plot_evaluations
+from robozium.analytics.plot import Plot, plot_evaluations, revise_evaluation_chart
 from robozium.analytics.query import EvaluationsContext, Query, query_evaluations
+from robozium.analytics.revision import Revision
 
 
 @pytest.fixture
@@ -133,3 +134,64 @@ def test_bar_and_line_reuse_saved_values_after_archive_changes(context, tmp_path
     line = save(request.model_copy(update={"chart": "line"}), [])
     for result in (bar, line):
         assert json.loads((tmp_path / result.path).read_bytes())["series"][0]["points"] == [[0, 0]]
+
+
+def test_revise_in_another_run_without_database(context, tmp_path):
+    request = chart(context, """
+        SELECT 'A' AS model, 'yes' AS part, 1 AS count, 3 AS count_n
+        UNION ALL SELECT 'B', 'no', NULL, 0
+    """)
+    request.segment = "part"
+    path = plot_evaluations(context)(request, []).path
+    original = (tmp_path / path).read_bytes()
+    later = EvaluationsContext(replace(context.analytics, tool_data_dir=tmp_path / "missing"))
+    revise = revise_evaluation_chart(later)
+    changes = dict(title="Share", caption="Share by model.", x_label="Model", y_label="Calls",
+                   orientation="vertical", bar_mode="percent")
+    for suffix in ("-2", "-3"):
+        result = revise(Revision(path=path, **changes), [])
+        assert result.path == path.replace("summary", "summary" + suffix)
+        assert json.loads((tmp_path / result.path).read_bytes()) == json.loads(original) | changes
+        assert revise(Revision(path=result.path, **changes), []).path == result.path
+    assert (tmp_path / path).read_bytes() == original
+    assert not later.analytics.tool_data_dir.exists()
+
+
+def test_line_revision_preserves_ticks_and_refuses_bar_options(context, tmp_path):
+    request = chart(context, "SELECT '2026-03-01' AS model, 2 AS count")
+    request.chart = "line"
+    path = plot_evaluations(context)(request, []).path
+    revise = revise_evaluation_chart(context)
+    assert revise(Revision(path=path, orientation="horizontal"), []).error
+    result = revise(Revision(path=path, x_label="Day"), [])
+    original = json.loads((tmp_path / path).read_bytes())
+    assert json.loads((tmp_path / result.path).read_bytes()) == original | {"x_label": "Day"}
+
+
+def test_revision_rejects_bad_snapshots(context, tmp_path):
+    path = plot_evaluations(context)(chart(context), []).path
+    file = tmp_path / path
+    original = json.loads(file.read_bytes())
+    revise = revise_evaluation_chart(context)
+    assert revise(Revision(path=path, bar_mode="stacked"), []).error
+    for change in ({"version": 1}, {"version": 2}, {"version": 4}, {"sql": "SELECT 1"},
+                   {"queried_at": "bad"}, {"x": ["A", "A"]},
+                   {"series": [{"name": "", "points": [[1, 1]]}]}, {"bar_mode": "stacked"}):
+        file.write_text(json.dumps(original | change))
+        assert revise(Revision(path=path, bar_mode="grouped", title="New"), []).error
+    file.write_text("{")
+    assert revise(Revision(path=path, title="New"), []).error
+    assert list(file.parent.iterdir()) == [file]
+
+
+def test_revision_rejects_unsafe_paths(context, tmp_path):
+    path = plot_evaluations(context)(chart(context), []).path
+    file = tmp_path / path
+    revise = revise_evaluation_chart(context)
+    for source in (str(file), path.replace("review", "other"), "../" + path, "summary.chart.json"):
+        assert revise(Revision(path=source, title="New"), []).error
+    target = tmp_path / "outside.chart.json"
+    file.rename(target)
+    file.symlink_to(target)
+    assert revise(Revision(path=path, title="New"), []).error
+    assert list(file.parent.iterdir()) == [file]

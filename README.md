@@ -320,6 +320,10 @@ in a `.chart.json` file under the current project's `evaluations/` folder.
 Keep the file there to revisit the chart in message history. Regenerate
 older charts with a new query to use the current format.
 
+Ask to see or explain saved charts in a later conversation. The agent can
+reuse their paths or use `revise_evaluation_chart` to save a new copy with
+different labels, caption or bar layout. Revisions keep the measurements and
+query time. A refresh or a change from weekly to daily requires a new query.
 Ask for SQL, a detailed table or a different chart of the latest result in
 the same run.
 

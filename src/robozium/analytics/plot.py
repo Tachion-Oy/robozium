@@ -1,7 +1,8 @@
-"""Publish a chart from the current run's query snapshot."""
+"""Publish evaluation charts without replacing existing snapshots."""
 
 import os
 import re
+import stat
 from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
@@ -16,7 +17,8 @@ from roboz.tooling.decorators import factory
 
 from . import EVALUATIONS
 from .chart import Chart, chart_document
-from .query import EvaluationsContext, Snapshot
+from .query import MAX_BYTES, EvaluationsContext
+from .revision import Revision, revise_document
 
 
 class Plot(Chart):
@@ -30,14 +32,15 @@ class PlotResult(Empty):
 
 
 @contextmanager
-def _directory(folder: Path) -> Iterator[int]:
+def _directory(folder: Path, *, create: bool) -> Iterator[int]:
     flags = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
     root = os.open(folder.parent, flags)
     try:
-        try:
-            os.mkdir(folder.name, mode=0o700, dir_fd=root)
-        except FileExistsError:
-            pass
+        if create:
+            try:
+                os.mkdir(folder.name, mode=0o700, dir_fd=root)
+            except FileExistsError:
+                pass
         directory = os.open(folder.name, flags, dir_fd=root)
     finally:
         os.close(root)
@@ -47,19 +50,28 @@ def _directory(folder: Path) -> Iterator[int]:
         os.close(directory)
 
 
-def _check_create(guard: GuardContext, request: Plot, path: Path) -> None:
+def _check(guard: GuardContext, request: Plot | Revision, path: Path, operation: Operation) -> None:
     decision = guard_items(
-        items_to_guard=[GuardFileSingle(operation=Operation.CREATE, location=path, value=Empty())],
+        items_to_guard=[GuardFileSingle(operation=operation, location=path, value=Empty())],
         original_input=request, ctx=guard,
     )
     if decision.status != GuardStatus.ALLOWED:
-        raise ValueError(decision.message or "Plot creation denied.")
+        raise ValueError(decision.message or "Chart access denied.")
 
 
-def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
-    name = request.filename
+def _read(directory: int, name: str) -> bytes:
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Expected a regular chart file without links.")
+        return file.read(MAX_BYTES + 1)
+
+
+def _publish(ctx: EvaluationsContext, request: Plot | Revision) -> str:
+    name = request.filename if isinstance(request, Plot) else Path(request.path).name
     match = re.fullmatch(r"([\w-][\w.-]*)\.chart\.json", name)
-    if not match or len(name.encode()) > 220:
+    if not match or (isinstance(request, Plot) and len(name.encode()) > 220):
         raise ValueError("Use a plain filename such as comparison.chart.json.")
     stem = match[1]
     sandbox = ctx.analytics.sandbox
@@ -73,12 +85,28 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
         takes_precedence=policy.takes_precedence, default_verdict=policy.default_verdict,
         pipe=ctx.analytics.pipe,
     )
-    _check_create(guard, request, folder)
-    content = chart_document(request, snapshot)
+    if isinstance(request, Plot):
+        snapshot = ctx.latest
+        if snapshot is None or snapshot.result_id != request.result_id:
+            raise ValueError("Use the latest successful query_evaluations result_id.")
+        _check(guard, request, folder, Operation.CREATE)
+        content = chart_document(request, snapshot)
+    else:
+        source = folder / name
+        if request.path != source.relative_to(sandbox.root).as_posix():
+            raise ValueError("Use a chart path in this project's evaluations folder.")
+        _check(guard, request, source, Operation.READ)
+        with _directory(folder, create=False) as directory:
+            data = _read(directory, name)
+        if len(data) > MAX_BYTES:
+            raise ValueError("Chart exceeds 2 MiB.")
+        content = revise_document(data, request)
+        if content is None:
+            return request.path
     ctx.analytics.check_stop()
-    with _directory(folder) as directory:
+    with _directory(folder, create=isinstance(request, Plot)) as directory:
         temporary = f".{uuid4().hex}.tmp"
-        _check_create(guard, request, folder / temporary)
+        _check(guard, request, folder / temporary, Operation.CREATE)
         fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
         try:
             with os.fdopen(fd, "wb") as file:
@@ -86,7 +114,7 @@ def _publish(ctx: EvaluationsContext, request: Plot, snapshot: Snapshot) -> str:
             for index in count(1):
                 ctx.analytics.check_stop()
                 target = folder / (name if index == 1 else f"{stem}-{index}.chart.json")
-                _check_create(guard, request, target)
+                _check(guard, request, target, Operation.CREATE)
                 try:
                     os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
                 except FileExistsError:
@@ -110,11 +138,23 @@ def plot_evaluations(
     Define the metric, aggregation and any gaps in caption. Embed each ![description](path)
     on its own line.
     """
-    snapshot = ctx.latest
-    if snapshot is None or snapshot.result_id != input.result_id:
-        return PlotResult(error="Use the latest successful query_evaluations result_id.")
     try:
         ctx.analytics.check_stop()
-        return PlotResult(path=_publish(ctx, input, snapshot))
+        return PlotResult(path=_publish(ctx, input))
     except (OSError, ValueError, OverflowError) as error:
         return PlotResult(error=f"Cannot plot evaluations: {error}")
+
+
+@factory
+def revise_evaluation_chart(
+    input: Revision, messages: list[Message], ctx: EvaluationsContext,
+) -> PlotResult:
+    """Change presentation using a saved chart's hub-relative path, even in a later run.
+    Keep the measurements and query time. Embed the returned path. Stacked and
+    percent bars require existing segments. For new data or aggregation query again.
+    """
+    try:
+        ctx.analytics.check_stop()
+        return PlotResult(path=_publish(ctx, input))
+    except (OSError, ValueError, OverflowError) as error:
+        return PlotResult(error=f"Cannot revise chart: {error}")
