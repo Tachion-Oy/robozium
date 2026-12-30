@@ -10,7 +10,13 @@ LINE = Chart(chart="line", x="day", y="pct", hue="model", title="Daily rates")
 
 
 def snapshot(*rows, columns=("day", "model", "pct")):
-    return Snapshot("test", json.dumps(dict(columns=columns, rows=rows)))
+    return Snapshot("test", json.dumps(dict(columns=columns, rows=rows, queried_at="2026-03-04T10:12:34Z")))
+
+
+@pytest.mark.parametrize("caption", ["  ", "two\nlines", "a" * 1025])
+def test_invalid_caption(caption):
+    with pytest.raises(ValueError, match="caption"):
+        Chart(**{**BAR.model_dump(), "caption": caption})
 
 
 def test_hud_series_keep_long_names_utc_order_and_explicit_gaps():

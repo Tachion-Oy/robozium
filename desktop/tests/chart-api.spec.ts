@@ -3,7 +3,8 @@ import { chartPath, parseChart } from "../renderer/src/charts/chart-api"
 import { relativeMilliseconds } from "../renderer/src/charts/chart-time"
 
 const data = {
-	version: 1, chart: "line", title: "Daily rates", x_label: "Day", y_label: "Rate (%)", hue: "model",
+	version: 3, chart: "line", title: "Daily rates", x_label: "Day", y_label: "Rate (%)", hue: "model",
+	orientation: null, bar_mode: null, segment: null,
 	x: ["2026-03-01T00:00:00Z", "2026-03-01T23:00:00Z", "2026-03-02T00:00:00Z", "2026-03-03T00:00:00Z"],
 	series: [
 		{ name: "deepseek/deepseek-v4.1-flash-1214", points: [[1, 1], [2, null], [3, 3]] },
@@ -23,11 +24,20 @@ test("chart documents preserve sparse series, explicit gaps and full names", () 
 	expect(parseChart(data)).toEqual(data)
 })
 
+test("charts validate optional captions and query times", () => {
+	const saved = { ...data, caption: "Weekly median.", queried_at: "2026-03-04T10:12:34.123456+00:00" }
+	expect(parseChart(saved)).toEqual(saved)
+	for (const change of [
+		{ queried_at: "today" }, { caption: " " }, { caption: "a\nb" }, { caption: "a".repeat(1025) },
+	]) expect(() => parseChart({ ...saved, ...change })).toThrow("Invalid evaluation chart")
+})
+
 test("malformed, unsupported and oversized chart data are rejected", () => {
 	for (const change of [
-		{ version: 2 }, { chart: "pie" }, { html: "<b>hello</b>" }, { x: [...data.x].reverse() },
+		{ version: 1 }, { version: 2 }, { chart: "pie" }, { html: "<b>hello</b>" }, { x: [...data.x].reverse() },
 		{ series: [...data.series, ...data.series] }, { series: [{ name: "a", points: [[4, 1]] }] },
-		{ chart: "bar", x: Array.from({ length: 25 }, (_, i) => String(i)),
+		{ chart: "bar", orientation: "horizontal", bar_mode: "grouped",
+			x: Array.from({ length: 25 }, (_, i) => String(i)),
 			series: [{ name: "a", points: Array.from({ length: 25 }, (_, i) => [i, i]) }] },
 	]) {
 		expect(() => parseChart({ ...data, ...change })).toThrow("Invalid evaluation chart")
@@ -65,7 +75,7 @@ test("an ungrouped line needs an unnamed series and at least one measurement", (
 
 test("series names and segments each have an independent limit", () => {
 	const bars = {
-		...data, version: 2, chart: "bar", orientation: "horizontal", bar_mode: "percent", segment: "outcome", x: ["x"],
+		...data, chart: "bar", orientation: "horizontal", bar_mode: "percent", segment: "outcome", x: ["x"],
 	}
 	const names = Array.from({ length: 9 }, (_, i) => String(i))
 	const groups = names.map(name => ({ name, segment: "a", points: [[0, 1]] }))
@@ -76,9 +86,9 @@ test("series names and segments each have an independent limit", () => {
 	}
 })
 
-test("version two validates the bar layout, segment identity and sample counts", () => {
+test("bars validate layout, segment identity and sample counts", () => {
 	const bars = {
-		...data, version: 2, chart: "bar", orientation: "vertical", bar_mode: "stacked", segment: "outcome",
+		...data, chart: "bar", orientation: "vertical", bar_mode: "stacked", segment: "outcome",
 		x: Array.from({ length: 20 }, (_, i) => String(i)),
 		series: ["A", "B"].flatMap(name => ["accepted", "rejected"].map(segment => ({
 			name, segment, points: Array.from({ length: 20 }, (_, i) => [i, i, 20]),

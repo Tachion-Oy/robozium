@@ -55,12 +55,14 @@ def test_hud_chart_keeps_plotted_fields_and_suffix_on_collision(context, tmp_pat
         SELECT 'Zulu' AS model, 0 AS count, 'unplotted' AS other
         UNION ALL SELECT 'Alpha', NULL, 'unplotted'
     """)
+    request.caption = "Rejected outputs per model."
     save = plot_evaluations(context)
     for name in ("summary", "summary-2"):
         path = save(request, []).path
         assert path == f"workspaces/review/{EVALUATIONS}/{name}.chart.json"
         assert json.loads((tmp_path / path).read_bytes()) == {
-            "version": 2, "orientation": "horizontal", "bar_mode": "grouped", "segment": None,
+            "version": 3, "orientation": "horizontal", "bar_mode": "grouped", "segment": None,
+            "caption": request.caption, "queried_at": json.loads(context.latest.data)["queried_at"],
             "chart": "bar", "title": "Corrections", "hue": None,
             "x_label": "model", "y_label": "count", "x": ["Zulu", "Alpha"],
             "series": [{"name": "", "points": [[0, 0], [1, None]]}],

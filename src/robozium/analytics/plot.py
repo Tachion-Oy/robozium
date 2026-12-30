@@ -106,7 +106,8 @@ def plot_evaluations(
     Select one numeric y per x, optional hue and optional segment. Include a column
     named <y>_n for sample counts. Lines need ISO dates or timestamps. Bars keep SQL
     order in either orientation. Supply segment only for nonnegative additive parts
-    to enable stacked or percent mode per x and hue. Embed each ![description](path)
+    to enable stacked or percent mode per x and hue. Use a short title and labels.
+    Define the metric, aggregation and any gaps in caption. Embed each ![description](path)
     on its own line.
     """
     snapshot = ctx.latest

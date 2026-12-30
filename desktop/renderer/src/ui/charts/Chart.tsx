@@ -87,6 +87,7 @@ export function Chart({ chart, colors, expand }: ChartProps): ReactElement {
 					</div>
 				))}
 			</div>}
+			{chart.caption && <div className="chart-caption">{chart.caption}</div>}
 		</figure>
 	)
 }

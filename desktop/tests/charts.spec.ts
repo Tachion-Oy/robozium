@@ -5,13 +5,16 @@ import { delta, emit, message, output, prepareRun, start, test } from "./run-fix
 
 const folder = "projects/demo/evaluations"
 const bar = {
-	version: 1, chart: "bar", title: "Error rate", x_label: "Project", y_label: "Errors (%)",
+	version: 3, chart: "bar", title: "Error rate", x_label: "Project", y_label: "Errors (%)",
+	orientation: "horizontal", bar_mode: "grouped", segment: null,
 	hue: null, x: ["testing", "winter-japan", "gigs", "timesheets"],
 	series: [{ name: "", points: [[0, 2.86], [1, 0.17], [2, 0], [3, null]] }],
 }
 const model = "deepseek/deepseek-v4.1-flash-1214"
 const latency = {
-	version: 1, chart: "line", title: "Daily mean latency", x_label: "Day (UTC)", y_label: "Latency (ms)", hue: "model",
+	version: 3, chart: "line", title: "Daily mean latency", x_label: "Day (UTC)", y_label: "Latency (ms)", hue: "model",
+	orientation: null, bar_mode: null, segment: null,
+	caption: "Mean time from request start to first visible content. Calls without content timestamps are excluded.",
 	x: [22, 23, 25, 27, 28].map(day => `2026-12-${day}T00:00:00Z`),
 	series: [
 		{ name: model, points: [[0, 1442], [1, 3136.1], [2, 1924.7], [3, 1308], [4, 1595.8]] },
@@ -19,7 +22,7 @@ const latency = {
 	],
 }
 const throughput = {
-	...latency, title: "Daily mean throughput", y_label: "Tokens per second",
+	...latency, title: "Daily mean throughput", y_label: "Tokens per second", caption: undefined,
 	series: [
 		{ name: "gemini-4-neon", points: [[4, 86.5]] },
 		{ name: model, points: [[0, 236.5], [1, 390], [2, 349.5], [3, 318.9], [4, 238.6]] },
@@ -65,6 +68,7 @@ test("evaluation charts reflow, switch themes, inspect points and expand in plac
 	const dialog = page.getByRole("dialog", { name: latency.title })
 	await expect(dialog).toBeVisible()
 	await expect(dialog.locator("circle")).toHaveCount(6)
+	await expect(dialog.getByText(latency.caption)).toBeVisible()
 	await expect(dialog.getByRole("slider")).toHaveAttribute("aria-valuetext", /12-28.*6768/)
 	await page.keyboard.press("Escape")
 	await expect(expand).toBeFocused()
@@ -76,6 +80,8 @@ test("evaluation charts reflow, switch themes, inspect points and expand in plac
 	await testInfo.attach("light", { body: await group.screenshot({ animations: "disabled", caret: "hide" }), contentType: "image/png" })
 	await setNativeViewport(app, page, 640, 420, 1.25)
 	expect(await columns()).toBe(1)
+	const caption = figures.nth(1).getByText(latency.caption)
+	expect(await caption.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeGreaterThan(1)
 	await expect(figures.nth(1)).toContainText(model)
 	expect(backend.requests.filter(r => r.path.endsWith(".chart.json"))).toHaveLength(3)
 	await expect.poll(() => group.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
@@ -147,7 +153,10 @@ test("export saves a high-resolution PNG through the desktop dialog", async ({ d
 		}
 		await output(page).getByRole("button", { name: `Expand ${chart.title}` }).click()
 		const dialog = page.getByRole("dialog", { name: chart.title })
-		if (chart === latency) await expect(dialog.locator("circle")).toHaveCount(6)
+		if (chart === latency) {
+			await expect(dialog.locator("circle")).toHaveCount(6)
+			await expect(dialog.getByText(latency.caption)).toBeVisible()
+		}
 		const path = testInfo.outputPath(`${chart.chart}.png`)
 		const save = dialog.getByRole("button", { name: "Export PNG" })
 		if (chart === bar) {
@@ -178,7 +187,10 @@ test("export saves a high-resolution PNG through the desktop dialog", async ({ d
 
 test("PNG export shapes wrapped Arabic labels one complete line at a time", async ({ desktop: { app, page }, backend }) => {
 	const title = "زمن الاستجابة اليومي ".repeat(9).trim()
-	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify({ ...bar, title })))
+	const caption = "Median time to first visible content."
+	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify({
+		...bar, title, caption,
+	})))
 	const run = prepareRun(backend)
 	await start(page, backend)
 	await expect.poll(() => run.streams.length).toBe(1)
@@ -191,7 +203,7 @@ test("PNG export shapes wrapped Arabic labels one complete line at a time", asyn
 		const drawn: string[] = []
 		const { fillText } = CanvasRenderingContext2D.prototype
 		CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
-			if (this.direction === "rtl") drawn.push(text)
+			drawn.push(text)
 			fillText.call(this, text, x, y)
 		}
 		return drawn
@@ -203,8 +215,10 @@ test("PNG export shapes wrapped Arabic labels one complete line at a time", asyn
 	await save.click()
 	await expect(save).toBeEnabled()
 	const drawn = await lines.jsonValue()
-	expect(drawn.length).toBeGreaterThan(1)
-	expect(drawn.join(" ")).toBe(title)
+	const arabic = drawn.filter(line => /\p{Script=Arabic}/u.test(line))
+	expect(arabic.length).toBeGreaterThan(1)
+	expect(arabic.join(" ")).toBe(title)
+	expect(drawn).toContain(caption)
 })
 
 test("chart saving rejects invalid bytes and untrusted documents", async ({ desktop: { app, page } }) => {
@@ -216,7 +230,7 @@ test("chart saving rejects invalid bytes and untrusted documents", async ({ desk
 })
 
 const outcomes = {
-	...bar, version: 2, orientation: "vertical", bar_mode: "percent", title: "Weekly outcomes",
+	...bar, orientation: "vertical", bar_mode: "percent", title: "Weekly outcomes",
 	x_label: "Week", y_label: "Outputs", x: ["2026-12-21", "2026-12-28"], hue: "model", segment: "outcome",
 	series: [
 		{ name: model, segment: "accepted", points: [[0, 3, 4], [1, 0, 0]] },
@@ -241,7 +255,7 @@ test("weekly stacks normalize within each model and skip absent bars", async ({ 
 	await expect(plot).not.toHaveAttribute("aria-valuetext", /GLM/)
 })
 
-test("saved version one bars retain absent series slots", async ({ desktop: { page }, backend }) => {
+test("switching orientation skips absent bars and preserves explicit gaps", async ({ desktop: { page }, backend }) => {
 	const saved = { ...bar, hue: "model", series: [
 		{ name: "A", points: bar.series[0].points }, { name: "B", points: [[1, 2]] },
 	] }
@@ -250,7 +264,7 @@ test("saved version one bars retain absent series slots", async ({ desktop: { pa
 	await start(page, backend)
 	await expect.poll(() => run.streams.length).toBe(1)
 	emit(run.streams[0], message(1, markdown("saved")))
-	const labels = ["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"]
+	const labels = ["2.86", "0.17", "2", "0", "N/A"]
 	await expect(output(page).locator(".chart-bar")).toHaveText(labels)
 	await output(page).getByRole("button", { name: "Expand Error rate" }).click()
 	const dialog = page.getByRole("dialog")
