@@ -44,7 +44,6 @@ body #reply-print {
 #reply-print :is(tr, img, figure) { break-inside: avoid; }
 #reply-print .agent-hud__image-preview { display: contents; }
 #reply-print img { max-height: 240mm; }
-#reply-print .agent-hud__image-unavailable a { display: none; }
 #reply-print .chart-group { display: block; }
 #reply-print .evaluation-chart {
   display: block;

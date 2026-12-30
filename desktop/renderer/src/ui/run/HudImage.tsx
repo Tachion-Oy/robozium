@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react"
+import { REQUEST_TIMEOUT_MS } from "../../api/request"
 import { resolveHudImageSource } from "../../links/hud-images"
 import { openExternalLink, openHubFile } from "../../links/open-link"
 
@@ -15,7 +16,7 @@ type ImageSelection = ResolvedImage & {
 	height: number
 }
 
-const ImageViewerContext = createContext<(image: ImageSelection) => void>(() => {})
+const ImageViewerContext = createContext<((image: ImageSelection) => void) | null>(null)
 export const HubFileUrlContext = createContext<((path: string) => string) | null>(null)
 export const HudImageLinkContext = createContext(false)
 
@@ -113,25 +114,31 @@ export function HudImage({ src, alt }: { src?: string; alt?: string }) {
 	const linked = useContext(HudImageLinkContext)
 	const image = useResolvedImage(src)
 	const [status, setStatus] = useState<"loading" | "loaded" | "failed">("loading")
+	useEffect(() => {
+		if (open || status !== "loading") return
+		const timer = setTimeout(() => setStatus("failed"), REQUEST_TIMEOUT_MS)
+		return () => clearTimeout(timer)
+	}, [open, status])
 	const description = alt?.trim() || "Image"
 	if (!image) return <span className="agent-hud__image-unavailable">{description} — Image unavailable</span>
 	if (status === "failed") {
 		return (
 			<span className="agent-hud__image-unavailable" role="status">
 				{description} — Image unavailable{" "}
-				{!linked ? <OriginalLink image={image} /> : null}
+				{open && !linked ? <OriginalLink image={image} /> : null}
 			</span>
 		)
 	}
 
 	const preview = (
 		<>
-			<img src={image.src} crossOrigin={image.crossOrigin} alt={description} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+			<img src={image.src} crossOrigin={image.crossOrigin} alt={description}
+				loading={open ? "lazy" : "eager"} decoding="async" referrerPolicy="no-referrer"
 				onLoad={() => setStatus("loaded")} onError={() => setStatus("failed")} />
 			{status === "loading" ? <span className="agent-hud__image-loading">Loading image…</span> : null}
 		</>
 	)
-	if (linked) return <span className="agent-hud__image-preview" aria-busy={status === "loading"}>{preview}</span>
+	if (linked || !open) return <span className="agent-hud__image-preview" aria-busy={status === "loading"}>{preview}</span>
 	return (
 		<button type="button" className="agent-hud__image-preview" aria-label={`Expand ${description}`}
 			aria-haspopup="dialog" aria-busy={status === "loading"}

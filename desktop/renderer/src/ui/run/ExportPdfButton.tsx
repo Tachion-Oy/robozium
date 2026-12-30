@@ -12,7 +12,6 @@ const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => res
 
 async function preparePrint(sheet: HTMLElement) {
 	const timeout = AbortSignal.timeout(15_000)
-	for (const image of sheet.querySelectorAll("img")) image.loading = "eager"
 	while (sheet.querySelector('[aria-busy="true"], .chart-trend:not(:has(svg circle))')) {
 		timeout.throwIfAborted()
 		await frame()

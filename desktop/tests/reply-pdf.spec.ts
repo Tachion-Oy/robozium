@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
+import type { ServerResponse } from "node:http"
 import { expect } from "@playwright/test"
 import { setNativeViewport } from "./native"
 import { delta, emit, message, output, prepareRun, replyBox, start, test } from "./run-fixture"
@@ -88,8 +89,16 @@ test("export handles unavailable assets, cancellation and write errors", async (
 	await expect(save).toBeEnabled()
 	expect(existsSync(path)).toBe(false)
 	await expect(page.getByRole("alert")).toHaveCount(0)
+	await page.clock.install()
+	const pending = new Promise<ServerResponse>(resolve => {
+		backend.handlers.set("GET /files/projects/demo/missing.png", resolve)
+	})
 	await save.click()
+	const stalled = await pending
+	await page.clock.fastForward(10_001)
 	await expect(save).toBeEnabled()
+	stalled.writeHead(404).end()
+	backend.handlers.delete("GET /files/projects/demo/missing.png")
 	expect(execFileSync("pdftotext", [path, "-"], { encoding: "utf8" })).toMatch(/Chart unavailable.*Image unavailable/s)
 	await save.click()
 	await expect(page.getByRole("alert")).toContainText("PDF export failed")
