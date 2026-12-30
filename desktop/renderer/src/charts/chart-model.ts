@@ -1,6 +1,6 @@
 import type { ChartDocument, SavedSeries } from "./chart-schema"
 
-type SavedBars = Extract<ChartDocument, { version: 2; chart: "bar" }>
+type SavedBars = Extract<ChartDocument, { chart: "bar" }>
 
 interface Measurement {
 	value: number | null
@@ -29,7 +29,6 @@ export interface BarChart extends ChartData {
 	orientation: SavedBars["orientation"]
 	mode: SavedBars["bar_mode"]
 	segment: string | null
-	reserveMissingHorizontalSlots: boolean
 }
 
 export interface LineChart extends ChartData {
@@ -48,17 +47,10 @@ function decodeSeries(series: SavedSeries): ChartSeries {
 	return { name: series.name, segment: series.segment, points, hasSampleCounts }
 }
 
-function versionOneBars(data: ChartData): BarChart {
-	return {
-		...data, kind: "bar", orientation: "horizontal", mode: "grouped", segment: null,
-		reserveMissingHorizontalSlots: true,
-	}
-}
-
 export function chartForDisplay(document: ChartDocument): EvaluationChart {
 	const data: ChartData = {
 		title: document.title,
-		caption: document.version === 3 ? document.caption : undefined,
+		caption: document.caption,
 		xLabel: document.x_label,
 		yLabel: document.y_label,
 		hue: document.hue,
@@ -66,9 +58,8 @@ export function chartForDisplay(document: ChartDocument): EvaluationChart {
 		series: document.series.map(decodeSeries),
 	}
 	if (document.chart === "line") return { ...data, kind: "line" }
-	if (document.version === 1) return versionOneBars(data)
 	return {
 		...data, kind: "bar", orientation: document.orientation, mode: document.bar_mode,
-		segment: document.segment, reserveMissingHorizontalSlots: false,
+		segment: document.segment,
 	}
 }

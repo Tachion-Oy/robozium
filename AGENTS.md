@@ -25,6 +25,8 @@
 
 ## Development
 
+- Use the current format and API throughout. Add a compatibility shim only
+  when a required workflow would otherwise fail and no direct fix is possible.
 - Read [Contributing](CONTRIBUTING.md) for issue approval, setup, validation,
   changelogs, and PR requirements. A direct maintainer request authorizes
   the requested work; issue approval governs community proposals.

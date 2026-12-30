@@ -4,7 +4,7 @@ import { parseChart } from "../renderer/src/charts/chart-api"
 import { chartForDisplay } from "../renderer/src/charts/chart-model"
 
 const saved = {
-	version: 2, chart: "bar", title: "Outputs", x_label: "Day", y_label: "Calls", hue: "model",
+	version: 3, chart: "bar", title: "Outputs", x_label: "Day", y_label: "Calls", hue: "model",
 	orientation: "horizontal", bar_mode: "stacked", segment: "outcome", x: ["Monday", "Tuesday"],
 	series: [
 		{ name: "A", segment: "accepted", points: [[0, 3], [1, 2]] },

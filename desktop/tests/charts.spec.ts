@@ -5,7 +5,8 @@ import { delta, emit, message, output, prepareRun, start, test } from "./run-fix
 
 const folder = "projects/demo/evaluations"
 const bar = {
-	version: 1, chart: "bar", title: "Error rate", x_label: "Project", y_label: "Errors (%)",
+	version: 3, chart: "bar", title: "Error rate", x_label: "Project", y_label: "Errors (%)",
+	orientation: "horizontal", bar_mode: "grouped", segment: null,
 	hue: null, x: ["testing", "winter-japan", "gigs", "timesheets"],
 	series: [{ name: "", points: [[0, 2.86], [1, 0.17], [2, 0], [3, null]] }],
 }
@@ -188,7 +189,7 @@ test("PNG export shapes wrapped Arabic labels one complete line at a time", asyn
 	const title = "زمن الاستجابة اليومي ".repeat(9).trim()
 	const caption = "Median time to first visible content."
 	backend.handlers.set(`GET /files/${folder}/bar.chart.json`, response => response.end(JSON.stringify({
-		...bar, version: 3, orientation: "horizontal", bar_mode: "grouped", segment: null, title, caption,
+		...bar, title, caption,
 	})))
 	const run = prepareRun(backend)
 	await start(page, backend)
@@ -229,7 +230,7 @@ test("chart saving rejects invalid bytes and untrusted documents", async ({ desk
 })
 
 const outcomes = {
-	...bar, version: 2, orientation: "vertical", bar_mode: "percent", title: "Weekly outcomes",
+	...bar, orientation: "vertical", bar_mode: "percent", title: "Weekly outcomes",
 	x_label: "Week", y_label: "Outputs", x: ["2026-12-21", "2026-12-28"], hue: "model", segment: "outcome",
 	series: [
 		{ name: model, segment: "accepted", points: [[0, 3, 4], [1, 0, 0]] },
@@ -254,7 +255,7 @@ test("weekly stacks normalize within each model and skip absent bars", async ({ 
 	await expect(plot).not.toHaveAttribute("aria-valuetext", /GLM/)
 })
 
-test("saved version one bars retain absent series slots", async ({ desktop: { page }, backend }) => {
+test("switching orientation skips absent bars and preserves explicit gaps", async ({ desktop: { page }, backend }) => {
 	const saved = { ...bar, hue: "model", series: [
 		{ name: "A", points: bar.series[0].points }, { name: "B", points: [[1, 2]] },
 	] }
@@ -263,7 +264,7 @@ test("saved version one bars retain absent series slots", async ({ desktop: { pa
 	await start(page, backend)
 	await expect.poll(() => run.streams.length).toBe(1)
 	emit(run.streams[0], message(1, markdown("saved")))
-	const labels = ["2.86", "—", "0.17", "2", "0", "—", "N/A", "—"]
+	const labels = ["2.86", "0.17", "2", "0", "N/A"]
 	await expect(output(page).locator(".chart-bar")).toHaveText(labels)
 	await output(page).getByRole("button", { name: "Expand Error rate" }).click()
 	const dialog = page.getByRole("dialog")

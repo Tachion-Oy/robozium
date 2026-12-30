@@ -10,7 +10,7 @@ LINE = Chart(chart="line", x="day", y="pct", hue="model", title="Daily rates")
 
 
 def snapshot(*rows, columns=("day", "model", "pct")):
-    return Snapshot("test", json.dumps(dict(columns=columns, rows=rows)))
+    return Snapshot("test", json.dumps(dict(columns=columns, rows=rows, queried_at="2026-03-04T10:12:34Z")))
 
 
 @pytest.mark.parametrize("caption", ["  ", "two\nlines", "a" * 1025])

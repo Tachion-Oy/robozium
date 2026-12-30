@@ -1,6 +1,6 @@
 import type { BarChart } from "./chart-model"
 
-type BarValue = number | null | undefined
+type BarValue = number | null
 
 interface Part {
 	series: number
@@ -28,20 +28,19 @@ function barTotal(parts: Part[]): BarValue {
 	let total = 0
 	for (const { value } of parts) {
 		if (value === null) return null
-		if (value !== undefined) total += value
+		total += value
 	}
 	return total
 }
 
 function categoryBars(chart: BarChart, index: number): Bar[] {
-	const reserveSlots = chart.orientation === "horizontal" && chart.reserveMissingHorizontalSlots
 	const groups = new Map<number | string, Part[]>()
 	for (const [series, { name, points }] of chart.series.entries()) {
 		const point = points.get(index)
-		if (!point && !reserveSlots) continue
+		if (!point) continue
 		const key = chart.mode === "grouped" ? series : name
 		const parts = groups.get(key) ?? []
-		parts.push({ series, value: point?.value })
+		parts.push({ series, value: point.value })
 		groups.set(key, parts)
 	}
 	return Array.from(groups.values(), parts => ({ parts, total: barTotal(parts) }))
@@ -52,7 +51,7 @@ function positionBar(bar: Bar, origin: number, scale: number): PositionedBar {
 	let offset = origin
 	for (const { series, value } of bar.parts) {
 		let size = 0
-		if (bar.total !== null && value != null && scale !== 0) size = value / scale * 100
+		if (bar.total !== null && value !== null && scale !== 0) size = value / scale * 100
 		const start = offset + Math.min(0, size)
 		segments.push({ series, start, length: Math.abs(size) })
 		offset += size

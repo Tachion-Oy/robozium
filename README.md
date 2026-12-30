@@ -315,10 +315,11 @@ For any metric, include its sample count as `<y>_n` to show it during inspection
 
 Use a short title and axis labels. Set `caption` to explain the measurement,
 aggregation and any gaps. The caption appears below the chart and in PNGs.
-Version 3 saves the caption, query time (`queried_at`), labels and values
+Each chart saves the caption, query time (`queried_at`), labels and values
 in a `.chart.json` file under the current project's `evaluations/` folder.
-Keep the file there to revisit the chart in message history. Versions 1 and 2
-still open without migration.
+Keep the file there to revisit the chart in message history. Regenerate
+older charts with a new query to use the current format.
+
 Ask for SQL, a detailed table or a different chart of the latest result in
 the same run.
 

@@ -119,7 +119,7 @@ def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
     document = {
         "version": 3,
         **({"caption": spec.caption} if spec.caption is not None else {}),
-        **({"queried_at": data["queried_at"]} if "queried_at" in data else {}),
+        "queried_at": data["queried_at"],
         "orientation": (spec.orientation or "horizontal") if bars else None,
         "bar_mode": (spec.bar_mode or "grouped") if bars else None,
         "segment": _label(spec.segment) if segment is not None else None,
