@@ -83,7 +83,8 @@ def wait_for_status(client: TestClient, run_id: str, *statuses: str):
 
 
 def test_trash_uses_configured_tool_storage(tmp_path: Path, monkeypatch) -> None:
-    storage = tmp_path / "external-storage"
+    storage = tmp_path / "sandbox" / "custom-storage"
+    monkeypatch.setenv(env.HUB_ROOT, str(storage.parent))
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(storage))
     source = load_hub(start=tmp_path).project("alpha").root / "old.txt"
     source.parent.mkdir(parents=True)

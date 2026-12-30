@@ -187,7 +187,8 @@ def test_explicit_config_path_wins_over_environment(config_file, monkeypatch):
     with pytest.raises(RuntimeError, match="Missing hub config"):
         load_hub()
     monkeypatch.setenv("ROBOZIUM_CONFIG", str(config_file))
-    monkeypatch.delenv("ROBOZIUM_HUB_ROOT")
+    monkeypatch.delenv(env.HUB_ROOT)
+    monkeypatch.delenv(env.TOOL_DATA_DIR)
     expected = (config_file.parent / "../Robozium-Hub").resolve()
     assert load_hub().settings.sandbox.root == expected
 
@@ -197,12 +198,14 @@ def test_checked_in_config_accepts_container_paths(
 ):
     hub_root = tmp_path / "container-hub"
     logs = tmp_path / "container-logs"
-    monkeypatch.setenv("ROBOZIUM_HUB_ROOT", str(hub_root))
+    monkeypatch.setenv(env.HUB_ROOT, str(hub_root))
+    monkeypatch.setenv(env.TOOL_DATA_DIR, str(hub_root / "saved"))
     monkeypatch.setenv("ROBOZIUM_LOG_DIR", str(logs))
 
     hub = load_hub(config_file=config_file)
 
     assert hub.settings.sandbox.root == hub_root
+    assert hub.settings.sandbox.tool_data_dir == hub_root / "saved"
     assert hub.settings.logging.path == logs / "backend.jsonl"
 
 
@@ -312,12 +315,13 @@ def test_overlapping_app_lifespans_preserve_existing_logging(config_file, confli
         assert "first-app-still-active" in config.settings.logging.path.read_text()
 
 
-def test_the_hub_starts_with_what_tools_and_skills_saved(config_file, monkeypatch):
+@pytest.mark.parametrize("storage", ["custom-storage", "state/tools"])
+def test_the_hub_starts_with_what_tools_and_skills_saved(config_file, monkeypatch, storage):
     """A skill creates tool-data on its first save; the next start must accept it."""
     from robozium.api.credentials import LoadedCredentials
     from robozium.api.project_service import ProjectService
 
-    saved = Path(os.environ[env.HUB_ROOT]) / "custom-storage"
+    saved = Path(os.environ[env.HUB_ROOT]) / storage
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(saved))
     config = load_hub(config_file=config_file)
     (saved / "email").mkdir(parents=True)

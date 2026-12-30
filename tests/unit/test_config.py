@@ -42,6 +42,7 @@ def test_sandbox_rejects_absolute_area_name(tmp_path):
 @pytest.mark.parametrize("area", ["workspace", "projects/demo", "readonly"])
 def test_tool_storage_must_be_separate_from_sandbox_areas(tmp_path, monkeypatch, area):
     write_config(tmp_path)
+    monkeypatch.setenv(env.HUB_ROOT, str(tmp_path / "sandbox"))
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(tmp_path / "sandbox" / area / "tool-data"))
     with pytest.raises(RuntimeError, match="sandbox areas must not overlap"):
         load_hub(start=tmp_path)
@@ -50,14 +51,24 @@ def test_tool_storage_must_be_separate_from_sandbox_areas(tmp_path, monkeypatch,
 @pytest.mark.parametrize("suffix", ["", "tool-data"])
 def test_tool_storage_rejects_symlink_redirection(tmp_path, monkeypatch, suffix):
     write_config(tmp_path)
-    redirected = tmp_path / "redirected"
-    redirected.mkdir()
-    link = tmp_path / "storage"
+    root = tmp_path / "sandbox"
+    monkeypatch.setenv(env.HUB_ROOT, str(root))
+    redirected = root / "redirected"
+    redirected.mkdir(parents=True)
+    link = root / "storage"
     link.symlink_to(redirected, target_is_directory=True)
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(link / suffix))
-    with pytest.raises(RuntimeError, match="tool_data_dir must be an absolute, resolved path"):
+    with pytest.raises(RuntimeError, match="must not traverse symlinks"):
         load_hub(start=tmp_path)
     assert not list(redirected.iterdir())
+
+
+def test_tool_storage_must_be_inside_the_hub(tmp_path, monkeypatch):
+    write_config(tmp_path)
+    monkeypatch.setenv(env.HUB_ROOT, str(tmp_path / "sandbox"))
+    monkeypatch.setenv(env.TOOL_DATA_DIR, str(tmp_path / "external"))
+    with pytest.raises(RuntimeError, match="not in the subpath"):
+        load_hub(start=tmp_path)
 
 
 def test_agents_require_the_tool_data_folder_but_reading_settings_does_not(tmp_path, monkeypatch):
@@ -122,12 +133,9 @@ def test_unknown_file_error_policy_is_rejected(tmp_path, on_error):
         replace(load_hub(start=tmp_path).settings.logging, on_error=on_error)
 
 
-def test_orchestrator_sandbox_permits_writes_at_project_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_orchestrator_sandbox_permits_writes_at_project_root(tmp_path: Path) -> None:
     """Configured project paths match the shared permission boundaries."""
     write_config(tmp_path)
-    monkeypatch.setenv(env.TOOL_DATA_DIR, str(tmp_path / "sandbox" / "tool-data"))
     hub = load_hub(start=tmp_path)
     project = hub.project("My Project")
     sandbox = project.sandbox

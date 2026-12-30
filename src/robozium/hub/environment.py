@@ -1,6 +1,8 @@
 """Environment-variable names, editor limits, and controlled settings."""
 
-from typing import Final
+from os import environ
+from pathlib import Path
+from typing import Final, Literal
 
 MODE: Final = "ROBOZIUM_MODE"
 SKIP_IMPORTS: Final = "ROBOZIUM_SKIP_IMPORTS"
@@ -32,3 +34,18 @@ CONTROLLED_NAMES: Final = frozenset(
         ENV_PASSWORD,
     }
 )
+
+
+def tool_storage(root: Path) -> dict[Literal["tool_data_dir"], str]:
+    """Translate the desktop path to a sandbox-relative name before project copies.
+
+    Settings inspection can run without the desktop layout. A configured host
+    path must never redirect tool data through a symlink, even within the hub.
+    """
+    configured = environ.get(TOOL_DATA_DIR)
+    if not configured:
+        return {}
+    path = Path(configured).absolute()
+    if any(part.is_symlink() for part in (path, *path.parents)):
+        raise ValueError(f"{TOOL_DATA_DIR} must not traverse symlinks")
+    return {"tool_data_dir": str(path.relative_to(root.resolve()))}
