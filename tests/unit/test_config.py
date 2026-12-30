@@ -49,6 +49,19 @@ def test_the_tool_data_folder_stays_out_of_writable_areas(tmp_path, monkeypatch,
         _configure(load_hub(start=tmp_path))
 
 
+@pytest.mark.parametrize("suffix", ["", "tool-data"])
+def test_tool_storage_rejects_symlink_redirection(tmp_path, monkeypatch, suffix):
+    write_config(tmp_path)
+    redirected = tmp_path / "redirected"
+    redirected.mkdir()
+    link = tmp_path / "storage"
+    link.symlink_to(redirected, target_is_directory=True)
+    monkeypatch.setenv(env.TOOL_DATA_DIR, str(link / suffix))
+    with pytest.raises(ValueError, match="must not traverse symlinks"):
+        _configure(load_hub(start=tmp_path))
+    assert not list(redirected.iterdir())
+
+
 def test_agents_require_the_tool_data_folder_but_reading_settings_does_not(tmp_path, monkeypatch):
     write_config(tmp_path)
     monkeypatch.delenv(env.TOOL_DATA_DIR)

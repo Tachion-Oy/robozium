@@ -290,7 +290,10 @@ class Hub:
         configured = os.environ.get(env.TOOL_DATA_DIR)
         if not configured:
             raise ValueError(f"{env.TOOL_DATA_DIR} must name the folder tools and skills save in")
-        folder = Path(configured).resolve()
+        path = Path(configured).absolute()
+        if any(part.is_symlink() for part in (path, *path.parents)):
+            raise ValueError(f"{env.TOOL_DATA_DIR} must not traverse symlinks")
+        folder = path.resolve()
         if folder.is_relative_to(sandbox.projects) or folder.is_relative_to(sandbox.shared):
             raise ValueError(f"{env.TOOL_DATA_DIR} must be outside the folders file tools write")
         return folder
