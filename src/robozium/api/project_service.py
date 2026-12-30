@@ -38,7 +38,7 @@ class ProjectService:
         sandbox = self._hub.settings.sandbox
         root = sandbox.root
         allowed = {sandbox.readonly.name, sandbox.shared.name, sandbox.projects.name}
-        tool_data = self._hub.tool_data_dir(sandbox)
+        tool_data = sandbox.tool_data_dir
         if tool_data.parent == root:
             allowed.add(tool_data.name)
         if root.exists():

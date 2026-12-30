@@ -317,9 +317,9 @@ def test_the_hub_starts_with_what_tools_and_skills_saved(config_file, monkeypatc
     from robozium.api.credentials import LoadedCredentials
     from robozium.api.project_service import ProjectService
 
-    config = load_hub(config_file=config_file)
-    saved = config.settings.sandbox.root / "tool-data"
+    saved = Path(os.environ[env.HUB_ROOT]) / "custom-storage"
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(saved))
+    config = load_hub(config_file=config_file)
     (saved / "email").mkdir(parents=True)
     (saved / "email" / "signature.json").write_text("{}")
     ProjectService(config, SimpleNamespace(), LoadedCredentials()).recover()

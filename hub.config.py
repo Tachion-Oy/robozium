@@ -1,6 +1,6 @@
 from os import environ
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from roboz.llm import with_openrouter_policy
 from roboz.shed.sandbox import Sandbox
@@ -11,6 +11,10 @@ from robozium.hub.logging import HubLoggingConfig
 from robozium.model_catalogue.providers import cerebras, groq, openrouter
 
 NAME: Final = "Robozium"
+TOOL_DATA: Final = environ.get(env.TOOL_DATA_DIR)
+STORAGE: Final[dict[Literal["tool_data_dir"], Path]] = (
+    {"tool_data_dir": Path(TOOL_DATA).absolute()} if TOOL_DATA else {}
+)
 SANDBOX: Final = Sandbox(
     root=Path(__file__).parent / environ.get(env.HUB_ROOT, f"../{NAME}-Hub"),
     readonly="readonly",
@@ -19,6 +23,7 @@ SANDBOX: Final = Sandbox(
     logs=Path("conversation_logs"),
     snapshots=Path("conversation_snapshots"),
     memory=Path("persistent_memory"),
+    **STORAGE,
 )
 LOGGING: Final = HubLoggingConfig(
     path=Path(environ.get(env.LOG_DIR, str(HubLoggingConfig.path.parent)))

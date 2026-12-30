@@ -183,22 +183,22 @@ class Hub:
         """
         if sandbox.scope is not None and sandbox.scope != project_slug:
             raise ValueError("deployment project must match the sandbox scope")
+        if not os.environ.get(env.TOOL_DATA_DIR):
+            raise ValueError(f"{env.TOOL_DATA_DIR} must name the folder tools and skills save in")
         sandbox = sandbox.for_project(project_slug)
-        tool_data_dir = self.tool_data_dir(sandbox)
-        root = self._root(sandbox, project_slug, endpoint_getter, tool_data_dir)
+        root = self._root(sandbox, project_slug, endpoint_getter)
         self._validate_local_capability_names(
             root.capabilities, self.additional_capabilities
         )
         root.add_capabilities(*self.additional_capabilities)
         root.set_attributes(
             downloads_dir=downloads_dir,
-            tool_data_dir=tool_data_dir,
+            tool_data_dir=sandbox.tool_data_dir,
         )
         return root
 
     def _root(
         self, sandbox: Sandbox, project_slug: str, endpoint_getter: Callable[[], LLMEndpoint],
-        tool_data_dir: Path | None = None,
     ) -> DeployableAgent:
         """The orchestrator with its built-in capabilities, before local ones are added."""
         if self.deployment is not None:
@@ -208,7 +208,6 @@ class Hub:
             sandbox,
             endpoint_getter=endpoint_getter,
             memory_endpoint=self.settings.memory_endpoint,
-            tool_data_dir=tool_data_dir,
             analytics_lock=self.analytics_lock,
             specialists=self.settings.subagents,
             script_socket=Path(script_socket) if script_socket else None,
@@ -279,24 +278,6 @@ class Hub:
         )
         if logging.path.resolve().is_relative_to(sandbox.projects):
             raise ValueError("logging path must be outside projects")
-
-    @staticmethod
-    def tool_data_dir(sandbox: Sandbox) -> Path:
-        """The folder the backend layout names; file tools may read it but not write it.
-
-        Read when an agent is configured, not when the hub loads, so tools that only
-        read the hub's settings run without it.
-        """
-        configured = os.environ.get(env.TOOL_DATA_DIR)
-        if not configured:
-            raise ValueError(f"{env.TOOL_DATA_DIR} must name the folder tools and skills save in")
-        path = Path(configured).absolute()
-        if any(part.is_symlink() for part in (path, *path.parents)):
-            raise ValueError(f"{env.TOOL_DATA_DIR} must not traverse symlinks")
-        folder = path.resolve()
-        if folder.is_relative_to(sandbox.projects) or folder.is_relative_to(sandbox.shared):
-            raise ValueError(f"{env.TOOL_DATA_DIR} must be outside the folders file tools write")
-        return folder
 
     @staticmethod
     def _validate_local_capability_names(

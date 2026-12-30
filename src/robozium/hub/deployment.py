@@ -44,7 +44,6 @@ def robozium(
     *,
     endpoint_getter: Callable[[], LLMEndpoint],
     memory_endpoint: EndpointLike,
-    tool_data_dir: Path | None,
     analytics_lock: Lock,
     specialists: Sequence[DeployableAgent] = (),
     scripts_dir: Path | None = None,
@@ -92,7 +91,7 @@ def robozium(
         additional_capabilities=(ConversationMaintenance(),),
         max_log_files=2_000,
     )
-    maintenance.set_attributes(tool_data_dir=tool_data_dir, analytics_lock=analytics_lock)
+    maintenance.set_attributes(analytics_lock=analytics_lock)
     root.add_background_agents(maintenance)
     context = (
         "## Project context\n"

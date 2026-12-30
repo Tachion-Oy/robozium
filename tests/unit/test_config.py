@@ -1,4 +1,3 @@
-import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,7 +7,7 @@ from deployment_support import configured_hub
 from roboz.models import Empty
 from roboz.shed.models import ActionVerdict, GuardFileSingle, Operation
 from roboz.shed.sandbox import Sandbox
-from roboz.shed.tools.contexts import GuardContext
+from roboz.shed.tools import FilesystemContext
 from roboz.shed.tools.guard import guard_items
 
 from robozium.hub import environment as env
@@ -40,13 +39,12 @@ def test_sandbox_rejects_absolute_area_name(tmp_path):
         Sandbox(tmp_path, readonly="/etc")
 
 
-@pytest.mark.parametrize("area", ["workspace", "projects/demo"])
-def test_the_tool_data_folder_stays_out_of_writable_areas(tmp_path, monkeypatch, area):
-    """There, file commands could change what tools saved."""
+@pytest.mark.parametrize("area", ["workspace", "projects/demo", "readonly"])
+def test_tool_storage_must_be_separate_from_sandbox_areas(tmp_path, monkeypatch, area):
     write_config(tmp_path)
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(tmp_path / "sandbox" / area / "tool-data"))
-    with pytest.raises(ValueError, match="outside the folders file tools write"):
-        _configure(load_hub(start=tmp_path))
+    with pytest.raises(RuntimeError, match="sandbox areas must not overlap"):
+        load_hub(start=tmp_path)
 
 
 @pytest.mark.parametrize("suffix", ["", "tool-data"])
@@ -57,8 +55,8 @@ def test_tool_storage_rejects_symlink_redirection(tmp_path, monkeypatch, suffix)
     link = tmp_path / "storage"
     link.symlink_to(redirected, target_is_directory=True)
     monkeypatch.setenv(env.TOOL_DATA_DIR, str(link / suffix))
-    with pytest.raises(ValueError, match="must not traverse symlinks"):
-        _configure(load_hub(start=tmp_path))
+    with pytest.raises(RuntimeError, match="tool_data_dir must be an absolute, resolved path"):
+        load_hub(start=tmp_path)
     assert not list(redirected.iterdir())
 
 
@@ -137,15 +135,7 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
     assert sandbox.root != project.root
     assert sandbox.shared == sandbox.root / "workspace"
 
-    perms = sandbox.permissions()
-    context = GuardContext(
-        base=perms.base,
-        takes_precedence=perms.takes_precedence,
-        allow=list(perms.allow),
-        deny=list(perms.deny),
-        ask=list(perms.ask),
-        default_verdict=perms.default_verdict,
-    )
+    context = FilesystemContext(permissions=sandbox.permissions())
 
     def _verdict(location: Path, op: Operation) -> ActionVerdict:
         result = guard_items(
@@ -161,7 +151,7 @@ def test_orchestrator_sandbox_permits_writes_at_project_root(
     in_readonly = sandbox.readonly / "ref.md"
     assert _verdict(in_project, Operation.CREATE) == ActionVerdict.allow
     assert _verdict(in_readonly, Operation.CREATE) == ActionVerdict.deny
-    saved = Path(os.environ[env.TOOL_DATA_DIR]) / "email" / "signature.json"
+    saved = sandbox.tool_data_dir / "email" / "signature.json"
     assert _verdict(saved, Operation.READ) == ActionVerdict.allow
     assert _verdict(saved, Operation.CREATE) == ActionVerdict.deny
     assert _verdict(saved, Operation.DELETE) == ActionVerdict.deny
