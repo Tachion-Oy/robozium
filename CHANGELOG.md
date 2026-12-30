@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.7.10 - 2026-12-30
+
+- Revise saved evaluation charts without rerunning the query. A revision saves
+  a new chart and keeps the original. Charts show their caption and query time.
+- Export a complete agent reply as an A4 PDF from the HUD.
+- Update to RoboZ 0.37.3. Robozium uses the sandbox to protect tool storage and
+  keep data such as email signatures across projects and imports. The default
+  storage stays in `tool-data/` inside the hub. Custom storage must also live
+  inside the hub, separate from the project, shared and read-only areas.
+
 ## 0.7.9 - 2026-12-30
 
 - Evaluation charts now resize with the HUD and follow the active theme.
