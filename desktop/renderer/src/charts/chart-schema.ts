@@ -62,10 +62,20 @@ const barChart = z.strictObject({
 	orientation: z.enum(["horizontal", "vertical"]),
 	bar_mode: z.enum(["grouped", "stacked", "percent"]),
 	segment: label.nullable(),
-}).refine(bar => bar.bar_mode === "grouped" || bar.segment !== null)
+})
 
 const versionTwo = z.discriminatedUnion("chart", [lineChart, barChart])
-const document = z.discriminatedUnion("version", [versionOne, versionTwo])
+const metadata = {
+	version: z.literal(3),
+	caption: z.string().refine(value =>
+		value.trim() !== "" && Array.from(value).length <= 1024 && !/[\p{C}\p{Z}]/u.test(value.replaceAll(" ", ""))
+	).optional(),
+	queried_at: z.iso.datetime({ offset: true }).optional(),
+}
+const versionThree = z.discriminatedUnion("chart", [
+	lineChart.extend(metadata), barChart.extend(metadata),
+])
+const document = z.discriminatedUnion("version", [versionOne, versionTwo, versionThree])
 export type ChartDocument = z.infer<typeof document>
 export type SavedSeries = z.infer<typeof series>
 
@@ -92,7 +102,8 @@ export function seriesKey({ name, segment }: Pick<SavedSeries, "name" | "segment
 function validSeries(chart: ChartDocument): boolean {
 	const items: SavedSeries[] = chart.series
 	const named = chart.hue !== null
-	const segmented = chart.version === 2 && chart.segment !== null
+	const segmented = chart.version !== 1 && chart.segment !== null
+	if (chart.version !== 1 && chart.chart === "bar" && chart.bar_mode !== "grouped" && !segmented) return false
 	const names = new Set<string>()
 	const segments = new Set<string>()
 	const keys = new Set<string>()
@@ -109,7 +120,7 @@ function validSeries(chart: ChartDocument): boolean {
 }
 
 function validObservations(chart: ChartDocument): boolean {
-	const segmented = chart.version === 2 && chart.segment !== null
+	const segmented = chart.version !== 1 && chart.segment !== null
 	const limit = chart.chart === "bar" ? maxBarPoints : maxLinePoints
 	const observed = new Set<number>()
 	let count = 0

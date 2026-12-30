@@ -23,6 +23,16 @@ test("chart documents preserve sparse series, explicit gaps and full names", () 
 	expect(parseChart(data)).toEqual(data)
 })
 
+test("v3 keeps optional caption and query time separate from older formats", () => {
+	const line = { ...data, version: 3, orientation: null, bar_mode: null, segment: null }
+	const saved = { ...line, caption: "Weekly median.", queried_at: "2026-03-04T10:12:34.123456+00:00" }
+	expect(parseChart(line)).toEqual(line)
+	expect(parseChart(saved)).toEqual(saved)
+	for (const change of [
+		{ version: 2 }, { queried_at: "today" }, { caption: " " }, { caption: "a\nb" }, { caption: "a".repeat(1025) },
+	]) expect(() => parseChart({ ...saved, ...change })).toThrow("Invalid evaluation chart")
+})
+
 test("malformed, unsupported and oversized chart data are rejected", () => {
 	for (const change of [
 		{ version: 2 }, { chart: "pie" }, { html: "<b>hello</b>" }, { x: [...data.x].reverse() },

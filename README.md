@@ -313,10 +313,14 @@ per week, model and outcome with a count. Set `x="week"`, `y="calls"`,
 `bar_mode="stacked"`. Use `bar_mode="percent"` for shares within each model.
 For any metric, include its sample count as `<y>_n` to show it during inspection.
 
-Each chart saves the plotted labels and values in a `.chart.json` file under
-the current project's `evaluations/` folder. Keep the file there to revisit
-the chart in message history. Ask for SQL, a detailed table or a different
-chart of the latest result in the same run.
+Use a short title and axis labels. Set `caption` to explain the measurement,
+aggregation and any gaps. The caption appears below the chart and in PNGs.
+Version 3 saves the caption, query time (`queried_at`), labels and values
+in a `.chart.json` file under the current project's `evaluations/` folder.
+Keep the file there to revisit the chart in message history. Versions 1 and 2
+still open without migration.
+Ask for SQL, a detailed table or a different chart of the latest result in
+the same run.
 
 Call `query_evaluations` without SQL to list available tables, views and
 columns. Only published [SQL definitions](src/robozium/analytics/database/sql)
@@ -350,6 +354,11 @@ including provisional conversations. A manual rebuild replaces its definition.
 | `provider_retries` | INTEGER | Retries within this request |
 | `reprompts` | INTEGER | Earlier rejected outputs in the same default `prompt_llm` invocation |
 | `output_rejected` | INTEGER | 1 for a validation error, 0 for an accepted action, NULL for an unknown outcome |
+
+Call duration runs from request start to completion. Latency ends at first
+visible content. Output throughput counts all output tokens per second of call
+duration. For the visible-token rate use `visible_tokens * 1000.0 / nullif(duration_ms, 0)`.
+Streaming speed measures only the interval between first and last content.
 
 The next analytics sync upgrades the previous archive transactionally. Existing
 facts and raw logs stay intact. Historical calls without content timestamps have

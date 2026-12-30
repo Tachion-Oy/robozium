@@ -3,13 +3,23 @@
 import json
 import math
 from datetime import UTC, datetime
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
+from pydantic import AfterValidator
 from roboz.models import Empty
 
 from .query import Snapshot
 
 CROWDED: Final = "Chart too crowded. Shorten labels or narrow the comparison in SQL."
+
+
+def _caption(text: str) -> str:
+    if not text.strip() or len(text) > 1024 or not text.isprintable():
+        raise ValueError("Use a nonempty caption of up to 1024 printable characters.")
+    return text
+
+
+Caption = Annotated[str, AfterValidator(_caption)]
 
 
 class Chart(Empty, extra="forbid"):
@@ -21,6 +31,7 @@ class Chart(Empty, extra="forbid"):
     bar_mode: Literal["grouped", "stacked", "percent"] | None = None
     segment: str | None = None
     title: str
+    caption: Caption | None = None
     x_label: str | None = None
     y_label: str | None = None
 
@@ -106,7 +117,9 @@ def chart_document(spec: Chart, snapshot: Snapshot) -> bytes:
 
     keys: list[str | datetime] = sorted(times) if times else list(x_labels)
     document = {
-        "version": 2,
+        "version": 3,
+        **({"caption": spec.caption} if spec.caption is not None else {}),
+        **({"queried_at": data["queried_at"]} if "queried_at" in data else {}),
         "orientation": (spec.orientation or "horizontal") if bars else None,
         "bar_mode": (spec.bar_mode or "grouped") if bars else None,
         "segment": _label(spec.segment) if segment is not None else None,

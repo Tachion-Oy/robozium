@@ -16,6 +16,7 @@ interface ChartSeries {
 
 interface ChartData {
 	title: string
+	caption?: string
 	xLabel: string
 	yLabel: string
 	hue: string | null
@@ -57,6 +58,7 @@ function versionOneBars(data: ChartData): BarChart {
 export function chartForDisplay(document: ChartDocument): EvaluationChart {
 	const data: ChartData = {
 		title: document.title,
+		caption: document.version === 3 ? document.caption : undefined,
 		xLabel: document.x_label,
 		yLabel: document.y_label,
 		hue: document.hue,

@@ -73,14 +73,15 @@ and each automatic correction. Failed and incomplete provider calls are excluded
   request start. SQLite date(created_at) groups by UTC day.
 - TEXT tool_name and tool_type identify the invoking tool. TEXT action names an
   accepted action. TEXT finish_reason comes from the provider.
-- INTEGER token_input, token_output, reasoning_tokens and duration_ms may be NULL.
-  REAL tokens_per_second uses output tokens and elapsed seconds. INTEGER
-  provider_retries counts retries within that duration. These whole-call metrics
-  are available by name. Never substitute them for missing stream measurements.
-- Latency is first_content_ms, time until non-reasoning content including retries.
-  Streaming speed is stream_tokens_per_second, an estimate of visible tokens/s
-  after the first token. Use these per-call fields before aggregating. Missing
-  timings or unreliable usage can leave gaps, especially for historical calls.
+- Call duration (duration_ms) runs from request start to completion, including
+  retries (provider_retries). Latency (first_content_ms) ends at first visible content.
+- Output throughput (tokens_per_second) counts all output tokens (token_output)
+  per second of call duration. Visible-token rate counts only non-reasoning output
+  over that same duration. Use visible_tokens * 1000.0 / nullif(duration_ms, 0).
+- Streaming speed (stream_tokens_per_second) estimates visible tokens per second
+  between first and last content. Aggregate the requested per-call metric. Keep
+  NULL gaps and briefly explain missing timing or token breakdowns. Never substitute
+  one metric for another.
 - Error rate is rejected outputs divided by all validated outputs. Count every
   corrective attempt. Four errors followed by success give 4/5 = 80%. For default
   prompt_llm calls output_rejected is 1 for rejection and 0 for acceptance even
@@ -123,6 +124,9 @@ For a new aggregation, query again with the same scope. Keep NULL measurements.
 Use one row per x, optional hue and optional segment. Compare series of the same quantity
 with hue. Plot different metrics in separate charts in the same reply.
 Pass result_id and a plain filename such as daily.chart.json for the HUD.
+Keep titles and axis labels short. In caption, define the metric, aggregation
+and relevant limitations, e.g. "Median time to first visible content per week.
+Calls without content timestamps are excluded."
 Keep full model and project names. For PNG requests, show the chart and
 point the user to Export PNG in the expanded view.
 For the weekly comparison plot three charts from the same result_id using

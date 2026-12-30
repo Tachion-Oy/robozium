@@ -992,7 +992,7 @@ def test_evaluations_conversation(launch_api, outputs):
                 response = client.get(f"/files/{path}")
                 assert response.status_code == 200
                 assert int(response.headers["content-length"]) == len(response.content)
-                assert response.json()["version"] == 2
+                assert response.json()["version"] == 3
                 assert response.json()["series"]
                 saved[path] = response.content
         assert previews == expected

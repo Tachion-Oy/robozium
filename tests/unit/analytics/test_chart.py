@@ -13,6 +13,12 @@ def snapshot(*rows, columns=("day", "model", "pct")):
     return Snapshot("test", json.dumps(dict(columns=columns, rows=rows)))
 
 
+@pytest.mark.parametrize("caption", ["  ", "two\nlines", "a" * 1025])
+def test_invalid_caption(caption):
+    with pytest.raises(ValueError, match="caption"):
+        Chart(**{**BAR.model_dump(), "caption": caption})
+
+
 def test_hud_series_keep_long_names_utc_order_and_explicit_gaps():
     model = "deepseek/deepseek-v4.1-flash-1214"
     data = snapshot(("2026-03-03", model, 3), ("2026-03-02", model, None),
