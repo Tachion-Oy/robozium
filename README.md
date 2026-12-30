@@ -169,7 +169,9 @@ folder. Writes to `workspace/` ask for confirmation. Writes to other projects,
 operating-system sandbox; custom Python tools must enforce their own bounds.
 
 A tool or skill that keeps something of its own between runs saves it in its
-subfolder of `tool-data/`, where only that tool changes it. Removing or importing
+subfolder of `tool-data/`, where only that tool changes it. Use a real directory
+for tool storage. Robozium rejects symlinks in its path so saved files stay
+at the configured location. Removing or importing
 tools again leaves the folder alone, so a saved email signature stays.
 
 ![Three example projects and their permitted, prompted, and denied file paths inside the hub sandbox](docs/assets/sandbox-permissions.svg)
