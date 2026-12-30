@@ -66,7 +66,7 @@ function ExpandedChart({ view, dialog, close }: {
 	</>
 }
 
-const Viewer = createContext<(view: Selection) => void>(() => {})
+const Viewer = createContext<((view: Selection) => void) | null>(null)
 
 export function ChartViewer({ children, returnFocus }: {
 	children: ReactNode
@@ -97,11 +97,11 @@ export function ChartGroup({ sources }: { sources: { url: string; alt: string }[
 	const [urls] = useState(() => sources.map(s => s.url))
 	const views = useCharts(urls)
 	const open = useContext(Viewer)
-	return <div className="chart-group">
+	return <div className="chart-group" aria-busy={!views}>
 		{sources.map(({ alt }, i) => {
 			const view = views?.[i]
 			if (!view) return <span key={i} role="status">{alt} — {views ? "Chart unavailable" : "Loading chart…"}</span>
-			return <Chart key={i} {...view} expand={trigger => open({ ...view, trigger })} />
+			return <Chart key={i} {...view} expand={open ? trigger => open({ ...view, trigger }) : undefined} />
 		})}
 	</div>
 }

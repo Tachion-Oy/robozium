@@ -21,15 +21,24 @@ function validatedPng(bytes: unknown): Buffer {
 }
 
 export async function saveChartPng(window: BrowserWindow, bytes: unknown): Promise<void> {
-	const png = validatedPng(bytes)
+	await saveExport(window, "png", validatedPng(bytes))
+}
+
+export async function saveReplyPdf(window: BrowserWindow): Promise<void> {
+	const pdf = await window.webContents.printToPDF({ pageSize: "A4", preferCSSPageSize: true, printBackground: true })
+	await saveExport(window, "pdf", pdf)
+}
+
+async function saveExport(window: BrowserWindow, extension: "png" | "pdf", data: Buffer) {
+	const pdf = extension === "pdf"
 	const { canceled, filePath } = await dialog.showSaveDialog(window, {
-		title: "Export chart", defaultPath: "evaluation.png",
-		filters: [{ name: "PNG image", extensions: ["png"] }],
+		title: pdf ? "Export reply" : "Export chart", defaultPath: pdf ? "reply.pdf" : "evaluation.png",
+		filters: [{ name: pdf ? "PDF document" : "PNG image", extensions: [extension] }],
 		properties: ["showOverwriteConfirmation"],
 	})
 	if (canceled) return
-	if (!filePath.toLowerCase().endsWith(".png")) throw new Error("Choose a filename ending in .png.")
-	await writeFile(filePath, png, {
+	if (!filePath.toLowerCase().endsWith("." + extension)) throw new Error(`Choose a filename ending in .${extension}.`)
+	await writeFile(filePath, data, {
 		mode: 0o600,
 		flag: constants.O_CREAT | constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW,
 	})

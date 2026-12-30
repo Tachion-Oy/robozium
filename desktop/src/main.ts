@@ -10,7 +10,7 @@ import { checkHubFolderChoice, recordedHubFolder, saveHubFolder } from "./hub-fo
 import { droppedFolderReadAllowed, permissionAllowed, permissionRequestAllowed } from "./security.ts"
 import { desktopLocations } from "./locations.ts"
 import { isAppTheme, readSettings, saveSettings, themeBackground } from "./settings.ts"
-import { saveChartPng } from "./save-chart.ts"
+import { saveChartPng, saveReplyPdf } from "./save-export.ts"
 import { nextZoom, startupSize, zoomShortcut } from "./window.ts"
 
 protocol.registerSchemesAsPrivileged([
@@ -194,6 +194,10 @@ async function start(): Promise<void> {
 	ipcMain.handle("desktop:save-chart-png", (event, bytes: unknown) => {
 		requireTrustedDocument(event)
 		return saveChartPng(window, bytes)
+	})
+	ipcMain.handle("desktop:save-reply-pdf", event => {
+		requireTrustedDocument(event)
+		return saveReplyPdf(window)
 	})
 	ipcMain.handle("desktop:open-external", async (event, url: unknown) => {
 		requireTrustedDocument(event)

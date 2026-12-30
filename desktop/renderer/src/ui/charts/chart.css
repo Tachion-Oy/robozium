@@ -117,7 +117,7 @@
   --series-7: #51e4d4;
 }
 
-:root[data-theme="light"] :is(.chart-group, .chart-dialog) {
+:root[data-theme="light"] :is(.chart-group, .chart-dialog), #reply-print .chart-group {
   --series-6: #a53678;
   --series-7: #006983;
 }

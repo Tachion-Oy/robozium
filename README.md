@@ -307,6 +307,11 @@ Switch between vertical columns and horizontal bars in the expanded chart.
 For additive parts, choose grouped, stacked or 100% stacked bars. These controls
 use the saved data. They leave the original chart unchanged.
 
+Select a completed agent reply and choose **Export PDF** beside **Copy agent
+output** to save the full reply, including charts, tables and images. This
+works for messages in history too. The PDF uses a white A4 layout in both
+themes. Missing charts and images are marked unavailable.
+
 For example, to compare weekly outcomes in `plot_evaluations`, select one row
 per week, model and outcome with a count. Set `x="week"`, `y="calls"`,
 `hue="model_name"`, `segment="outcome"`, `orientation="vertical"` and
