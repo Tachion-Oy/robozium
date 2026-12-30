@@ -101,9 +101,6 @@ def test_project_file_writes_transfers_and_pipeline(tmp_path: Path) -> None:
         (f"{folder}/copy.txt", "PTH"),
         (f"{folder}/result.txt", "PTH"),
         ("&&", "CTL"),
-        ("rm", "CMD"),
-        (f"{folder}/source.txt", "PTH"),
-        ("&&", "CTL"),
         ("cat", "CMD"),
         (f"{folder}/result.txt", "PTH"),
         ("|", "CTL"),
@@ -119,7 +116,7 @@ def test_project_file_writes_transfers_and_pipeline(tmp_path: Path) -> None:
         output = hub.settings.sandbox.root / folder
         assert (output / "result.txt").read_text() == content
         assert (output / "first-line.txt").read_text() == "TAGGED-CLI-MARKER\n"
-        assert not (output / "source.txt").exists()
+        assert (output / "source.txt").read_text() == content
         assert not (output / "copy.txt").exists()
         assert any(
             "TAGGED-CLI-MARKER" in entry.get("payload", {}).get("content", "")
@@ -193,3 +190,27 @@ def test_shared_file_overwrite_requires_http_approval(
             raise AssertionError(f"approval flow did not complete: {view}")
         assert prompts
         assert shared.read_text() == ("replacement" if reply == "yes" else "original")
+
+
+@pytest.mark.parametrize("reply", ["yes", "no"])
+def test_rm_waits_for_one_http_reply_before_deleting_any_target(tmp_path, reply):
+    hub = load_hub(start=tmp_path)
+    project = hub.project("alpha").root / "old.txt"
+    shared = hub.settings.sandbox.shared / "shared.txt"
+    for path in (project, shared):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("original")
+    with command_run(tmp_path, [
+        ("rm", "CMD"), ("-f", "FLG"), (str(project), "PTH"), (str(shared), "PTH"),
+    ]) as (_, client, run_id):
+        view = wait_for_status(client, run_id, "awaiting_user_input")
+        assert str(shared) in view["current_prompt"]
+        assert project.exists() and shared.exists()
+        response = client.post(
+            f"/run/{run_id}/reply",
+            json={"prompt_id": view["current_prompt_id"], "content": reply},
+        )
+        assert response.status_code == 200
+        wait_for_status(client, run_id, "completed")
+        assert project.exists() is (reply == "no")
+        assert shared.exists() is (reply == "no")

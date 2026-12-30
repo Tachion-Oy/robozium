@@ -178,6 +178,18 @@ tools again leaves the folder alone, so a saved email signature stays.
 
 The hub is ordinary user data outside Git. Back it up yourself.
 
+### Recover deleted files
+
+For ordinary cleanup the agent uses `trash`. Open `tool-data/trash/` in your
+hub with a file manager. Each folder name starts with the UTC deletion time.
+Inside, follow the original path, such as `projects/evals/evaluations/`, and
+move the files back. They stay there across restarts until you remove them.
+
+Shared workspace changes still need approval. Permanent deletion with `rm`
+requires a separate confirmation for each command, even in the current project.
+Review the expanded list before answering `y` or `yes`. If trash fails, the
+agent must report the error and leave the remaining files alone.
+
 ## Run capabilities
 
 In the HUD, **New Project** opens the capability selector with a project-name

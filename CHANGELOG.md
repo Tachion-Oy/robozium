@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Recover files removed during agent cleanup from `tool-data/trash/` in the
+  hub. Permanent deletion with the guarded `rm` command requires confirmation
+  every time, including in the current project.
+
 ## 0.7.9 - 2026-12-30
 
 - Evaluation charts now resize with the HUD and follow the active theme.

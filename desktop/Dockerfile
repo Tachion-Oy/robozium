@@ -34,7 +34,6 @@ RUN apt-get update \
         grep \
         jq \
         less \
-        libglib2.0-bin \
         libreoffice \
         openssh-client \
         ripgrep \

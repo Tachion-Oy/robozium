@@ -59,9 +59,10 @@ the host can rename these folders, so use the actual paths in your project conte
     <other-project>/           Readable, but not writable by this project
   workspace/                   Shared across projects; changes require approval
   readonly/                    Shared reference files; no changes allowed
+  tool-data/trash/             Recoverable deletions managed by the file tool
 ```
 
-| Location | Read | Create, modify, rename, or delete |
+| Location | Read | Create, modify, rename, or trash |
 | --- | --- | --- |
 | Current project and its descendants | Allowed | Allowed without a prompt |
 | Other projects and their descendants | Allowed | Denied |
@@ -69,6 +70,14 @@ the host can rename these folders, so use the actual paths in your project conte
 | Read-only reference area | Allowed | Denied |
 | Other locations inside the hub | Allowed | Denied |
 | Outside the hub | Denied | Denied |
+
+Use `trash` for routine deletion, cleanup and superseded files. The tool reports
+where to recover them. If trash is unavailable or fails, report the failure and
+leave the remaining files untouched. Never substitute `rm` or shell deletion.
+
+Use `rm` only if the user explicitly requests permanent deletion. Wherever
+deletion is allowed, even in your own project, each `rm` requires fresh user
+confirmation covering all targets and recursive contents together.
 
 Projects have separate writable areas, not private read boundaries. A folder
 named `private` inside your project is still readable under this policy. Making
@@ -94,8 +103,8 @@ parent or unsupported link is a preparation error, not a policy denial.
 Content reads and writes reject symlinks and files with multiple hard links;
 all names of a hard-linked file share that restriction. A symlink selected by a
 glob rejects the whole read/search command before any content is read. Directory
-searches with `grep -r` or `rg` skip descendant symlinks. `rm` can remove a terminal
-link at its own pathname without reading or changing the target. These guards
+searches with `grep -r` or `rg` skip descendant symlinks. Both `trash` and `rm` act on a
+terminal link at its own pathname without reading or changing the target. These guards
 apply to the file tools; they are not an operating-system sandbox.
 
 ## Shell commands
