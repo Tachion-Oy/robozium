@@ -4,7 +4,6 @@ import os
 import re
 import stat
 from contextlib import contextmanager
-from itertools import count
 from pathlib import Path
 from typing import Iterator
 from uuid import uuid4
@@ -17,6 +16,7 @@ from roboz.tooling.decorators import factory
 
 from . import EVALUATIONS
 from .chart import Chart, chart_document
+from .context import AnalyticsContext
 from .query import MAX_BYTES, EvaluationsContext
 from .revision import Revision, revise_document
 
@@ -50,13 +50,11 @@ def _directory(folder: Path, *, create: bool) -> Iterator[int]:
         os.close(directory)
 
 
-def _check(guard: GuardContext, request: Plot | Revision, path: Path, operation: Operation) -> None:
-    decision = guard_items(
-        items_to_guard=[GuardFileSingle(operation=operation, location=path, value=Empty())],
-        original_input=request, ctx=guard,
-    )
-    if decision.status != GuardStatus.ALLOWED:
-        raise ValueError(decision.message or "Chart access denied.")
+def _chart_stem(name: str) -> str:
+    match = re.fullmatch(r"([\w-][\w.-]*)\.chart\.json", name)
+    if not match:
+        raise ValueError("Use a plain filename such as comparison.chart.json.")
+    return match[1]
 
 
 def _read(directory: int, name: str) -> bytes:
@@ -65,64 +63,58 @@ def _read(directory: int, name: str) -> bytes:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("Expected a regular chart file without links.")
-        return file.read(MAX_BYTES + 1)
-
-
-def _publish(ctx: EvaluationsContext, request: Plot | Revision) -> str:
-    name = request.filename if isinstance(request, Plot) else Path(request.path).name
-    match = re.fullmatch(r"([\w-][\w.-]*)\.chart\.json", name)
-    if not match or (isinstance(request, Plot) and len(name.encode()) > 220):
-        raise ValueError("Use a plain filename such as comparison.chart.json.")
-    stem = match[1]
-    sandbox = ctx.analytics.sandbox
-    project = sandbox.project
-    folder = sandbox.artifact(EVALUATIONS)
-    if folder != project / EVALUATIONS:
-        raise ValueError("Invalid evaluations folder.")
-    policy = sandbox.permissions()
-    guard = GuardContext(
-        base=policy.base, allow=list(policy.allow), deny=list(policy.deny), ask=list(policy.ask),
-        takes_precedence=policy.takes_precedence, default_verdict=policy.default_verdict,
-        pipe=ctx.analytics.pipe,
-    )
-    if isinstance(request, Plot):
-        snapshot = ctx.latest
-        if snapshot is None or snapshot.result_id != request.result_id:
-            raise ValueError("Use the latest successful query_evaluations result_id.")
-        _check(guard, request, folder, Operation.CREATE)
-        content = chart_document(request, snapshot)
-    else:
-        source = folder / name
-        if request.path != source.relative_to(sandbox.root).as_posix():
-            raise ValueError("Use a chart path in this project's evaluations folder.")
-        _check(guard, request, source, Operation.READ)
-        with _directory(folder, create=False) as directory:
-            data = _read(directory, name)
+        data = file.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError("Chart exceeds 2 MiB.")
-        content = revise_document(data, request)
-        if content is None:
-            return request.path
-    ctx.analytics.check_stop()
-    with _directory(folder, create=isinstance(request, Plot)) as directory:
+        return data
+
+
+class _ChartFiles:
+    def __init__(self, ctx: AnalyticsContext, request: Plot | Revision) -> None:
+        self.ctx = ctx
+        self.request = request
+        self.folder = ctx.sandbox.artifact(EVALUATIONS)
+        if self.folder != ctx.sandbox.project / EVALUATIONS:
+            raise ValueError("Invalid evaluations folder.")
+        policy = ctx.sandbox.permissions()
+        self.guard = GuardContext(
+            base=policy.base, allow=list(policy.allow), deny=list(policy.deny), ask=list(policy.ask),
+            takes_precedence=policy.takes_precedence, default_verdict=policy.default_verdict,
+            pipe=ctx.pipe,
+        )
+
+    def check(self, path: Path, operation: Operation) -> None:
+        decision = guard_items(
+            items_to_guard=[GuardFileSingle(operation=operation, location=path, value=Empty())],
+            original_input=self.request, ctx=self.guard,
+        )
+        if decision.status != GuardStatus.ALLOWED:
+            raise ValueError(decision.message or "Chart access denied.")
+
+    def publish(self, directory: int, stem: str, content: bytes) -> str:
         temporary = f".{uuid4().hex}.tmp"
-        _check(guard, request, folder / temporary, Operation.CREATE)
+        self.check(self.folder / temporary, Operation.CREATE)
         fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
         try:
             with os.fdopen(fd, "wb") as file:
                 file.write(content)
-            for index in count(1):
-                ctx.analytics.check_stop()
-                target = folder / (name if index == 1 else f"{stem}-{index}.chart.json")
-                _check(guard, request, target, Operation.CREATE)
-                try:
-                    os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
-                except FileExistsError:
-                    continue
-                return target.relative_to(sandbox.root).as_posix()
+            return self._link_unique(directory, temporary, stem)
         finally:
             os.unlink(temporary, dir_fd=directory)
-    raise RuntimeError("Plot filenames exhausted.")
+
+    def _link_unique(self, directory: int, temporary: str, stem: str) -> str:
+        index = 1
+        while True:
+            self.ctx.check_stop()
+            suffix = "" if index == 1 else f"-{index}"
+            target = self.folder / f"{stem}{suffix}.chart.json"
+            self.check(target, Operation.CREATE)
+            try:
+                os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
+            except FileExistsError:
+                index += 1
+            else:
+                return target.relative_to(self.ctx.sandbox.root).as_posix()
 
 
 @factory
@@ -140,7 +132,18 @@ def plot_evaluations(
     """
     try:
         ctx.analytics.check_stop()
-        return PlotResult(path=_publish(ctx, input))
+        snapshot = ctx.latest
+        if snapshot is None or snapshot.result_id != input.result_id:
+            raise ValueError("Use the latest successful query_evaluations result_id.")
+        if len(input.filename.encode()) > 220:
+            raise ValueError("Use a chart filename of at most 220 bytes.")
+        stem = _chart_stem(input.filename)
+        files = _ChartFiles(ctx.analytics, input)
+        files.check(files.folder, Operation.CREATE)
+        content = chart_document(input, snapshot)
+        ctx.analytics.check_stop()
+        with _directory(files.folder, create=True) as directory:
+            return PlotResult(path=files.publish(directory, stem, content))
     except (OSError, ValueError, OverflowError) as error:
         return PlotResult(error=f"Cannot plot evaluations: {error}")
 
@@ -155,6 +158,18 @@ def revise_evaluation_chart(
     """
     try:
         ctx.analytics.check_stop()
-        return PlotResult(path=_publish(ctx, input))
+        name = Path(input.path).name
+        stem = _chart_stem(name)
+        files = _ChartFiles(ctx.analytics, input)
+        source = files.folder / name
+        if input.path != source.relative_to(ctx.analytics.sandbox.root).as_posix():
+            raise ValueError("Use a chart path in this project's evaluations folder.")
+        files.check(source, Operation.READ)
+        with _directory(files.folder, create=False) as directory:
+            content = revise_document(_read(directory, name), input)
+            if content is None:
+                return PlotResult(path=input.path)
+            ctx.analytics.check_stop()
+            return PlotResult(path=files.publish(directory, stem, content))
     except (OSError, ValueError, OverflowError) as error:
         return PlotResult(error=f"Cannot revise chart: {error}")
