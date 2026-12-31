@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.7.12 - 2026-12-31
+
+- Fix evaluation queries that returned the source list instead of running
+  the query. Pass a single SQLite `SELECT` in `value` to `query_evaluations`.
+  Unknown arguments, including `sql`, now give a validation error.
+- Explain how to restore files from the hub's trash and when permanent
+  deletion requires fresh approval.
+- Refresh the Runs Overview and Current Run screenshots. The hub diagram
+  now shows which files one project's tools can read or change, including
+  data saved by tools and skills.
+
 ## 0.7.11 - 2026-12-31
 
 - Arrange captioned photos in borderless galleries that wrap to fit the HUD.
