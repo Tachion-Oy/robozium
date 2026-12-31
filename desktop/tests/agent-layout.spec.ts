@@ -187,10 +187,14 @@ for (const theme of ["dark", "light"]) {
 	test(`headings, prose and standalone breaks separate image rows in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
 		const hud = await open(app, page, backend, theme)
 		const pair = [picture("Alley"), `${picture("Bar")}<br>${link("Bar")}`]
-		const content = [...pair, "### More places", ...pair, "### Directions", paragraph, picture("Alley"), "<br>", `${picture("Counter")}  \n${paragraph}`]
+		const content = [
+			...pair, "### More places", ...pair, "### Directions", paragraph,
+			'<h3 align="left">One more stop</h3>', picture("Alley"), "<br>", `${picture("Counter")}  \n${paragraph}`,
+		]
 		const shown = await show(hud, testInfo, wide, "Separate groups", content.join("\n\n"))
 		await expect(hud.panel.getByRole("heading", { name: "More places" })).toHaveCSS("text-align", "center")
 		await expect(hud.panel.getByRole("heading", { name: "Directions" })).toHaveCSS("text-align", "left")
+		await expect(hud.panel.getByRole("heading", { name: "One more stop" })).toHaveCSS("text-align", "left")
 		expect(shown.sideways).toBe(0)
 		expect(shown.images).toHaveLength(6)
 		expect(row(shown.images.slice(0, 2))).toBe(true)

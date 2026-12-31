@@ -22,6 +22,7 @@ type HudRendererProps = {
 	src?: string
 	alt?: string
 	className?: string
+	align?: string
 }
 
 type HudHastNode = {
@@ -238,6 +239,14 @@ function HudParagraph({ children, node }: HudRendererProps) {
 	return <p className="agent-hud__markdown-p">{children}</p>
 }
 
+function heading(level: 1 | 2 | 3 | 4 | 5 | 6) {
+	const Tag = `h${level}` as const
+	const className = `agent-hud__markdown-h${Math.min(level, 4)}`
+	return ({ children, align }: HudRendererProps) => (
+		<Tag className={className} style={align === "left" ? { textAlign: "left" } : undefined}>{children}</Tag>
+	)
+}
+
 const HUD_MARKDOWN_COMPONENTS: Record<
 	string,
 	(props: HudRendererProps) => ReactNode
@@ -259,12 +268,12 @@ const HUD_MARKDOWN_COMPONENTS: Record<
 		)
 	},
 	p: HudParagraph,
-	h1: ({ children }) => <h1 className="agent-hud__markdown-h1">{children}</h1>,
-	h2: ({ children }) => <h2 className="agent-hud__markdown-h2">{children}</h2>,
-	h3: ({ children }) => <h3 className="agent-hud__markdown-h3">{children}</h3>,
-	h4: ({ children }) => <h4 className="agent-hud__markdown-h4">{children}</h4>,
-	h5: ({ children }) => <h5 className="agent-hud__markdown-h4">{children}</h5>,
-	h6: ({ children }) => <h6 className="agent-hud__markdown-h4">{children}</h6>,
+	h1: heading(1),
+	h2: heading(2),
+	h3: heading(3),
+	h4: heading(4),
+	h5: heading(5),
+	h6: heading(6),
 	ul: ({ children }) => <ul className="agent-hud__markdown-ul">{children}</ul>,
 	ol: ({ children }) => <ol className="agent-hud__markdown-ol">{children}</ol>,
 	li: ({ children }) => <li>{children}</li>,
