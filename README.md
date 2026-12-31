@@ -175,6 +175,14 @@ the backend’s `ROBOZIUM_TOOL_DATA_DIR`. The folder must stay inside the hub,
 separate from projects, shared and read-only areas, without crossing symlinks. Removing
 or replacing an import preserves its saved data, such as an email signature.
 
+When an agent uses `trash`, the file tool reports a recovery folder under
+`tool-data/trash/` in your hub. Open the hub from **Environment → Hub folder**,
+then find the file or folder in the reported recovery folder. Each recovery
+folder preserves the original paths relative to the hub. Move the item back to
+its original location by hand after checking for a name conflict. If your hub
+uses a custom tool storage directory, look for `trash/` there. Permanent
+deletion with `rm` requires confirmation and leaves no copy in the trash.
+
 ![Three example projects and their permitted, prompted, and denied file paths inside the hub sandbox](docs/assets/sandbox-permissions.svg)
 
 The hub is ordinary user data outside Git. Back it up yourself.

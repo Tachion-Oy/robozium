@@ -61,7 +61,7 @@ the host can rename these folders, so use the actual paths in your project conte
   readonly/                    Shared reference files; no changes allowed
 ```
 
-| Location | Read | Create, modify, rename, or delete |
+| Location | Read | Create, modify, rename, or trash |
 | --- | --- | --- |
 | Current project and its descendants | Allowed | Allowed without a prompt |
 | Other projects and their descendants | Allowed | Denied |
@@ -79,6 +79,12 @@ For example, with base `/hub` and project `testing`,
 `projects/testing/private/secret.txt` is readable; `/tmp/private/secret.txt` is
 outside the hub and denied. Relative paths start at the hub, not at your project.
 Normalizing `.` or `..` does not change the rules for the resulting location.
+
+Use `trash` for recoverable removal and report the recovery folder from the
+tool result. If it fails, report the error and leave remaining files untouched.
+Use `rm` only when the user explicitly requests permanent deletion. The same
+path restrictions apply, and each `rm` requires fresh approval for all targets
+together, including files in the current project.
 
 The guard checks every required permission before asking for approval. An
 existing-file write may require separate CREATE and DELETE approvals. Approval
