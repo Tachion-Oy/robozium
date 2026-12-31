@@ -42,8 +42,8 @@ class EvaluationsContext:
     latest: Snapshot | None = None
 
 
-class Query(Empty):
-    sql: str | None = None
+class Query(Empty, extra="forbid"):
+    value: str | None = None
 
 
 class QueryResult(Empty):
@@ -95,7 +95,7 @@ def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, Quer
         db.set_authorizer(partial(_authorize, set(sources)))
         cursor = db.execute(sql)
         if not cursor.description:
-            raise ValueError("Provide one SELECT query.")
+            raise ValueError("Pass one SELECT in value or omit value to list sources.")
         columns = [field[0] for field in cursor.description]
         metadata = {"sql": sql, "queried_at": queried_at, "columns": columns}
         header = json.dumps(metadata, ensure_ascii=False)[:-1] + ',"rows":['
@@ -120,13 +120,13 @@ def _read(ctx: AnalyticsContext, sql: str | None) -> tuple[Snapshot | None, Quer
 
 @factory
 def query_evaluations(input: Query, messages: list[Message], ctx: EvaluationsContext) -> QueryResult:
-    """Omit sql to list available evaluation tables, views and columns without replacing
-    the saved result. Run one SQLite SELECT over those sources to preview rows and retain
-    the complete latest successful result for plot_evaluations in this run.
+    """Omit value to list available evaluation tables, views and columns without replacing
+    the saved result. Pass one SQLite SELECT in value to preview rows and retain the
+    complete latest successful result for plot_evaluations in this run.
     """
     ctx.analytics.check_stop()
     try:
-        snapshot, result = _read(ctx.analytics, input.sql)
+        snapshot, result = _read(ctx.analytics, input.value)
     except FileNotFoundError:
         return QueryResult(error="Evaluation database is missing.")
     except sqlite3.DataError:

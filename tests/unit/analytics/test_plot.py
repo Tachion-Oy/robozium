@@ -26,7 +26,7 @@ def context(tmp_path):
 
 
 def chart(context, sql="SELECT 'A' AS model, 1 AS count"):
-    result = query_evaluations(context)(Query(sql=sql), [])
+    result = query_evaluations(context)(Query(value=sql), [])
     return Plot(filename="summary.chart.json", result_id=result.result_id, title="Corrections",
                 chart="bar", x="model", y="count")
 
