@@ -300,7 +300,8 @@ button.agent-hud__image-preview {
   > .agent-hud__image-block {
     display: inline-block;
     vertical-align: top;
-    width: min(100%, max(21em, 32%));
+    width: min(100%, max(22em, 32%));
+    padding-inline: 0.65em;
   }
 
   > .agent-hud__image-block > span {
