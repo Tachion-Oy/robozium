@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.7.11 - 2026-12-31
+
+- Arrange captioned photos in borderless galleries that wrap to fit the HUD.
+  Single photos are centered, and captions and source links appear below them.
+- Center headings directly above photos by default. Ordinary text headings
+  stay left-aligned, and photo headings can be left-aligned on request.
+- Simplify the agent's image layout instructions and make captioned galleries
+  the default for multiple photos.
+
 ## 0.7.10 - 2026-12-30
 
 - Revise saved evaluation charts without rerunning the query. A revision saves
