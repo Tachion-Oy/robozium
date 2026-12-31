@@ -220,13 +220,18 @@ function HudFileLink({
 
 function HudParagraph({ children, node }: HudRendererProps) {
 	const fileUrl = useContext(HubFileUrlContext)
-	const items = node?.children?.filter(child => child.tagName !== "br" && (child.type !== "text" || child.value?.trim()))
-	if (fileUrl && items?.length && items.every(item => item.tagName === "img")) {
+	const content = node?.children?.filter(child => child.type !== "text" || child.value?.trim()) ?? []
+	const items = content.filter(child => child.tagName !== "br")
+	if (fileUrl && items.length && items.every(item => item.tagName === "img")) {
 		const sources = items.flatMap(({ properties }) => {
 			const path = chartPath(properties?.src ?? "")
 			return path ? [{ url: fileUrl(path), alt: properties?.alt || "Chart" }] : []
 		})
 		if (sources.length === items.length) return <ChartGroup key={JSON.stringify(sources)} sources={sources} />
+	}
+	if (content[0]?.tagName === "img" && (content.length === 1 || content[1].tagName === "br") &&
+		!items.slice(1).some(item => item.tagName === "img")) {
+		return <p className="agent-hud__markdown-p agent-hud__image-block"><span>{children}</span></p>
 	}
 	return <p className="agent-hud__markdown-p">{children}</p>
 }
