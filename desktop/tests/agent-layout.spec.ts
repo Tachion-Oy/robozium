@@ -12,6 +12,7 @@ const seed = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAIAAAA8r+mnAAAAEUlEQVR4nGNQOJCAFT
 const images = "projects/demo/images"
 const names = ["Alley", "Bar", "Counter"]
 const wide = [1260, 780, 1]
+const medium = [875, 780, 1]
 const narrow = [640, 780, 1.25]
 const word = "WRAP_" + "abcdefghijklmnopqrstuvwxyz0123456789".repeat(24)
 const paragraph = "The old harbour is a ten-minute walk from the station. Its warehouses now hold small bars and galleries, most of them seat ten people, and the last tram home leaves after midnight."
@@ -48,6 +49,7 @@ const besideText = {
 
 const middle = (box: Box) => (box.top + box.bottom) / 2
 const near = (one: number, other: number) => Math.abs(one - other) <= 1
+const centered = (box: Box, other: Box) => near((box.left + box.right) / 2, (other.left + other.right) / 2)
 const beside = (box: Box, other: Box) => box.left >= other.right - 1 && Math.abs(middle(box) - middle(other)) <= 2
 const under = (box: Box, other: Box) => box.top >= other.bottom - 1 && near(box.left, other.left)
 const row = (boxes: Box[]) => boxes.every((box, index) => index === 0 || (near(box.top, boxes[0].top) && box.left >= boxes[index - 1].right - 1))
@@ -88,11 +90,12 @@ async function show(hud: Hud, testInfo: TestInfo, [width, height]: number[], tit
 		text.selectNodeContents(scroller.querySelector(".agent-hud__markdown > :last-child")!.firstChild!)
 		return {
 			sideways: Math.max(document.documentElement.scrollWidth - innerWidth, scroller.scrollWidth - scroller.clientWidth),
+			message: boxes(".agent-hud__markdown")[0],
 			images: boxes(".agent-hud__image-preview"),
 			links: Array.from(scroller.querySelectorAll("a"), link => box(link.getClientRects()[0])),
 			cells: boxes("td"),
 			hidden: Array.from(scroller.querySelectorAll(".agent-hud__markdown-table-scroll"), table => table.scrollWidth - table.clientWidth),
-			text: box(text.getClientRects()[0] ?? scroller.getBoundingClientRect()),
+			text: box(text.getBoundingClientRect()),
 		}
 	})
 }
@@ -139,22 +142,68 @@ for (const theme of ["dark", "light"]) {
 		}
 	})
 
-	test(`a link or text shares the line of an image unless a break or a blank line parts them in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
+	test(`source links sit below the image while separate paragraphs and inline images keep their layout in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
 		const hud = await open(app, page, backend, theme)
 		for (const size of [wide, narrow]) {
 			await setNativeViewport(app, page, size[0], size[1], size[2])
-			const shared = await show(hud, testInfo, size, "Link on the next line", `${picture("Alley")}\n${link("Alley")}`)
-			expect(beside(shared.links[0], shared.images[0])).toBe(true)
-			const broken = await show(hud, testInfo, size, "Link after a break", `${picture("Alley")}<br>${link("Alley")}`)
-			expect(under(broken.links[0], broken.images[0])).toBe(true)
+			for (const [title, separator] of [["Link on the next line", "\n"], ["Link after a break", "<br>"], ["Link on the same line", " "]]) {
+				const shown = await show(hud, testInfo, size, title, `${picture("Alley")}${separator}${link("Alley")}`)
+				expect(centered(shown.images[0], shown.message)).toBe(true)
+				expect(centered(shown.links[0], shown.images[0])).toBe(true)
+				expect(shown.links[0].top).toBeGreaterThanOrEqual(shown.images[0].bottom)
+				expect(shown.sideways).toBe(0)
+			}
 			const parted = await show(hud, testInfo, size, "Link after a blank line", `${picture("Alley")}\n\n${link("Alley")}`)
-			expect(under(parted.links[0], parted.images[0])).toBe(true)
+			expect(centered(parted.images[0], parted.message)).toBe(true)
+			expect(parted.links[0].top).toBeGreaterThanOrEqual(parted.images[0].bottom)
+			expect(near(parted.links[0].left, parted.message.left)).toBe(true)
 			const several = await show(hud, testInfo, size, "Images on consecutive lines", names.map(picture).join("\n"))
 			expect(size === narrow ? column(several.images) : row(several.images)).toBe(true)
 			const after = await show(hud, testInfo, size, "Text on the line before", `Text before the image.\n${picture("Alley")}`)
 			expect(size === narrow ? under(after.images[0], after.text) : beside(after.images[0], after.text)).toBe(true)
-			for (const shown of [shared, broken, parted, several, after]) expect(shown.sideways).toBe(0)
+			for (const shown of [parted, several, after]) expect(shown.sideways).toBe(0)
 		}
+	})
+
+	test(`seven captioned images reflow with the panel in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
+		const hud = await open(app, page, backend, theme)
+		const gallery = [...names, ...names, "Alley"].map(name => `${picture(name)}<br>**${name}**<br>${link(name)}`).join("\n\n")
+		for (const [size, columns] of [[wide, 3], [medium, 2], [narrow, 1]] as const) {
+			await setNativeViewport(app, page, size[0], size[1], size[2])
+			const shown = await show(hud, testInfo, size, "Places to visit", gallery)
+			await expect(hud.panel.getByRole("heading", { name: "Places to visit" })).toHaveCSS("text-align", "center")
+			expect(shown.sideways).toBe(0)
+			expect(shown.cells).toHaveLength(0)
+			expect(shown.images).toHaveLength(7)
+			for (const [i, image] of shown.images.entries()) {
+				expect(centered(shown.links[i], image)).toBe(true)
+				expect(shown.links[i].top).toBeGreaterThanOrEqual(image.bottom)
+				if (i % columns) expect(row([shown.images[i - 1], image])).toBe(true)
+				else if (i) expect(image.top).toBeGreaterThan(shown.links[i - 1].bottom)
+			}
+		}
+	})
+
+	test(`headings, prose and standalone breaks separate image rows in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
+		const hud = await open(app, page, backend, theme)
+		const pair = [picture("Alley"), `${picture("Bar")}<br>${link("Bar")}`]
+		const content = [
+			...pair, "### More places", ...pair, "### Directions", paragraph,
+			'<h3 align="left">One more stop</h3>', picture("Alley"), "<br>", `${picture("Counter")}  \n${paragraph}`,
+		]
+		const shown = await show(hud, testInfo, wide, "Separate groups", content.join("\n\n"))
+		await expect(hud.panel.getByRole("heading", { name: "More places" })).toHaveCSS("text-align", "center")
+		await expect(hud.panel.getByRole("heading", { name: "Directions" })).toHaveCSS("text-align", "left")
+		await expect(hud.panel.getByRole("heading", { name: "One more stop" })).toHaveCSS("text-align", "left")
+		expect(shown.sideways).toBe(0)
+		expect(shown.images).toHaveLength(6)
+		expect(row(shown.images.slice(0, 2))).toBe(true)
+		expect(row(shown.images.slice(2, 4))).toBe(true)
+		expect(shown.images[2].top).toBeGreaterThan(shown.links[0].bottom)
+		expect(shown.images[4].top).toBeGreaterThan(shown.links[1].bottom)
+		expect(shown.images[5].top).toBeGreaterThan(shown.images[4].bottom)
+		for (const image of shown.images.slice(4)) expect(centered(image, shown.message)).toBe(true)
+		expect(shown.text.right - shown.text.left).toBeLessThanOrEqual(360)
 	})
 
 	test(`images in table cells form a row with a caption under each or a paragraph beside in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
