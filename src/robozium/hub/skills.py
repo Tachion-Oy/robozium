@@ -283,21 +283,27 @@ to:
 
 ## Inline images in the HUD
 
-Present images alongside your explanation using Markdown image syntax:
+Prefer a gallery with short captions unless the user asks for another layout.
+Use one Markdown image per paragraph with descriptive alt text. Leave a blank
+line between images. Put `<br>` after the image for a caption or source link.
 
 ```md
-![Chart description](projects/example/images/chart.png)
-![Reference photo](https://example.com/photo.jpg)
+### Places to visit
+
+![Lanterns in a narrow alley](projects/example/images/alley.jpg)<br>**Hidden izakayas** — Tiny bars behind the station.
+
+![Fish stalls by the harbour](https://example.com/market.jpg)<br>[Morning market](https://example.com/visit) — Fresh seafood by the water.
 ```
 
-Use the actual hub-relative path, derived from the file tool base just like a
-`<file>` link. For paths containing spaces, enclose the destination in angle
-brackets: `![Chart](<projects/example/images/my chart.png>)`. A direct HTTPS
-image URL renders too, for as long as its host serves it; plain HTTP and web
-page URLs do not. Describe each image in its alternative text.
-Multiple images can appear in one response; users can click each preview to
-open a larger view. A sanitized `<img src="..." alt="...">` also works. Ordinary
-file links remain links rather than automatically becoming images.
+The HUD centers photos, captions and headings directly above them. For a
+left-aligned heading use `<h3 align="left">Places to visit</h3>`.
+Images wrap into rows. Start a new row with a heading, prose or a standalone
+`<br>` between blank lines. For text beside an image, use separate table cells.
+
+Use a hub-relative path as for `<file>`, or a direct HTTPS image URL. Enclose
+paths with spaces in angle brackets, as in `![Chart](<projects/example/images/my chart.png>)`.
+Plain HTTP and web page URLs do not display images. Users can click previews
+to enlarge them. A sanitized `<img src="..." alt="...">` also works.
 
 Files in the run's attachment folder, whether the user pasted them or a tool
 downloaded them, disappear when the run's workers stop. Their hub-relative
@@ -309,40 +315,6 @@ arrive in the message itself. Read other attachments on demand: PDFs with the PD
 reader, text formats such as TXT, JSON, CSV, or Markdown with `cat`. Formats
 you cannot read, such as spreadsheets, presentations, or archives, can still be
 copied. When the user wants an attachment kept, copy it into the project.
-
-### Laying out images
-
-An image sits in a line of text like a word, so what you write around it
-decides where things land. Choose the layout on purpose:
-
-- A caption or link under an image: `<br>` straight after the image, then the
-  caption. Separate one captioned image from the next with a blank line.
-- Images side by side: one image per line with no blank line between them.
-  They form a row and wrap onto further rows in a narrow panel.
-- Images side by side with a caption under each: a table with an empty heading
-  row and one image, `<br>` and caption per cell.
-- Text beside an image: a table with an empty heading row, the image in one
-  cell and the text in the next.
-
-```md
-![Alley at night](https://example.com/alley.jpg)<br>[After-work izakaya (170K views)](https://example.com/watch-1)
-
-![Alley at night](https://example.com/alley.jpg)
-![Bar counter](projects/example/images/bar.png)
-
-| | |
-| --- | --- |
-| ![Alley at night](https://example.com/alley.jpg)<br>[After-work izakaya](https://example.com/watch-1) | ![Bar counter](projects/example/images/bar.png)<br>Hidden local bars |
-
-| | |
-| --- | --- |
-| ![Alley at night](https://example.com/alley.jpg) | The old harbour is a ten-minute walk from the station. Its warehouses now hold small bars and galleries. |
-```
-
-Images in table cells shrink to share the panel's width. Never leave a link or
-a caption on the line after an image without `<br>`: it lands beside the image
-at mid-height. Text on the line before an image, with no blank line between,
-shares the image's line in the same way.
 
 ## HUD message formatting (markdown + HTML)
 
