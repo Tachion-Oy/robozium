@@ -12,8 +12,8 @@
   <br>
 
   <p>
-    <img src="docs/assets/robozium-runs-overview.png" alt="Robozium runs overview" width="38.5%" align="top">
-    <img src="docs/assets/robozium-current-run.png" alt="Robozium current run beside its message log" width="60%" align="top">
+    <img src="docs/assets/robozium-runs-overview.png" alt="Runs Overview showing running, waiting, and dormant projects in the light theme" width="45.5%" align="top">
+    <img src="docs/assets/robozium-current-run.png" alt="Current Run showing evaluation charts beside the agent and tool message log in the dark theme" width="53%" align="top">
   </p>
 
   <br>
