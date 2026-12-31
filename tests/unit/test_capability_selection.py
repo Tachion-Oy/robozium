@@ -920,7 +920,7 @@ def test_evaluations_conversation(launch_api, outputs):
     latest = None
 
     def query(sql):
-        return {"action": "query_evaluations", "rationale": "count", "sql": sql}
+        return {"action": "query_evaluations", "rationale": "count", "value": sql}
 
     def compare(result):
         source = next(name for name, columns in result["sources"].items()

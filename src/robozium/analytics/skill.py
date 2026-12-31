@@ -62,11 +62,20 @@ axis label, orientation or bar layout changes call revise_evaluation_chart with
 the hub-relative path and just the changes. Embed the returned path. Keep originals.
 Query again for a refresh, a different scope, metric or aggregation.
 
-For new data call query_evaluations without sql to discover the Librarian's current
-hub-wide evaluation tables, views and columns. Use the returned names in SQL.
-Double-quote identifiers and double any embedded double quotes. Replace
-{{outputs}} in the examples with the quoted source of model responses.
-If the schema changes, discover it again.
+For new data, omit value to discover the Librarian's hub-wide tables, views and columns.
+```json
+{{"action": "query_evaluations", "rationale": "Discover evaluation sources."}}
+```
+When sources lists tables or views, only discovery ran. To query them, put one
+SQLite SELECT in value. Replace {{outputs}} in the examples with the model response
+source from discovery. Double-quote identifiers and double any embedded double quotes.
+```json
+{{"action": "query_evaluations", "rationale": "Calculate mean streaming speed.",
+ "value": "SELECT avg(stream_tokens_per_second) AS mean_tps FROM {{outputs}}"}}
+```
+A successful query returns result_id, columns, row_count and preview, even for
+zero rows. If the schema changes, discover it again.
+
 Keep the requested model families, project, date filters and time granularity
 across follow-ups. Combine variants within a requested family before aggregation.
 Do not add a combined series or duplicate charts unless asked.

@@ -336,9 +336,14 @@ query time. A refresh or a change from weekly to daily requires a new query.
 Ask for SQL, a detailed table or a different chart of the latest result in
 the same run.
 
-Call `query_evaluations` without SQL to list available tables, views and
-columns. Only published [SQL definitions](src/robozium/analytics/database/sql)
-that match the archive are available. Discovery preserves the last result.
+Call `query_evaluations` without `value` to list available tables, views and
+columns in `sources`. Pass one SQLite `SELECT` in `value` to get a `result_id`,
+columns, row count and preview. Unknown arguments, including `sql`, trigger
+a validation error so the agent can correct its call. Discovery and errors
+preserve the last successful result.
+
+Only published [SQL definitions](src/robozium/analytics/database/sql)
+that match the archive are available.
 Set table and view names in [relations.py](src/robozium/analytics/database/relations.py).
 The tool and skill discover the published names automatically.
 
