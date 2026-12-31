@@ -208,3 +208,42 @@ def test_shared_file_overwrite_requires_http_approval(
             raise AssertionError(f"approval flow did not complete: {view}")
         assert prompts
         assert shared.read_text() == ("replacement" if reply == "yes" else "original")
+
+
+@pytest.mark.parametrize("reply", ["yes", "no"])
+def test_permanent_deletion_requires_one_http_approval_for_both_files(
+    tmp_path: Path, reply: str
+) -> None:
+    hub = load_hub(start=tmp_path)
+    project = hub.project("alpha").root / "old.txt"
+    shared = hub.settings.sandbox.shared / "shared.txt"
+    files = {project: "project contents", shared: "shared contents"}
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    tokens: list[Token] = [
+        ("rm", "CMD"),
+        ("-f", "FLG"),
+        (str(project), "PTH"),
+        (str(shared), "PTH"),
+    ]
+    with command_run(tmp_path, tokens) as (_, client, run_id):
+        view = wait_for_status(client, run_id, "awaiting_user_input", "completed")
+        assert view["status"] == "awaiting_user_input"
+        for path, content in files.items():
+            assert str(path) in view["current_prompt"]
+            assert path.read_text() == content
+
+        response = client.post(
+            f"/run/{run_id}/reply",
+            json={"prompt_id": view["current_prompt_id"], "content": reply},
+        )
+        assert response.status_code == 200
+        view = wait_for_status(client, run_id, "completed", "awaiting_user_input")
+        assert view["status"] == "completed"
+        for path, content in files.items():
+            if reply == "yes":
+                assert not path.exists()
+            else:
+                assert path.read_text() == content
