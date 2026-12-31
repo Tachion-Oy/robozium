@@ -142,16 +142,17 @@ for (const theme of ["dark", "light"]) {
 		}
 	})
 
-	test(`a link or text shares the line of an image unless a break or a blank line parts them in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
+	test(`source links sit below the image while separate paragraphs and inline images keep their layout in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
 		const hud = await open(app, page, backend, theme)
 		for (const size of [wide, narrow]) {
 			await setNativeViewport(app, page, size[0], size[1], size[2])
-			const shared = await show(hud, testInfo, size, "Link on the next line", `${picture("Alley")}\n${link("Alley")}`)
-			expect(beside(shared.links[0], shared.images[0])).toBe(true)
-			const broken = await show(hud, testInfo, size, "Link after a break", `${picture("Alley")}<br>${link("Alley")}`)
-			expect(centered(broken.images[0], broken.message)).toBe(true)
-			expect(centered(broken.links[0], broken.images[0])).toBe(true)
-			expect(broken.links[0].top).toBeGreaterThanOrEqual(broken.images[0].bottom)
+			for (const [title, separator] of [["Link on the next line", "\n"], ["Link after a break", "<br>"], ["Link on the same line", " "]]) {
+				const shown = await show(hud, testInfo, size, title, `${picture("Alley")}${separator}${link("Alley")}`)
+				expect(centered(shown.images[0], shown.message)).toBe(true)
+				expect(centered(shown.links[0], shown.images[0])).toBe(true)
+				expect(shown.links[0].top).toBeGreaterThanOrEqual(shown.images[0].bottom)
+				expect(shown.sideways).toBe(0)
+			}
 			const parted = await show(hud, testInfo, size, "Link after a blank line", `${picture("Alley")}\n\n${link("Alley")}`)
 			expect(centered(parted.images[0], parted.message)).toBe(true)
 			expect(parted.links[0].top).toBeGreaterThanOrEqual(parted.images[0].bottom)
@@ -160,7 +161,7 @@ for (const theme of ["dark", "light"]) {
 			expect(size === narrow ? column(several.images) : row(several.images)).toBe(true)
 			const after = await show(hud, testInfo, size, "Text on the line before", `Text before the image.\n${picture("Alley")}`)
 			expect(size === narrow ? under(after.images[0], after.text) : beside(after.images[0], after.text)).toBe(true)
-			for (const shown of [shared, broken, parted, several, after]) expect(shown.sideways).toBe(0)
+			for (const shown of [parted, several, after]) expect(shown.sideways).toBe(0)
 		}
 	})
 
@@ -170,6 +171,7 @@ for (const theme of ["dark", "light"]) {
 		for (const [size, columns] of [[wide, 3], [medium, 2], [narrow, 1]] as const) {
 			await setNativeViewport(app, page, size[0], size[1], size[2])
 			const shown = await show(hud, testInfo, size, "Places to visit", gallery)
+			await expect(hud.panel.getByRole("heading", { name: "Places to visit" })).toHaveCSS("text-align", "center")
 			expect(shown.sideways).toBe(0)
 			expect(shown.cells).toHaveLength(0)
 			expect(shown.images).toHaveLength(7)
@@ -185,8 +187,10 @@ for (const theme of ["dark", "light"]) {
 	test(`headings, prose and standalone breaks separate image rows in ${theme}`, async ({ desktop: { app, page }, backend }, testInfo) => {
 		const hud = await open(app, page, backend, theme)
 		const pair = [picture("Alley"), `${picture("Bar")}<br>${link("Bar")}`]
-		const content = [...pair, "### More places", ...pair, paragraph, picture("Alley"), "<br>", `${picture("Counter")}  \n${paragraph}`]
+		const content = [...pair, "### More places", ...pair, "### Directions", paragraph, picture("Alley"), "<br>", `${picture("Counter")}  \n${paragraph}`]
 		const shown = await show(hud, testInfo, wide, "Separate groups", content.join("\n\n"))
+		await expect(hud.panel.getByRole("heading", { name: "More places" })).toHaveCSS("text-align", "center")
+		await expect(hud.panel.getByRole("heading", { name: "Directions" })).toHaveCSS("text-align", "left")
 		expect(shown.sideways).toBe(0)
 		expect(shown.images).toHaveLength(6)
 		expect(row(shown.images.slice(0, 2))).toBe(true)

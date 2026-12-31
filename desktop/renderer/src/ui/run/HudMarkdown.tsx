@@ -229,9 +229,11 @@ function HudParagraph({ children, node }: HudRendererProps) {
 		})
 		if (sources.length === items.length) return <ChartGroup key={JSON.stringify(sources)} sources={sources} />
 	}
-	if (content[0]?.tagName === "img" && (content.length === 1 || content[1].tagName === "br") &&
-		!items.slice(1).some(item => item.tagName === "img")) {
-		return <p className="agent-hud__markdown-p agent-hud__image-block"><span>{children}</span></p>
+	if (content[0]?.tagName === "img" && !items.slice(1).some(item => item.tagName === "img")) {
+		const needsBreak = content.length > 1 && content[1].tagName !== "br"
+		return <p className="agent-hud__markdown-p agent-hud__image-block">
+			<span data-needs-break={needsBreak}>{children}</span>
+		</p>
 	}
 	return <p className="agent-hud__markdown-p">{children}</p>
 }

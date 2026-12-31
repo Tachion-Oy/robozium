@@ -293,7 +293,7 @@ button.agent-hud__image-preview {
 .agent-hud__replyBox--agent .agent-hud__markdown:has(> .agent-hud__image-block) {
   text-align: center;
 
-  > :not(.agent-hud__image-block) {
+  > :not(.agent-hud__image-block, :is(h1, h2, h3, h4, h5, h6):has(+ .agent-hud__image-block)) {
     text-align: left;
   }
 
@@ -312,6 +312,12 @@ button.agent-hud__image-preview {
 
   > .agent-hud__image-block .agent-hud__image-preview {
     margin-inline: 0;
+  }
+
+  > .agent-hud__image-block > span[data-needs-break="true"] > :first-child {
+    display: block;
+    width: fit-content;
+    margin-inline: auto;
   }
 }
 
